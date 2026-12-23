@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OctoAI · Очередь сообщений</title>
+<style>
+  :root { color-scheme:dark; --bg:#1e1e1e; --card:#262626; --line:#393939; --soft:#b6b6b6; --blue:#76c3ff; --accent:#df875f; --amber:#f1c48b }
+  * { box-sizing:border-box }
+  [hidden] { display:none !important }
+  body { margin:0; background:#141414; color:#ececec; font:14px/1.48 "Segoe UI",sans-serif }
+  main { width:min(1130px,100% - 48px); margin:clamp(22px,6vh,70px) auto }
+  header,.row,.toolbar,footer,button,.actions { display:flex; align-items:center; gap:9px }
+  header { gap:14px; margin:0 0 22px }
+  header img { width:43px; border-radius:11px }
+  h1,h2,p { margin:0 }
+  h1 { font-weight:600; font-size:24px; letter-spacing:-.6px }
+  h2 { font-weight:600; font-size:15px }
+  header p,aside p,small,.toolbar,footer { font-size:13px; color:var(--soft) }
+  button,textarea { font:inherit; border:0; color:inherit; background:none }
+  button { font-size:13px; cursor:pointer; padding:6px 9px; border-radius:6px; justify-content:center }
+  button:hover:enabled { color:white; background:#ffffff0d }
+  button:disabled { opacity:.36; cursor:default }
+  button:focus-visible,textarea:focus-visible { outline:2px solid var(--blue); outline-offset:1px }
+  svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; flex:none }
+  .right { margin-left:auto }
+  .secondary { border:1px solid #474747; background:#292929 }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 286px; gap:18px }
+  .chat,aside { min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:14px }
+  .chat { display:flex; flex-direction:column; overflow:hidden }
+  .title { padding:15px 20px; border-bottom:1px solid var(--line) }
+  .title svg,.toolbar svg { color:var(--soft) }
+  #log { flex:1 1 0; min-height:184px; overflow:auto; padding:20px; overflow-wrap:anywhere; scrollbar-width:thin }
+  #log p { margin:0 0 14px; white-space:pre-wrap; max-width:94% }
+  #log .me { width:fit-content; margin-left:auto; background:#303030; border-radius:12px 12px 3px 12px; padding:10px 14px }
+  #log .agent { padding-left:25px; position:relative }
+  .agent::before { content:"✳"; position:absolute; color:var(--accent); left:0; top:-3px; font-size:18px }
+  #log .system { margin-left:5px; padding-left:12px; border-left:2px solid #575757; font-size:13px; color:var(--soft) }
+  .bottom { padding:0 20px 14px }
+  .status { min-height:42px; font-size:13px; color:var(--soft); margin:0 3px 5px }
+  .status::before { content:""; width:7px; height:7px; flex:none; border-radius:50%; background:var(--amber) }
+  .status[data-state=working]::before { background:#85d7ad; box-shadow:0 0 0 4px #85d7ad10 }
+  .status[data-state=idle]::before { background:#a2a2a2 }
+  .link { color:var(--blue) }
+  #stop { padding:4px 8px; border:1px solid #454545; color:#eee }
+  #resume:not([hidden]) + #stop { margin-left:0 }
+  #stop svg { width:13px; height:13px; fill:currentColor }
+  #tray { border-radius:10px; border:1px solid #3c4146; background:#222528; margin-bottom:8px; overflow:hidden }
+  .tray-head { padding:5px 8px; min-height:36px; gap:6px; flex-wrap:wrap }
+  .tray-head button { gap:6px; padding:4px 6px; font-size:12px }
+  #fold { font-weight:600; font-size:13px }
+  #fold[aria-expanded=false] svg { transform:rotate(-90deg) }
+  #reason { color:var(--soft); font-size:12px }
+  #reason.held { color:var(--amber) }
+  #items { max-height:218px; overflow:auto; scrollbar-width:thin }
+  .item { border-top:1px solid #ffffff10; padding:8px 10px 8px 14px; display:grid; grid-template-columns:16px minmax(0,1fr) auto; gap:8px; align-items:center }
+  .index { font-size:12px; color:#a0a9b0; font-variant-numeric:tabular-nums }
+  .text { font-size:13px; overflow-wrap:anywhere; white-space:pre-wrap; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+  .actions { gap:1px; color:#bbc1c6 }
+  .actions button { padding:6px }
+  .actions .remove:hover { color:#ffa699; background:#ff857016 }
+  .actions svg,.tray-head svg { width:15px; height:15px }
+  .edit { grid-column:2/-1 }
+  .edit textarea { padding:8px; margin:2px auto 7px; background:#18191b; border-radius:6px; font-size:13px }
+  .edit button { font-size:12px; padding:3px 7px }
+  #feedback { font-size:13px; margin:4px 3px 8px; color:var(--amber); flex-wrap:wrap; gap:4px 8px }
+  #feedback button { padding:3px 5px }
+  #feedback .interrupt { color:#ffa699 }
+  #feedback span { flex:1 1 160px }
+  .box { background:#272727; border:1px solid #414141; border-radius:12px; padding:11px 9px 8px 13px }
+  .box:focus-within { border-color:#848484 }
+  textarea { display:block; width:100%; padding:0; resize:vertical; min-height:42px }
+  #draft:focus { outline:none }
+  #draft { resize:none; max-height:150px; overflow:auto }
+  #draft::placeholder { color:#aaa }
+  .toolbar { gap:14px; flex-wrap:wrap; font-size:12px; margin-top:4px }
+  .toolbar span { display:inline-flex; gap:5px; align-items:center }
+  #send { padding:6px 10px; background:#b95532; color:white; gap:6px; font-size:12px; font-weight:500 }
+  #send:hover:enabled { background:#ce633c }
+  #send svg { stroke-width:2 }
+  footer { margin-top:6px; gap:4px 14px; flex-wrap:wrap }
+  footer button { padding:5px 3px; font-size:12px; gap:7px }
+  button[role=switch]::before { content:""; width:25px; height:14px; flex:none; border-radius:8px; background:radial-gradient(circle at 7px 50%, #fff 4.5px, transparent 5.5px) #666 }
+  button[aria-checked=true]::before { background:radial-gradient(circle at 18px 50%, #fff 4.5px, transparent 5.5px) #0078d4 }
+  button[aria-checked=true] { color:#f3f3f3 }
+  #hint { font-size:12px }
+  kbd { font:11px "Segoe UI",sans-serif; border-radius:4px; background:#2b2b2b; color:#d5d5d5; border:1px solid #454545; padding:1px 5px }
+  aside { padding:20px 17px; display:flex; flex-direction:column; gap:15px }
+  aside h2 { margin-bottom:5px }
+  nav { display:flex; flex-direction:column; gap:6px }
+  nav button { justify-content:flex-start; text-align:left; padding:9px 10px; gap:10px; color:#ddd }
+  nav svg { color:var(--soft) }
+  nav button.primary { color:#cae7ff; border:1px solid #315779; background:#1e3346 }
+  nav button.primary:enabled:hover { background:#254563 }
+  nav .primary svg { color:var(--blue) }
+  .extra { border-top:1px solid var(--line); padding-top:13px }
+  .extra button { padding:5px 0; font-size:13px }
+  .extra p { margin-top:6px; font-size:12px }
+  .guide { margin-top:auto; padding:13px; background:#272727; border-radius:9px }
+  .guide b { display:block; font-size:13px; margin-bottom:4px; font-weight:600 }
+  .guide p { font-size:12px }
+  .guide a { display:inline-block; margin-top:9px; color:var(--blue); text-decoration:none; font-size:12px }
+  .guide a:hover { text-decoration:underline }
+  @media(max-width:990px) {
+    main { width:min(780px,100% - 24px); margin:16px auto }
+    .layout { grid-template-columns:minmax(0,1fr); gap:12px }
+    aside { padding:14px; gap:10px }
+    nav { flex-direction:row; flex-wrap:wrap }
+    nav button { background:#292929; padding:7px 9px }
+    #log { flex:none; height:clamp(172px,26vh,260px); min-height:0 }
+  }
+  @media(max-width:620px) {
+    main { width:calc(100% - 14px) }
+    .bottom { padding:0 10px 10px }
+    .title,#log { padding:13px }
+    header img,.optional,.toolbar .optional,#hint { display:none }
+    header { gap:5px; margin:0 5px 13px }
+    h1 { font-size:19px }
+    header p { font-size:12px }
+    #reset { white-space:nowrap; padding:5px 7px }
+    .toolbar { gap:8px }
+    .item { grid-template-columns:14px minmax(0,1fr); padding:7px 9px; gap:3px }
+    .actions { grid-column:2; justify-content:flex-end; gap:4px }
+    .actions button { padding:6px 8px }
+    #reason { order:3; width:100%; padding-left:6px }
+    .tray-head { gap:1px }
+    #items { max-height:230px }
+    .status { gap:6px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img alt="" src="../../../media/icon.png">
+    <div><h1>Очередь сообщений</h1><p>Интерактивный макет OctoAI · Всё происходит локально, без запросов к модели.</p></div>
+    <button id="reset" class="secondary right"><svg data-icon="reset"></svg>Сбросить</button>
+  </header>
+  <div class="layout">
+    <section class="chat" aria-label="Пример чата">
+      <div class="title row"><svg data-icon="chat"></svg><h2>Настройки автопилота</h2><small class="right optional">OctoAI-Infinite-VSCode</small></div>
+      <div id="log" role="log" aria-label="Сообщения в чате"></div>
+      <div class="bottom">
+        <div class="status row" id="status">
+          <span id="state" aria-live="polite"></span>
+          <button id="resume" class="link right" hidden></button>
+          <button id="stop" class="right"><svg data-icon="stop"></svg>Stop</button>
+        </div>
+        <section id="tray" aria-label="Отложенные сообщения">
+          <div class="tray-head row">
+            <button id="fold" aria-expanded="true" aria-controls="items"><svg data-icon="down"></svg><span id="count"></span></button>
+            <span id="reason"></span>
+            <button id="pause" class="link right"></button>
+          </div>
+          <div id="items"></div>
+        </section>
+        <div id="feedback" class="row" role="status" hidden></div>
+        <div class="box">
+          <textarea id="draft" rows="2" aria-label="Новое сообщение"></textarea>
+          <div class="toolbar">
+            <span class="optional"><svg data-icon="folder"></svg>OctoAI-Infinite-VSCode</span>
+            <span><svg data-icon="agent"></svg>Codex</span>
+            <span class="optional"><svg data-icon="shield"></svg>Workspace</span>
+            <button id="send" class="right"></button>
+          </div>
+        </div>
+        <footer>
+          <button id="pilot" role="switch" aria-checked="true" title="Продолжать незавершённую задачу автоматически">Autopilot</button>
+          <button id="queue" role="switch" aria-checked="true" title="Отложить новые сообщения до завершения текущей задачи">Queue</button>
+          <span id="hint" class="right"><kbd>Alt</kbd> + <kbd>Enter</kbd> <span id="inverse"></span></span>
+        </footer>
+      </div>
+    </section>
+    <aside>
+      <div><h2>События агента</h2><p>Выбери, что произошло с текущей задачей. Следи за первым сообщением в очереди.</p></div>
+      <nav aria-label="Сценарии">
+        <button id="done" class="primary"><svg data-icon="check"></svg>Задача выполнена</button>
+        <button id="more"><svg data-icon="repeat"></svg>Есть ещё работа</button>
+        <button id="question"><svg data-icon="question"></svg>Нужен ответ</button>
+        <button id="quota"><svg data-icon="clock"></svg>Закончилась квота</button>
+        <button id="fail"><svg data-icon="alert"></svg>Ошибка агента</button>
+      </nav>
+      <div class="extra">
+        <button role="switch" aria-checked="true" id="steer">Можно уточнять на ходу</button>
+        <p>Отключи и нажми Alt + Enter, чтобы проверить отправку без поддержки уточнений.</p>
+      </div>
+      <div class="guide">
+        <b id="guide-title"></b><p id="guide"></p>
+        <a id="example" href="?example=legacy" target="_blank" rel="noopener">Пример со старым сообщением ↗</a>
+      </div>
+    </aside>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const paths = {
+  chat:"M4 4h16v13H9l-5 4zM8 9h8m-8 4h5", down:"m6 9 6 6 6-6", up:"m6 15 6-6 6 6",
+  reset:"M4 4v6h6M4 10a8.5 8.5 0 1 1 2 8", repeat:"M4 10a8.5 8.5 0 0 1 15-3l1 2m0-5v5h-5M20 14a8.5 8.5 0 0 1-15 3l-1-2m0 5v-5h5",
+  send:"M12 20V4m-7 7 7-7 7 7", queue:"M3 5h16M3 11h10M3 17h7m8-3v7m-3.5-3.5h7",
+  edit:"m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4", remove:"M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7",
+  now:"m3 3 18 9-18 9 4-9zm4 9h14", stop:"M5 5h14v14H5z", check:"m7 12 3 3 7-7M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
+  clock:"M12 6v6l4 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0", question:"M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3v.1M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
+  alert:"M12 3 2 21h20ZM12 10v4m0 3v.1", folder:"M3 5h7l2 2h9v12H3z", agent:"m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10", shield:"m12 3 8 3v5q0 7-8 10-8-3-8-10V6zm-4 9 3 3 5-6",
+  pause:"M8 5v14m8-14v14", play:"M6 4v16l13-8z"
+};
+function icon(name, svg = document.createElementNS("http://www.w3.org/2000/svg","svg")) {
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("aria-hidden","true");
+  const path = document.createElementNS(svg.namespaceURI,"path");
+  path.setAttribute("d", paths[name]);
+  svg.append(path);
+  return svg;
+}
+document.querySelectorAll("svg[data-icon]").forEach(s => icon(s.dataset.icon, s));
+function element(tag, style, text = "") {
+  const el = document.createElement(tag);
+  el.className = style;
+  el.textContent = text;
+  return el;
+}
+function button(name, label, action, disabled = false) {
+  const el = element("button", name || "link", name ? "" : label);
+  if (name) el.append(icon(name));
+  el.title = label;
+  el.setAttribute("aria-label", label);
+  el.disabled = disabled;
+  el.onclick = action;
+  return el;
+}
+function log(kind, text) {
+  $("log").append(element("p", kind, text));
+  $("log").scrollTop = $("log").scrollHeight;
+}
+function feedback(message, ...actions) {
+  $("feedback").replaceChildren(element("span","",message), ...actions);
+  $("feedback").hidden = !message;
+}
+let state, entries, editing, paused, collapsed;
+const enabled = id => $(id).getAttribute("aria-checked") === "true";
+const toggle = (id, value) => $(id).setAttribute("aria-checked", String(value));
+const blocked = () => !["working","idle"].includes(state);
+const hasWork = () => !["idle","stopped"].includes(state) || entries.length > 0;
+const shouldQueue = alt => hasWork() && (alt !== enabled("queue"));
+function setDraft(text) {
+  $("draft").value = text;
+  $("draft").dispatchEvent(new Event("input"));
+}
+
+const legacy = new URLSearchParams(location.search).get("example") === "legacy";
+function reset() {
+  state = "working";
+  entries = [
+    {text:"Проверь, есть ли в проекте лишние файлы и несогласованности, которые стоит устранить."},
+    {text:"Составь короткий список исправлений по приоритету."}
+  ];
+  editing = null;
+  paused = collapsed = false;
+  for (const id of ["queue","pilot","steer"]) toggle(id,true);
+  $("log").replaceChildren();
+  log("me","Добавь настройки автопилота и проверь смену аккаунта.");
+  log("agent","Настройки сохраняются. Проверяю, что при смене аккаунта таймер продолжает отсчёт и сообщение не отправляется повторно.");
+  if (legacy) {
+    state = "idle";
+    entries = [{text:"хотя давай посмотрим, есть ли у нас в проекте мусор и какая нибудь неконсистентность, которую нужно устранить?"}];
+    paused = true;
+    toggle("queue",false);
+    toggle("pilot",false);
+    log("agent","Готово. Проверка смены аккаунта прошла.");
+    log("system","Найдено старое неотправленное сообщение. Его можно изменить, отправить или удалить. Очередь на паузе.");
+    $("example").href = location.pathname;
+    $("example").textContent = "Пример с работающим агентом ↗";
+  }
+  setDraft("");
+  feedback("");
+  render();
+}
+
+// Only an idle task can release the first entry. Repainting never dispatches anything.
+function dispatch() {
+  if (state !== "idle" || paused || editing || !entries.length) return;
+  state = "working";
+  log("me",entries.shift().text);
+}
+function openEditor(entry) {
+  feedback("");
+  editing = {entry, value:entry.text};
+  render();
+  $("editor").focus();
+}
+function closeEditor(save) {
+  if (save && !editing.value.trim()) return;
+  if (save) editing.entry.text = editing.value.trim();
+  editing = null;
+  dispatch();
+  render();
+}
+function remove(entry) {
+  const index = entries.indexOf(entry);
+  if (index < 0) return;
+  entries.splice(index,1);
+  const wasPaused = paused;
+  if (!entries.length) paused = false;
+  feedback("Сообщение удалено.",button(null,"Отменить",() => {
+    entries.splice(Math.min(index,entries.length),0,entry);
+    paused = paused || wasPaused || state === "idle";
+    collapsed = false;
+    feedback("");
+    render();
+  }));
+  render();
+}
+function move(index, delta) {
+  const [entry] = entries.splice(index,1);
+  entries.splice(index + delta,0,entry);
+  render();
+  $("items").children[index + delta].scrollIntoView({block:"nearest"});
+}
+function deliver(text, entry) {
+  if (blocked() && state !== "stopped") {
+    feedback("Сначала возобнови текущую задачу. Текст остался в поле ввода.");
+    return;
+  }
+  if (state === "working" && !enabled("steer")) {
+    const actions = [];
+    if (!entry) actions.push(button(null,"В очередь",() => submit(!enabled("queue"))));
+    const interrupt = button(null,"Остановить и отправить",() => {
+      if (state !== "working" || (entry ? !entries.includes(entry) : $("draft").value.trim() !== text)) return;
+      log("system","Текущая задача остановлена вручную.");
+      state = "idle";
+      deliver(text,entry);
+    });
+    interrupt.className = "interrupt";
+    feedback("Агент не принимает уточнения во время работы.",...actions,interrupt);
+    return;
+  }
+  if (entry) {
+    const index = entries.indexOf(entry);
+    if (index < 0) return;
+    entries.splice(index,1);
+    if (!entries.length) paused = false;
+  } else setDraft("");
+  if (state === "working") log("system","Уточнение к текущей задаче");
+  log("me",text);
+  state = "working";
+  feedback("");
+  render();
+}
+function submit(alt) {
+  const text = $("draft").value.trim();
+  if (!text) return;
+  if (!shouldQueue(alt)) return deliver(text,null);
+  entries.push({text});
+  setDraft("");
+  collapsed = false;
+  feedback("");
+  render();
+  $("items").scrollTop = $("items").scrollHeight;
+}
+function renderEntry(entry,index) {
+  const row = element("div","item");
+  row.append(element("span","index",String(index+1)));
+  if (editing?.entry === entry) {
+    const edit = element("div","edit");
+    const input = element("textarea","");
+    input.id = "editor";
+    input.rows = 3;
+    input.setAttribute("aria-label","Текст отложенного сообщения");
+    input.value = editing.value;
+    const save = button(null,"Сохранить",() => closeEditor(true),!input.value.trim());
+    input.oninput = () => { editing.value = input.value; save.disabled = !input.value.trim(); };
+    input.onkeydown = event => {
+      if (event.isComposing || event.shiftKey) return;
+      if (["Enter","Escape"].includes(event.key)) {
+        event.preventDefault();
+        closeEditor(event.key === "Enter");
+      }
+    };
+    const actions = element("div","row");
+    actions.append(button(null,"Отмена",() => closeEditor(false)),save);
+    edit.append(input,actions);
+    row.append(edit);
+  } else {
+    const text = element("div","text",entry.text);
+    text.title = entry.text;
+    const actions = element("div","actions");
+    if (entries.length > 1) actions.append(
+      button("up","Выше",() => move(index,-1),index === 0),
+      button("down","Ниже",() => move(index,1),index === entries.length-1)
+    );
+    actions.append(
+      button("edit","Изменить",() => openEditor(entry),!!editing),
+      button("now","Отправить сейчас",() => deliver(entry.text,entry),(blocked() && state !== "stopped") || !!editing),
+      button("remove","Удалить",() => remove(entry))
+    );
+    row.append(text,actions);
+  }
+  return row;
+}
+const states = {
+  working:["Агент работает"], idle:["Текущая задача завершена"],
+  question:["Агент ждёт ответа","Ответить"],
+  quota:["Ожидание доступного аккаунта","Сменить аккаунт"],
+  stopped:["Работа остановлена","Продолжить задачу"],
+  more:["Задача ещё не завершена","Продолжить задачу"],
+  failed:["Работа прервана из-за ошибки","Повторить запуск"]
+};
+function render() {
+  $("status").dataset.state = state;
+  $("state").textContent = states[state][0];
+  $("resume").hidden = !blocked();
+  $("resume").textContent = states[state][1] || "";
+  $("stop").hidden = !["working","quota","question"].includes(state);
+  document.querySelectorAll("nav button").forEach(el => el.disabled = state !== "working");
+  $("tray").hidden = !entries.length;
+  $("count").textContent = "В очереди · " + entries.length;
+  $("fold").setAttribute("aria-expanded",String(!collapsed));
+  $("fold").disabled = !!editing;
+  $("reason").textContent = editing ? "Отправка отложена до конца правки" : paused ? "На паузе" :
+    blocked() ? "Ждём продолжения задачи" : "По одному после завершения задачи";
+  $("reason").classList.toggle("held", !!editing || paused || blocked());
+  $("pause").replaceChildren(icon(paused ? "play" : "pause"),paused ? state === "stopped" ? "Начать следующую" : "Возобновить" : "Пауза");
+  $("items").hidden = collapsed;
+  const focused = document.activeElement === $("editor") && !!editing;
+  const cursor = focused && [$("editor").selectionStart,$("editor").selectionEnd];
+  $("items").replaceChildren(...entries.map(renderEntry));
+  if (focused && $("editor")) {
+    $("editor").focus();
+    $("editor").setSelectionRange(...cursor);
+  }
+  const queueing = shouldQueue(false);
+  $("draft").placeholder = queueing ? "Что сделать после текущей задачи?" : state === "working" ? "Уточнить текущую задачу…" : "Новое сообщение…";
+  $("send").replaceChildren(icon(queueing ? "queue" : "send"),queueing ? "В очередь" : "Отправить");
+  $("send").disabled = !$("draft").value.trim();
+  $("hint").hidden = !hasWork();
+  $("inverse").textContent = queueing ? "отправить сейчас" : "в очередь";
+  $("guide-title").textContent = enabled("queue") ? "Queue включён" : "Queue выключен";
+  $("guide").textContent = enabled("queue")
+    ? "Enter ставит следующую задачу в очередь. Если чат свободен и список пуст, агент начнёт сразу."
+    : "Enter отправляет сообщение сразу. Уже отложенные задачи остаются в списке. «Пауза» приостановит их отправку.";
+}
+for (const id of ["queue","pilot","steer"]) $(id).onclick = () => {
+  toggle(id,!enabled(id));
+  feedback("");
+  render();
+};
+$("draft").oninput = () => {
+  if ($("feedback").querySelector(".interrupt")) feedback("");
+  $("send").disabled = !$("draft").value.trim();
+  $("draft").style.height = "auto";
+  $("draft").style.height = $("draft").scrollHeight + "px";
+};
+$("draft").onkeydown = event => {
+  if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+  event.preventDefault();
+  submit(event.altKey);
+};
+$("send").onclick = event => submit(event.altKey);
+$("fold").onclick = () => { collapsed = !collapsed; render(); };
+$("pause").onclick = () => {
+  paused = !paused;
+  if (!paused && state === "stopped") state = "idle";
+  dispatch();
+  render();
+};
+$("done").onclick = () => {
+  log("agent","Готово. Текущая задача выполнена.");
+  state = "idle";
+  feedback("");
+  dispatch();
+  render();
+};
+$("more").onclick = () => {
+  feedback("");
+  log("agent","Промежуточный результат готов. Осталась финальная проверка.");
+  if (enabled("pilot")) log("system","Autopilot продолжил текущую задачу.");
+  else state = "more";
+  render();
+};
+$("resume").onclick = () => {
+  log("system",states[state][1] + " · Работа продолжается в рамках той же задачи.");
+  state = "working";
+  feedback("");
+  render();
+};
+for (const [id,next] of Object.entries({question:"question",quota:"quota",fail:"failed",stop:"stopped"})) {
+  $(id).onclick = () => {
+    state = next;
+    if (next === "stopped") {
+      toggle("pilot",false);
+      paused = entries.length > 0;
+    }
+    log("system",states[state][0]);
+    feedback("");
+    render();
+  };
+}
+$("reset").onclick = reset;
+reset();
+</script>
+</body>
+</html>

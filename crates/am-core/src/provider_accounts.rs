@@ -1,0 +1,1473 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use am_proto::{
+    now, AccountProblemKind, AgentKind, AvailabilityState, ProviderAccount,
+    ProviderAccountAuthLaunch, ProviderAccountAuthMode, ProviderAccountStatus, RotationStrategy,
+};
+use keyring::Entry;
+
+use crate::account_health::{profile_dir, sign_in_stamp};
+use crate::chat_rotation::{exhausted_window, pick_account};
+use crate::{AppCore, CoreError};
+
+const KEYRING_SERVICE: &str = "Darklight.multiagent.provider-accounts";
+/// Sign-in probes spawn the provider CLI, so results are reused briefly.
+/// `detect_agents` and sign-in launches invalidate the cache.
+const PROBE_TTL: Duration = Duration::from_secs(20);
+/// A CLI only reads its credentials file to answer. While that file stays the
+/// same, a confirmed sign-in needs no new process every few seconds.
+const CONFIRMED_PROBE_TTL: Duration = Duration::from_secs(5 * 60);
+
+#[derive(Clone)]
+pub(crate) struct AccountRuntime {
+    pub id: String,
+    /// How the user knows the account: its email, or else its label.
+    pub name: String,
+    pub agent: AgentKind,
+    pub env: Vec<(String, String)>,
+    /// Identifies the provider profile a session lives in. Sessions can only
+    /// be resumed inside the profile that created them. `None` is the CLI's
+    /// default profile, shared with runs made before account pools existed.
+    pub profile: Option<String>,
+    /// Stamp of the stored sign-in, see `account_health`.
+    pub sign_in: Option<String>,
+}
+
+/// Outcome of choosing an account for a provider run.
+pub(crate) enum AccountSelection {
+    /// No accounts are configured for this provider; use the CLI as-is.
+    Unmanaged,
+    Ready(AccountRuntime),
+    /// Every enabled, signed-in account of this provider is usage-limited.
+    Limited {
+        reset_at: Option<chrono::DateTime<chrono::Utc>>,
+    },
+    /// No enabled account of this provider is signed in.
+    SignedOut {
+        /// The provider no longer accepts a sign-in that is still stored.
+        revoked: bool,
+    },
+}
+
+#[derive(Clone)]
+struct Probe {
+    installed: bool,
+    authenticated: bool,
+    detail: Option<String>,
+    email: Option<String>,
+    plan: Option<String>,
+    /// False when the CLI gave no answer, for example on a busy computer. That
+    /// says nothing about the sign-in.
+    answered: bool,
+}
+
+struct CachedProbe {
+    fresh_until: Option<Instant>,
+    sign_in: Option<String>,
+    probe: Probe,
+}
+
+/// The last answer of the CLI about each account of the pool.
+#[derive(Default)]
+pub(crate) struct AccountProbes(Mutex<HashMap<String, CachedProbe>>);
+
+fn probe_key(account: &ProviderAccount) -> String {
+    format!("{}:{:?}:{:?}", account.id, account.agent, account.auth_mode)
+}
+
+fn sync_lock() -> &'static tokio::sync::Mutex<()> {
+    static LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
+impl AccountProbes {
+    /// CLI credential refreshes rewrite the file without changing the user.
+    /// Only reuse measurements when the same account and plan were confirmed.
+    pub(crate) fn usage_owner(
+        &self,
+        account: &ProviderAccount,
+        stamp: Option<&str>,
+    ) -> Option<String> {
+        use sha2::{Digest, Sha256};
+        let probes = self.0.lock().ok()?;
+        let entry = probes.get(&probe_key(account))?;
+        if !entry.probe.authenticated || entry.sign_in.as_deref() != stamp {
+            return None;
+        }
+        let email = entry.probe.email.as_ref()?.to_lowercase();
+        let plan = entry.probe.plan.as_deref().unwrap_or_default();
+        Some(format!(
+            "{:x}",
+            Sha256::digest(format!("{}:{email}:{plan}", account.id))
+        ))
+    }
+
+    fn fresh(&self, key: &str, sign_in: Option<&str>) -> Option<Probe> {
+        self.0.lock().ok().and_then(|cache| {
+            cache
+                .get(key)
+                .filter(|cached| {
+                    cached.sign_in.as_deref() == sign_in
+                        && cached
+                            .fresh_until
+                            .is_some_and(|until| Instant::now() < until)
+                })
+                .map(|cached| cached.probe.clone())
+        })
+    }
+
+    fn email(&self, key: &str) -> Option<String> {
+        self.0.lock().ok()?.get(key)?.probe.email.clone()
+    }
+
+    /// Asks the CLIs again, but keeps the answers in case one stays silent.
+    /// Without `confirmed`, only about accounts that may have a sign-in now.
+    pub(crate) fn ask_again(&self, confirmed: bool) {
+        if let Ok(mut cache) = self.0.lock() {
+            for cached in cache.values_mut() {
+                if confirmed || !cached.probe.authenticated || cached.sign_in.is_none() {
+                    cached.fresh_until = None;
+                }
+            }
+        }
+    }
+
+    /// Stores a new answer. When the CLI gave none, the last answer about the
+    /// same sign-in still holds: a computer under load must not look like a
+    /// sign-out, which would stop the work of a whole night.
+    fn remember(&self, key: String, sign_in: Option<String>, probe: Probe) -> Probe {
+        let Ok(mut cache) = self.0.lock() else {
+            return probe;
+        };
+        let probe = match cache.get(&key) {
+            Some(last) if !probe.answered && last.probe.answered && last.sign_in == sign_in => {
+                last.probe.clone()
+            }
+            _ => probe,
+        };
+        let ttl = if probe.authenticated && sign_in.is_some() {
+            CONFIRMED_PROBE_TTL
+        } else {
+            PROBE_TTL
+        };
+        cache.insert(
+            key,
+            CachedProbe {
+                fresh_until: Some(Instant::now() + ttl),
+                sign_in,
+                probe: probe.clone(),
+            },
+        );
+        probe
+    }
+}
+
+fn system_account_id(agent: AgentKind) -> String {
+    format!("system-{}", agent.as_str())
+}
+
+fn cli_name(agent: AgentKind) -> &'static str {
+    if agent == AgentKind::Codex {
+        "codex"
+    } else {
+        "claude"
+    }
+}
+
+impl AppCore {
+    pub(crate) fn invalidate_account_probes(&self) {
+        self.account_probes.ask_again(true);
+    }
+
+    pub async fn provider_account_statuses(&self) -> Result<Vec<ProviderAccountStatus>, CoreError> {
+        self.provider_account_statuses_for(None).await
+    }
+
+    // Starting Codex must not wait for Claude's login probe (or vice versa).
+    pub(crate) async fn provider_account_statuses_for(
+        &self,
+        agent: Option<AgentKind>,
+    ) -> Result<Vec<ProviderAccountStatus>, CoreError> {
+        self.sync_system_provider_accounts_for(agent).await?;
+        let accounts: Vec<_> = self
+            .get_limit_policy()
+            .await?
+            .accounts
+            .into_iter()
+            .filter(|account| agent.is_none_or(|agent| account.agent == agent))
+            .collect();
+        let probes = self.probe_accounts(&accounts).await;
+        let mut problems = self.account_problems(&accounts).await?;
+        let mut usages = self.account_usages().await?;
+        let mut out = Vec::with_capacity(accounts.len());
+        for (account, probe) in accounts.into_iter().zip(probes) {
+            let state = am_db::repos::provider_account::get(&self.db.pool, &account.id).await?;
+            let mut availability = state
+                .as_ref()
+                .map(|s| s.availability)
+                .unwrap_or(AvailabilityState::Unknown);
+            let mut reset_at = state.as_ref().and_then(|s| s.reset_at);
+            if availability == AvailabilityState::Limited && reset_at.is_some_and(|at| at <= now())
+            {
+                am_db::repos::provider_account::mark_available(&self.db.pool, &account.id).await?;
+                availability = AvailabilityState::Available;
+                reset_at = None;
+            } else if probe.authenticated && availability == AvailabilityState::Unknown {
+                availability = AvailabilityState::Available;
+            }
+            let mut authenticated = probe.authenticated;
+            let mut detail = probe.detail;
+            // The CLI answers "logged in" for a revoked sign-in as well.
+            let refused = problems.remove(&account.id).filter(|_| authenticated);
+            if let Some(refused) = &refused {
+                detail = Some(refused.problem.message.clone());
+                match refused.problem.kind {
+                    AccountProblemKind::SignIn => authenticated = false,
+                    AccountProblemKind::Blocked => {
+                        availability = AvailabilityState::Limited;
+                        reset_at = reset_at.max(Some(refused.retry_at()));
+                    }
+                }
+            }
+            let usage = usages.remove(&account.id).map(|stored| stored.usage);
+            out.push(ProviderAccountStatus {
+                account,
+                authenticated,
+                email: probe.email,
+                plan: probe.plan,
+                availability,
+                reset_at,
+                detail,
+                installed: probe.installed,
+                active: false,
+                problem: refused.map(|refused| refused.problem),
+                usage,
+            });
+        }
+        mark_active(&mut out);
+        Ok(out)
+    }
+
+    /// Registers the provider CLI's own sign-in as an account the first time it
+    /// is found signed in, so an installed, signed-in CLI is never shown as a
+    /// provider with no accounts. Removing it from the pool is remembered.
+    async fn sync_system_provider_accounts_for(
+        &self,
+        only: Option<AgentKind>,
+    ) -> Result<(), CoreError> {
+        let policy = self.get_limit_policy().await?;
+        let candidates: Vec<_> = [AgentKind::Codex, AgentKind::ClaudeCode]
+            .into_iter()
+            .filter(|agent| only.is_none_or(|selected| selected == *agent))
+            .filter(|agent| !policy.dismissed_system_accounts.contains(agent))
+            .filter(|agent| {
+                !policy
+                    .accounts
+                    .iter()
+                    .any(|a| a.agent == *agent && a.auth_mode == ProviderAccountAuthMode::System)
+            })
+            .map(system_account)
+            .collect();
+        if candidates.is_empty() {
+            return Ok(());
+        }
+        // Never hold the policy lock across external CLI probes: a background
+        // all-provider refresh must not block a selected-provider launch.
+        let probes = self.probe_accounts(&candidates).await;
+        let _guard = sync_lock().lock().await;
+        let mut policy = self.get_limit_policy().await?;
+        let mut added = false;
+        for (account, probe) in candidates.into_iter().zip(probes) {
+            if probe.authenticated
+                && !policy.dismissed_system_accounts.contains(&account.agent)
+                && !policy.accounts.iter().any(|a| {
+                    a.agent == account.agent && a.auth_mode == ProviderAccountAuthMode::System
+                })
+            {
+                policy.accounts.push(account);
+                added = true;
+            }
+        }
+        if added {
+            self.set_limit_policy(policy).await?;
+        }
+        Ok(())
+    }
+
+    /// Adds the provider CLI's default sign-in to the pool (again) and returns
+    /// its account id. Used by "Sign in" for a provider with no accounts.
+    pub async fn add_system_provider_account(&self, agent: AgentKind) -> Result<String, CoreError> {
+        if !matches!(agent, AgentKind::Codex | AgentKind::ClaudeCode) {
+            return Err(CoreError::Other(
+                "Only Codex and Claude accounts are supported".into(),
+            ));
+        }
+        let _guard = sync_lock().lock().await;
+        let mut policy = self.get_limit_policy().await?;
+        policy.dismissed_system_accounts.retain(|a| *a != agent);
+        let id = system_account_id(agent);
+        if !policy.accounts.iter().any(|a| a.id == id) {
+            policy.accounts.push(system_account(agent));
+        }
+        self.set_limit_policy(policy).await?;
+        Ok(id)
+    }
+
+    /// Makes an account the one used for its provider's next run by moving it
+    /// ahead of every other account in the pool.
+    pub async fn activate_provider_account(&self, id: &str) -> Result<(), CoreError> {
+        validate_id(id)?;
+        let mut policy = self.get_limit_policy().await?;
+        let index = policy
+            .accounts
+            .iter()
+            .position(|a| a.id == id)
+            .ok_or_else(|| CoreError::Other("Provider account was not found".into()))?;
+        let mut account = policy.accounts.remove(index);
+        account.enabled = true;
+        policy.accounts.insert(0, account);
+        self.set_limit_policy(policy).await?;
+        // The user wants this account, so a provider that blocked it is asked
+        // again. A revoked sign-in is not usable without a new one.
+        self.clear_account_block(id).await?;
+        Ok(())
+    }
+
+    pub async fn provider_account_auth_launch(
+        &self,
+        id: &str,
+    ) -> Result<ProviderAccountAuthLaunch, CoreError> {
+        let account = self.account_by_id(id).await?;
+        let binary = provider_binary(account.agent)?;
+        let home = self.ensure_account_home(&account)?;
+        let (args, instructions): (Vec<String>, String) = match (account.agent, account.auth_mode) {
+            (AgentKind::Codex, _) => (
+                vec!["login".into()],
+                "Finish signing in in your browser, then return to OctoAI-Infinite.".into(),
+            ),
+            (AgentKind::ClaudeCode, ProviderAccountAuthMode::OauthToken) => (
+                vec!["setup-token".into()],
+                "Finish signing in, then paste the printed token into OctoAI-Infinite.".into(),
+            ),
+            (AgentKind::ClaudeCode, _) => (
+                vec!["auth".into(), "login".into()],
+                "Finish signing in in your browser, then return to OctoAI-Infinite.".into(),
+            ),
+            _ => {
+                return Err(CoreError::Other(
+                    "Only Codex and Claude accounts are supported".into(),
+                ))
+            }
+        };
+        self.invalidate_account_probes();
+        // A refused sign-in is recognised by its file and counts again once
+        // that file changes. Without one, the attempt itself has to be enough.
+        if sign_in_stamp(&account, home.as_deref()).is_none() {
+            self.clear_account_problem(&account.id).await?;
+        }
+        let env = selector_env(&account, home.as_deref(), None);
+        Ok(ProviderAccountAuthLaunch {
+            account_id: account.id,
+            label: account.label,
+            agent: account.agent,
+            binary: binary.to_string_lossy().into_owned(),
+            args,
+            env,
+            instructions,
+        })
+    }
+
+    /// Opens the provider-owned interactive CLI for one account profile.
+    /// The CLI remains responsible for plugin and MCP discovery, authentication,
+    /// permissions, and persistence; OctoAI-Infinite only selects the account profile.
+    pub async fn provider_account_tooling_launch(
+        &self,
+        id: &str,
+    ) -> Result<ProviderAccountAuthLaunch, CoreError> {
+        let account = self.account_by_id(id).await?;
+        let binary = provider_binary(account.agent)?;
+        let home = self.ensure_account_home(&account)?;
+        let token = account_token(&account)?;
+        if account.auth_mode == ProviderAccountAuthMode::OauthToken && token.is_none() {
+            return Err(CoreError::Other(
+                "Add this account's setup token before opening its CLI".into(),
+            ));
+        }
+        let label = account.label.clone();
+        let env = selector_env(&account, home.as_deref(), token.as_deref());
+        Ok(ProviderAccountAuthLaunch {
+            account_id: account.id,
+            label: label.clone(),
+            agent: account.agent,
+            binary: binary.to_string_lossy().into_owned(),
+            args: Vec::new(),
+            env,
+            instructions: format!("Using {label}. Changes apply to new OctoAI-Infinite sessions."),
+        })
+    }
+
+    pub async fn set_provider_account_token(&self, id: &str, token: &str) -> Result<(), CoreError> {
+        let account = self.account_by_id(id).await?;
+        if account.agent != AgentKind::ClaudeCode
+            || account.auth_mode != ProviderAccountAuthMode::OauthToken
+        {
+            return Err(CoreError::Other(
+                "Setup tokens are only used by Claude token accounts".into(),
+            ));
+        }
+        let token = token.trim();
+        if !token.starts_with("sk-ant-oat")
+            || token.len() < 40
+            || token.chars().any(char::is_whitespace)
+        {
+            return Err(CoreError::Other(
+                "That doesn't look like a token from `claude setup-token`".into(),
+            ));
+        }
+        token_entry(id)?
+            .set_password(token)
+            .map_err(keyring_error)?;
+        self.forget_account_usage(id).await?;
+        am_db::repos::provider_account::mark_available(&self.db.pool, id).await?;
+        self.clear_account_problem(id).await?;
+        self.invalidate_account_probes();
+        Ok(())
+    }
+
+    pub async fn delete_provider_account(&self, id: &str) -> Result<(), CoreError> {
+        validate_id(id)?;
+        let mut policy = self.get_limit_policy().await?;
+        let removed = policy.accounts.iter().find(|a| a.id == id).cloned();
+        policy.accounts.retain(|account| account.id != id);
+        if let Some(account) = &removed {
+            if account.auth_mode == ProviderAccountAuthMode::System
+                && !policy.dismissed_system_accounts.contains(&account.agent)
+            {
+                policy.dismissed_system_accounts.push(account.agent);
+            }
+        }
+        self.set_limit_policy(policy).await?;
+        am_db::repos::provider_account::delete(&self.db.pool, id).await?;
+        self.clear_account_problem(id).await?;
+        self.forget_account_usage(id).await?;
+        self.invalidate_account_probes();
+        // The default CLI sign-in belongs to the user's CLI; never sign it out.
+        if removed.is_some_and(|a| a.auth_mode == ProviderAccountAuthMode::System) {
+            return Ok(());
+        }
+        let _ = token_entry(id)?.delete_credential();
+        let root = self.data_dir.join("provider-accounts");
+        let target = root.join(id);
+        if target.starts_with(&root) {
+            match std::fs::remove_dir_all(target) {
+                Ok(()) => {}
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                Err(err) => {
+                    return Err(CoreError::Other(format!(
+                        "could not remove account data: {err}"
+                    )))
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn select_provider_account(
+        &self,
+        agent: AgentKind,
+    ) -> Result<AccountSelection, CoreError> {
+        self.select_provider_account_for(agent, None, None).await
+    }
+
+    pub(crate) async fn select_provider_account_for(
+        &self,
+        agent: AgentKind,
+        required_id: Option<&str>,
+        auto_strategy: Option<RotationStrategy>,
+    ) -> Result<AccountSelection, CoreError> {
+        // A pin can be a manual choice, a running chat or a scheduled continuation.
+        // Only a new automatic selection needs to compare quotas.
+        let auto_strategy = auto_strategy.filter(|_| required_id.is_none());
+        if auto_strategy == Some(RotationStrategy::WeeklyBalance) {
+            self.refresh_for_balance(Some(agent), None).await;
+        }
+        let statuses: Vec<_> = self
+            .provider_account_statuses_for(Some(agent))
+            .await?
+            .into_iter()
+            .filter(|s| required_id.is_none_or(|id| s.account.id == id))
+            .collect();
+        if statuses.is_empty() {
+            return Ok(if required_id.is_some() {
+                AccountSelection::SignedOut { revoked: false }
+            } else {
+                AccountSelection::Unmanaged
+            });
+        }
+        let selected = match auto_strategy {
+            Some(strategy) => pick_account(&statuses, None, strategy, |_| false),
+            None => statuses.iter().find(|status| is_ready(status)),
+        };
+        if let Some(status) = selected {
+            return Ok(AccountSelection::Ready(self.account_runtime(status)?));
+        }
+        let limited_resets: Vec<_> = statuses
+            .iter()
+            .filter(|s| s.account.enabled && s.authenticated)
+            .filter_map(|s| {
+                if s.availability == AvailabilityState::Limited {
+                    Some(s.reset_at)
+                } else {
+                    // A quota report may arrive before the availability update.
+                    auto_strategy.and_then(|_| exhausted_window(s).map(|w| w.reset_at))
+                }
+            })
+            .collect();
+        let revoked = statuses
+            .iter()
+            .any(|s| s.account.enabled && s.problem.is_some());
+        if limited_resets.is_empty() {
+            return Ok(AccountSelection::SignedOut { revoked });
+        }
+        Ok(AccountSelection::Limited {
+            reset_at: limited_resets.into_iter().flatten().min(),
+        })
+    }
+
+    pub(crate) async fn next_ready_provider_account(
+        &self,
+        current_id: Option<&str>,
+    ) -> Result<Option<AccountRuntime>, CoreError> {
+        ready_runtime(
+            self,
+            self.provider_account_statuses()
+                .await?
+                .into_iter()
+                .filter(|s| current_id != Some(s.account.id.as_str())),
+        )
+    }
+
+    pub(crate) async fn mark_provider_account_limited(
+        &self,
+        id: &str,
+        reset_at: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Result<(), CoreError> {
+        let strikes = am_db::repos::provider_account::get(&self.db.pool, id)
+            .await?
+            .map(|s| s.limit_strikes + 1)
+            .unwrap_or(1);
+        let reset_at = match reset_at {
+            // The named moment can be here already, on a clock that is ahead or
+            // because it is only given to the minute. Without a pause, one run
+            // after the other would start and meet the same limit.
+            Some(value) => Some(value.max(now() + chrono::Duration::seconds(60))),
+            None => {
+                let seconds = self.get_limit_policy().await?.unknown_reset_retry_secs;
+                (seconds > 0).then(|| now() + chrono::Duration::seconds(seconds as i64))
+            }
+        };
+        am_db::repos::provider_account::mark_limited(&self.db.pool, id, reset_at, strikes).await?;
+        if let Some(deadline) = reset_at {
+            self.note_limit_reset_deadline(deadline);
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn earliest_provider_account_reset(
+        &self,
+    ) -> Result<Option<chrono::DateTime<chrono::Utc>>, CoreError> {
+        // Only accounts that can continue the work count. A paused, removed or
+        // signed-out one also has a reset time, but nothing starts at it.
+        Ok(self
+            .provider_account_statuses()
+            .await?
+            .into_iter()
+            .filter(|s| {
+                s.installed
+                    && s.account.enabled
+                    && s.authenticated
+                    && s.availability == AvailabilityState::Limited
+            })
+            .filter_map(|s| s.reset_at)
+            .min())
+    }
+
+    /// Redeem one earned Codex rate-limit reset only when the user explicitly
+    /// opted this account in. Purchased flexible-usage balances are never
+    /// toggled or bought by OctoAI-Infinite.
+    pub(crate) async fn try_consume_provider_credit(&self, id: &str) -> Result<bool, CoreError> {
+        let account = self.account_by_id(id).await?;
+        if !account.use_credits || account.agent != AgentKind::Codex {
+            return Ok(false);
+        }
+        let home = self.ensure_account_home(&account)?;
+        let env = selector_env(&account, home.as_deref(), None);
+        am_agents::redeem_codex_reset(&env)
+            .await
+            .map_err(CoreError::Other)
+    }
+
+    /// How the user knows an account. `None` when it was removed.
+    pub(crate) async fn provider_account_name(&self, id: &str) -> Option<String> {
+        let account = self.account_by_id(id).await.ok()?;
+        let email = self.account_probes.email(&probe_key(&account));
+        Some(account_name(&account, email.as_deref()))
+    }
+
+    pub(crate) async fn provider_accounts_configured(&self) -> bool {
+        self.get_limit_policy()
+            .await
+            .map(|p| !p.accounts.is_empty())
+            .unwrap_or(false)
+    }
+
+    pub(crate) async fn account_by_id(&self, id: &str) -> Result<ProviderAccount, CoreError> {
+        validate_id(id)?;
+        self.get_limit_policy()
+            .await?
+            .accounts
+            .into_iter()
+            .find(|a| a.id == id)
+            .ok_or_else(|| CoreError::Other("Provider account was not found".into()))
+    }
+
+    /// The isolated profile directory for an account, or `None` for the CLI's
+    /// default profile.
+    pub(crate) fn account_home(
+        &self,
+        account: &ProviderAccount,
+    ) -> Result<Option<PathBuf>, CoreError> {
+        validate_id(&account.id)?;
+        if account.auth_mode == ProviderAccountAuthMode::System {
+            return Ok(None);
+        }
+        Ok(Some(
+            self.data_dir
+                .join("provider-accounts")
+                .join(&account.id)
+                .join(if account.agent == AgentKind::Codex {
+                    "codex-home"
+                } else {
+                    "claude-home"
+                }),
+        ))
+    }
+
+    fn ensure_account_home(&self, account: &ProviderAccount) -> Result<Option<PathBuf>, CoreError> {
+        let path = self.account_home(account)?;
+        if let Some(path) = &path {
+            std::fs::create_dir_all(path)
+                .map_err(|err| CoreError::Other(format!("could not create account home: {err}")))?;
+        }
+        Ok(path)
+    }
+
+    /// What a CLI needs to work with this account.
+    pub(crate) fn account_runtime(
+        &self,
+        status: &ProviderAccountStatus,
+    ) -> Result<AccountRuntime, CoreError> {
+        let account = &status.account;
+        let home = self.ensure_account_home(account)?;
+        let token = account_token(account)?;
+        Ok(AccountRuntime {
+            id: account.id.clone(),
+            name: account_name(account, status.email.as_deref()),
+            agent: account.agent,
+            env: selector_env(account, home.as_deref(), token.as_deref()),
+            profile: (account.auth_mode != ProviderAccountAuthMode::System)
+                .then(|| account.id.clone()),
+            sign_in: sign_in_stamp(account, home.as_deref()),
+        })
+    }
+
+    /// Probes sign-in state for every account concurrently, reusing recent
+    /// results. Each CLI probe has a deadline so a hung provider cannot stall
+    /// account refreshes or prevent a task from starting indefinitely.
+    async fn probe_accounts(&self, accounts: &[ProviderAccount]) -> Vec<Probe> {
+        let mut pending = Vec::with_capacity(accounts.len());
+        for account in accounts {
+            let key = probe_key(account);
+            let home = self.ensure_account_home(account);
+            let sign_in = home
+                .as_ref()
+                .ok()
+                .and_then(|home| sign_in_stamp(account, home.as_deref()));
+            if let Some(probe) = self.account_probes.fresh(&key, sign_in.as_deref()) {
+                pending.push(Err(probe));
+                continue;
+            }
+            let account = account.clone();
+            pending.push(Ok((
+                key,
+                sign_in,
+                tokio::spawn(async move {
+                    match home {
+                        Ok(home) => probe_provider_account(&account, home.as_deref()).await,
+                        Err(_) => failed_probe("Account storage is unavailable"),
+                    }
+                }),
+            )));
+        }
+        let mut out = Vec::with_capacity(pending.len());
+        for item in pending {
+            match item {
+                Err(cached) => out.push(cached),
+                Ok((key, sign_in, task)) => {
+                    let probe = task
+                        .await
+                        .unwrap_or_else(|_| failed_probe("Sign-in check failed"));
+                    out.push(self.account_probes.remember(key, sign_in, probe));
+                }
+            }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+impl AppCore {
+    /// Stands in for the answer of a CLI, so tests never start a real one.
+    pub(crate) fn answer_account_probe(&self, account: &ProviderAccount, authenticated: bool) {
+        let home = self.account_home(account).unwrap();
+        self.account_probes.remember(
+            probe_key(account),
+            sign_in_stamp(account, home.as_deref()),
+            Probe {
+                installed: true,
+                authenticated,
+                detail: None,
+                email: None,
+                plan: None,
+                answered: true,
+            },
+        );
+    }
+}
+
+fn failed_probe(detail: &str) -> Probe {
+    Probe {
+        installed: true,
+        authenticated: false,
+        detail: Some(detail.into()),
+        email: None,
+        plan: None,
+        answered: false,
+    }
+}
+
+fn system_account(agent: AgentKind) -> ProviderAccount {
+    ProviderAccount {
+        id: system_account_id(agent),
+        label: "Default".into(),
+        agent,
+        enabled: true,
+        use_credits: false,
+        auth_mode: ProviderAccountAuthMode::System,
+    }
+}
+
+fn provider_binary(agent: AgentKind) -> Result<PathBuf, CoreError> {
+    if !matches!(agent, AgentKind::Codex | AgentKind::ClaudeCode) {
+        return Err(CoreError::Other(
+            "Only Codex and Claude accounts are supported".into(),
+        ));
+    }
+    am_agents::find_binary(cli_name(agent))
+        .ok_or_else(|| CoreError::Other(format!("{} CLI is not installed", agent.label())))
+}
+
+pub(crate) fn is_ready(status: &ProviderAccountStatus) -> bool {
+    status.installed
+        && status.account.enabled
+        && status.authenticated
+        && status.availability != AvailabilityState::Limited
+}
+
+/// Flags each provider's default in list order. Chats track their own selection.
+fn mark_active(statuses: &mut [ProviderAccountStatus]) {
+    let mut seen: Vec<AgentKind> = Vec::new();
+    for status in statuses.iter_mut() {
+        if seen.contains(&status.account.agent) {
+            continue;
+        }
+        if is_ready(status) {
+            status.active = true;
+            seen.push(status.account.agent);
+        }
+    }
+}
+
+async fn probe_provider_account(account: &ProviderAccount, home: Option<&Path>) -> Probe {
+    if account.auth_mode == ProviderAccountAuthMode::OauthToken {
+        let authenticated = account_token(account).ok().flatten().is_some();
+        return Probe {
+            installed: am_agents::find_binary(cli_name(account.agent)).is_some(),
+            authenticated,
+            detail: (!authenticated).then(|| "Add a setup token to finish signing in".into()),
+            email: None,
+            plan: None,
+            answered: true,
+        };
+    }
+    let Some(binary) = am_agents::find_binary(cli_name(account.agent)) else {
+        return Probe {
+            installed: false,
+            authenticated: false,
+            detail: Some(format!("{} CLI is not installed", account.agent.label())),
+            email: None,
+            plan: None,
+            answered: true,
+        };
+    };
+    probe_cli_account(account, home, &binary).await
+}
+
+async fn probe_cli_account(account: &ProviderAccount, home: Option<&Path>, binary: &Path) -> Probe {
+    probe_cli_account_with_timeout(account, home, binary, Duration::from_secs(10)).await
+}
+
+async fn probe_cli_account_with_timeout(
+    account: &ProviderAccount,
+    home: Option<&Path>,
+    binary: &Path,
+    timeout: Duration,
+) -> Probe {
+    let args: &[&str] = if account.agent == AgentKind::Codex {
+        &["login", "status"]
+    } else {
+        &["auth", "status", "--json"]
+    };
+    let mut command = tokio::process::Command::new(binary);
+    am_proto::hide_console(command.as_std_mut());
+    command
+        .kill_on_drop(true)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (key, value) in selector_env(account, home, None) {
+        command.env(key, value);
+    }
+    let mut answered = false;
+    if let Ok(Ok(output)) = tokio::time::timeout(timeout, command.output()).await {
+        // Both CLIs report a missing sign-in with exit code 1. Any other code
+        // means that the process itself failed.
+        answered = matches!(output.status.code(), Some(0 | 1));
+        if output.status.success() {
+            let ok = login_status_authenticated(account.agent, &output.stdout, &output.stderr);
+            let (email, plan) = if !ok {
+                (None, None)
+            } else if account.agent == AgentKind::Codex {
+                profile_dir(account, home)
+                    .and_then(|home| codex_account_identity(&home))
+                    .unwrap_or_default()
+            } else {
+                claude_account_identity(&output.stdout)
+            };
+            return Probe {
+                installed: true,
+                authenticated: ok,
+                detail: (!ok).then(|| "Not signed in".into()),
+                email,
+                plan,
+                answered: true,
+            };
+        }
+    }
+    // A credentials file can survive expiration, revocation, or a failed
+    // refresh. Only the provider's successful status check establishes login.
+    Probe {
+        installed: true,
+        authenticated: false,
+        detail: Some("Could not verify sign-in. Sign in again or retry the account check.".into()),
+        email: None,
+        plan: None,
+        answered,
+    }
+}
+
+fn login_status_authenticated(agent: AgentKind, stdout: &[u8], stderr: &[u8]) -> bool {
+    if agent == AgentKind::Codex {
+        let text = format!(
+            "{}\n{}",
+            String::from_utf8_lossy(stdout),
+            String::from_utf8_lossy(stderr)
+        )
+        .to_lowercase();
+        text.contains("logged in") && !text.contains("not logged in")
+    } else {
+        serde_json::from_slice::<serde_json::Value>(stdout)
+            .ok()
+            .and_then(|status| {
+                status
+                    .get("loggedIn")
+                    .or_else(|| status.get("logged_in"))
+                    .and_then(|v| v.as_bool())
+            })
+            == Some(true)
+    }
+}
+
+fn display_email(value: Option<&str>) -> Option<String> {
+    let email = value?.trim();
+    let (local, domain) = email.split_once('@')?;
+    (!local.is_empty()
+        && !domain.is_empty()
+        && !domain.contains('@')
+        && email.len() <= 320
+        && !email.chars().any(|c| c.is_whitespace() || c.is_control()))
+    .then(|| email.to_owned())
+}
+
+/// A short, display-only plan name such as `pro` or `plus`.
+fn display_plan(value: Option<&str>) -> Option<String> {
+    let plan = value?.trim();
+    (!plan.is_empty()
+        && plan.len() <= 32
+        && plan
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+    .then(|| plan.to_ascii_lowercase())
+}
+
+fn claude_account_identity(output: &[u8]) -> (Option<String>, Option<String>) {
+    let Ok(status) = serde_json::from_slice::<serde_json::Value>(output) else {
+        return (None, None);
+    };
+    let signed_in = status
+        .get("loggedIn")
+        .or_else(|| status.get("logged_in"))
+        .and_then(|v| v.as_bool())
+        == Some(true);
+    if !signed_in {
+        return (None, None);
+    }
+    (
+        display_email(status.get("email").and_then(|v| v.as_str())),
+        display_plan(status.get("subscriptionType").and_then(|v| v.as_str())),
+    )
+}
+
+fn codex_account_identity(home: &Path) -> Option<(Option<String>, Option<String>)> {
+    let path = home.join("auth.json");
+    if std::fs::metadata(&path).ok()?.len() > 262_144 {
+        return None;
+    }
+    let auth: serde_json::Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    Some(codex_id_token_identity(
+        auth.pointer("/tokens/id_token")?.as_str()?,
+    ))
+}
+
+// Decode only for display labels after the CLI confirms sign-in. These claims
+// never establish authentication or authorization, and tokens never leave core.
+fn codex_id_token_identity(token: &str) -> (Option<String>, Option<String>) {
+    use base64::Engine;
+    let claims = (|| {
+        if token.len() > 65_536 {
+            return None;
+        }
+        let mut parts = token.split('.');
+        parts.next()?;
+        let payload = parts.next()?;
+        parts.next()?;
+        if parts.next().is_some() {
+            return None;
+        }
+        let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(payload.trim_end_matches('='))
+            .ok()?;
+        serde_json::from_slice::<serde_json::Value>(&bytes).ok()
+    })();
+    let Some(claims) = claims else {
+        return (None, None);
+    };
+    (
+        display_email(
+            claims
+                .get("email")
+                .or_else(|| claims.pointer("/https:~1~1api.openai.com~1profile/email"))
+                .and_then(|v| v.as_str()),
+        ),
+        display_plan(
+            claims
+                .pointer("/https:~1~1api.openai.com~1auth/chatgpt_plan_type")
+                .and_then(|v| v.as_str()),
+        ),
+    )
+}
+
+fn ready_runtime(
+    core: &AppCore,
+    statuses: impl Iterator<Item = ProviderAccountStatus>,
+) -> Result<Option<AccountRuntime>, CoreError> {
+    first_ready_status(statuses)
+        .map(|status| core.account_runtime(&status))
+        .transpose()
+}
+
+fn account_name(account: &ProviderAccount, email: Option<&str>) -> String {
+    email.unwrap_or(&account.label).to_string()
+}
+
+fn first_ready_status(
+    statuses: impl Iterator<Item = ProviderAccountStatus>,
+) -> Option<ProviderAccountStatus> {
+    statuses.into_iter().find(is_ready)
+}
+
+/// Environment that points a provider CLI at one account profile. The default
+/// CLI profile (`home == None`) keeps the user's own environment untouched.
+fn selector_env(
+    account: &ProviderAccount,
+    home: Option<&Path>,
+    token: Option<&str>,
+) -> Vec<(String, String)> {
+    let Some(home) = home else {
+        return if account.agent == AgentKind::ClaudeCode {
+            vec![("CLAUDE_CODE_DISABLE_FAST_MODE".into(), "1".into())]
+        } else {
+            Vec::new()
+        };
+    };
+    if account.agent == AgentKind::Codex {
+        vec![
+            ("CODEX_HOME".into(), home.to_string_lossy().into_owned()),
+            ("OPENAI_API_KEY".into(), "".into()),
+            ("CODEX_API_KEY".into(), "".into()),
+            ("CODEX_ACCESS_TOKEN".into(), "".into()),
+        ]
+    } else {
+        vec![
+            (
+                "CLAUDE_CONFIG_DIR".into(),
+                home.to_string_lossy().into_owned(),
+            ),
+            ("ANTHROPIC_API_KEY".into(), "".into()),
+            ("ANTHROPIC_AUTH_TOKEN".into(), "".into()),
+            ("CLAUDE_CODE_OAUTH_TOKEN".into(), token.unwrap_or("").into()),
+            ("CLAUDE_CODE_DISABLE_FAST_MODE".into(), "1".into()),
+        ]
+    }
+}
+
+fn account_token(account: &ProviderAccount) -> Result<Option<String>, CoreError> {
+    if account.auth_mode != ProviderAccountAuthMode::OauthToken {
+        return Ok(None);
+    }
+    match token_entry(&account.id)?.get_password() {
+        Ok(token) if !token.trim().is_empty() => Ok(Some(token)),
+        Ok(_) | Err(keyring::Error::NoEntry) => Ok(None),
+        Err(err) => Err(keyring_error(err)),
+    }
+}
+
+fn token_entry(id: &str) -> Result<Entry, CoreError> {
+    validate_id(id)?;
+    Entry::new(KEYRING_SERVICE, id).map_err(keyring_error)
+}
+fn validate_id(id: &str) -> Result<(), CoreError> {
+    if id.len() < 8
+        || id.len() > 128
+        || !id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+    {
+        Err(CoreError::Other(
+            "Invalid provider account identifier".into(),
+        ))
+    } else {
+        Ok(())
+    }
+}
+fn keyring_error(err: keyring::Error) -> CoreError {
+    CoreError::Other(format!("OS credential vault error: {err}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn login_status_requires_structured_claude_boolean() {
+        for bytes in [
+            br#"{"loggedIn": true}"#.as_slice(),
+            b"{\n\"logged_in\":\ttrue\n}",
+        ] {
+            assert!(login_status_authenticated(
+                AgentKind::ClaudeCode,
+                bytes,
+                b""
+            ));
+        }
+        for bytes in [
+            br#"{"loggedIn": false}"#.as_slice(),
+            br#"{"error":"loggedIn: true"}"#,
+            b"not JSON",
+        ] {
+            assert!(!login_status_authenticated(
+                AgentKind::ClaudeCode,
+                bytes,
+                b""
+            ));
+        }
+        assert!(login_status_authenticated(
+            AgentKind::Codex,
+            b"",
+            b"Logged in using ChatGPT\n"
+        ));
+        assert!(!login_status_authenticated(
+            AgentKind::Codex,
+            b"",
+            b"Not logged in\n"
+        ));
+    }
+
+    #[tokio::test]
+    async fn failed_cli_check_never_trusts_stale_credentials_file() {
+        let root =
+            std::env::temp_dir().join(format!("octoai-infinite-auth-test-{}", am_proto::new_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("auth.json"), "{}").unwrap();
+        std::fs::write(root.join(".credentials.json"), "{}").unwrap();
+        #[cfg(windows)]
+        let binary = {
+            let binary = root.join("signed-out.cmd");
+            std::fs::write(&binary, "@echo off\r\necho Not logged in\r\nexit /b 1\r\n").unwrap();
+            binary
+        };
+        #[cfg(not(windows))]
+        let binary = {
+            use std::os::unix::fs::PermissionsExt;
+            let binary = root.join("signed-out");
+            std::fs::write(&binary, "#!/bin/sh\necho 'Not logged in'\nexit 1\n").unwrap();
+            std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
+            binary
+        };
+        for agent in [AgentKind::Codex, AgentKind::ClaudeCode] {
+            let result = probe_cli_account(&account(agent), Some(&root), &binary).await;
+            assert!(result.installed);
+            assert!(!result.authenticated);
+            assert!(result.detail.is_some());
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn hung_sign_in_check_returns_without_blocking_account_refresh() {
+        let root = std::env::temp_dir().join(format!(
+            "octoai-infinite-auth-timeout-{}",
+            am_proto::new_id()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        #[cfg(windows)]
+        let binary = {
+            let binary = root.join("hung.cmd");
+            std::fs::write(&binary, "@echo off\r\n:spin\r\ngoto spin\r\n").unwrap();
+            binary
+        };
+        #[cfg(not(windows))]
+        let binary = {
+            use std::os::unix::fs::PermissionsExt;
+            let binary = root.join("hung");
+            std::fs::write(&binary, "#!/bin/sh\nwhile :; do :; done\n").unwrap();
+            std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
+            binary
+        };
+        let result = tokio::time::timeout(
+            Duration::from_secs(2),
+            probe_cli_account_with_timeout(
+                &account(AgentKind::Codex),
+                Some(&root),
+                &binary,
+                Duration::from_millis(100),
+            ),
+        )
+        .await
+        .expect("probe must respect its deadline");
+        assert!(!result.authenticated);
+        // The async child is killed on cancellation; leave time for OS cleanup.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn identity_is_display_only_and_requires_a_signed_in_claude_status() {
+        assert_eq!(
+            claude_account_identity(
+                br#"{"loggedIn":true,"email":"person@example.com","subscriptionType":"pro"}"#
+            ),
+            (Some("person@example.com".into()), Some("pro".into()))
+        );
+        assert_eq!(
+            claude_account_identity(br#"{"loggedIn":false,"email":"old@example.com"}"#),
+            (None, None)
+        );
+        assert_eq!(
+            claude_account_identity(br#"{"loggedIn":true,"authMethod":"oauth_token"}"#),
+            (None, None)
+        );
+        assert_eq!(claude_account_identity(b"not json"), (None, None));
+        assert_eq!(display_email(Some("secret-token")), None);
+        assert_eq!(display_email(Some("a@b\nspoof")), None);
+        assert_eq!(display_plan(Some("Max 20x!")), None);
+    }
+
+    #[test]
+    fn codex_identity_accepts_email_claim_variants_without_exposing_tokens() {
+        use base64::Engine;
+        let token = |claims: &str| {
+            format!(
+                "header.{}.signature",
+                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(claims)
+            )
+        };
+        assert_eq!(
+            codex_id_token_identity(&token(
+                r#"{"email":"person@example.com","access_token":"never-return-this","https://api.openai.com/auth":{"chatgpt_plan_type":"Plus"}}"#
+            )),
+            (Some("person@example.com".into()), Some("plus".into()))
+        );
+        assert_eq!(
+            codex_id_token_identity(&token(
+                r#"{"https://api.openai.com/profile":{"email":"profile@example.com"}}"#
+            ))
+            .0,
+            Some("profile@example.com".into())
+        );
+        assert_eq!(
+            codex_id_token_identity(&token(r#"{"sub":"id-only"}"#)),
+            (None, None)
+        );
+        assert_eq!(codex_id_token_identity("malformed"), (None, None));
+        assert_eq!(
+            codex_id_token_identity("header.%%%.signature"),
+            (None, None)
+        );
+    }
+
+    fn account_with_id(id: &str, agent: AgentKind) -> ProviderAccount {
+        ProviderAccount {
+            id: id.into(),
+            label: "Test".into(),
+            agent,
+            enabled: true,
+            use_credits: false,
+            auth_mode: ProviderAccountAuthMode::IsolatedCli,
+        }
+    }
+    fn account(agent: AgentKind) -> ProviderAccount {
+        account_with_id("account-1234", agent)
+    }
+    fn status(id: &str, agent: AgentKind) -> ProviderAccountStatus {
+        ProviderAccountStatus {
+            account: account_with_id(id, agent),
+            authenticated: true,
+            email: None,
+            plan: None,
+            availability: AvailabilityState::Available,
+            reset_at: None,
+            detail: None,
+            installed: true,
+            active: false,
+            problem: None,
+            usage: None,
+        }
+    }
+    #[test]
+    fn codex_selector_isolates_home_and_clears_key_override() {
+        let env = selector_env(
+            &account(AgentKind::Codex),
+            Some(Path::new("/tmp/codex-a")),
+            None,
+        );
+        assert!(env
+            .iter()
+            .any(|(k, v)| k == "CODEX_HOME" && v.ends_with("codex-a")));
+        assert!(env
+            .iter()
+            .any(|(k, v)| k == "OPENAI_API_KEY" && v.is_empty()));
+    }
+    #[test]
+    fn claude_selector_uses_selected_token() {
+        let mut a = account(AgentKind::ClaudeCode);
+        a.auth_mode = ProviderAccountAuthMode::OauthToken;
+        let env = selector_env(&a, Some(Path::new("/tmp/claude-b")), Some("secret"));
+        assert!(env
+            .iter()
+            .any(|(k, v)| k == "CLAUDE_CODE_OAUTH_TOKEN" && v == "secret"));
+        assert!(env
+            .iter()
+            .any(|(k, v)| k == "ANTHROPIC_API_KEY" && v.is_empty()));
+    }
+    #[test]
+    fn default_profile_keeps_the_users_cli_environment() {
+        let mut a = account(AgentKind::Codex);
+        a.auth_mode = ProviderAccountAuthMode::System;
+        assert!(selector_env(&a, None, None).is_empty());
+        a.agent = AgentKind::ClaudeCode;
+        assert!(!selector_env(&a, None, None)
+            .iter()
+            .any(|(k, _)| k == "CLAUDE_CONFIG_DIR" || k == "ANTHROPIC_API_KEY"));
+    }
+
+    #[test]
+    fn dummy_five_account_pool_rotates_in_global_priority_order() {
+        let mut statuses: Vec<_> = [
+            ("codex-0001", AgentKind::Codex),
+            ("codex-0002", AgentKind::Codex),
+            ("codex-0003", AgentKind::Codex),
+            ("claude-001", AgentKind::ClaudeCode),
+            ("claude-002", AgentKind::ClaudeCode),
+        ]
+        .into_iter()
+        .map(|(id, agent)| status(id, agent))
+        .collect();
+
+        let mut selected = Vec::new();
+        while let Some(next) = first_ready_status(statuses.clone().into_iter()) {
+            selected.push(next.account.id.clone());
+            statuses
+                .iter_mut()
+                .find(|item| item.account.id == next.account.id)
+                .unwrap()
+                .availability = AvailabilityState::Limited;
+        }
+
+        assert_eq!(
+            selected,
+            [
+                "codex-0001",
+                "codex-0002",
+                "codex-0003",
+                "claude-001",
+                "claude-002"
+            ]
+        );
+        assert!(first_ready_status(statuses.into_iter()).is_none());
+    }
+
+    #[test]
+    fn disabled_unauthenticated_and_limited_slots_are_skipped() {
+        let mut disabled = status("codex-off", AgentKind::Codex);
+        disabled.account.enabled = false;
+        let mut signed_out = status("codex-noauth", AgentKind::Codex);
+        signed_out.authenticated = false;
+        let mut limited = status("codex-limited", AgentKind::Codex);
+        limited.availability = AvailabilityState::Limited;
+        let statuses = vec![
+            disabled,
+            signed_out,
+            limited,
+            ProviderAccountStatus {
+                installed: false,
+                ..status("missing-cli", AgentKind::ClaudeCode)
+            },
+            status("claude-ready", AgentKind::ClaudeCode),
+        ];
+        assert_eq!(
+            first_ready_status(statuses.into_iter()).unwrap().account.id,
+            "claude-ready"
+        );
+    }
+
+    #[test]
+    fn policy_keeps_one_default_profile_account_per_provider() {
+        let mut system = account_with_id("system-codex", AgentKind::Codex);
+        system.auth_mode = ProviderAccountAuthMode::System;
+        let mut duplicate = account_with_id("system-other", AgentKind::Codex);
+        duplicate.auth_mode = ProviderAccountAuthMode::System;
+        let policy = crate::orchestrate::normalize_limit_policy(am_proto::LimitPolicy {
+            accounts: vec![
+                system,
+                account_with_id("codex-work", AgentKind::Codex),
+                duplicate,
+            ],
+            dismissed_system_accounts: vec![AgentKind::Codex, AgentKind::ClaudeCode],
+            ..Default::default()
+        });
+        let ids: Vec<_> = policy.accounts.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, ["system-other", "codex-work"]);
+        assert_eq!(
+            policy.accounts[0].auth_mode,
+            ProviderAccountAuthMode::System
+        );
+        // Re-adding a default profile account clears its dismissal.
+        assert_eq!(policy.dismissed_system_accounts, [AgentKind::ClaudeCode]);
+    }
+
+    #[test]
+    fn a_silent_cli_does_not_sign_an_account_out() {
+        let probes = AccountProbes::default();
+        let key = || "account-1234".to_string();
+        let stamp = || Some("1:10".to_string());
+        let signed_in = Probe {
+            authenticated: true,
+            detail: None,
+            answered: true,
+            ..failed_probe("")
+        };
+        // Nothing is known yet, so the account cannot be used.
+        assert!(
+            !probes
+                .remember(key(), stamp(), failed_probe("silent"))
+                .authenticated
+        );
+        assert!(
+            probes
+                .remember(key(), stamp(), signed_in.clone())
+                .authenticated
+        );
+        // The regular check leaves a confirmed sign-in alone.
+        probes.ask_again(false);
+        assert!(probes.fresh(&key(), Some("1:10")).is_some());
+        probes.ask_again(true);
+        assert!(probes.fresh(&key(), Some("1:10")).is_none());
+        assert!(
+            probes
+                .remember(key(), stamp(), failed_probe("silent"))
+                .authenticated
+        );
+        assert!(probes.fresh(&key(), Some("1:10")).unwrap().authenticated);
+        // The answer was about another sign-in than the one stored now.
+        assert!(probes.fresh(&key(), Some("2:10")).is_none());
+        let changed = Some("2:10".to_string());
+        assert!(
+            !probes
+                .remember(key(), changed, failed_probe("silent"))
+                .authenticated
+        );
+        // A CLI that does answer is always believed.
+        let signed_out = Probe {
+            answered: true,
+            ..failed_probe("Not signed in")
+        };
+        probes.remember(key(), stamp(), signed_in);
+        assert!(!probes.remember(key(), stamp(), signed_out).authenticated);
+        probes.ask_again(false);
+        assert!(probes.fresh(&key(), Some("1:10")).is_none());
+    }
+
+    #[test]
+    fn active_marks_the_first_ready_account_of_each_provider() {
+        let mut limited = status("codex-limited", AgentKind::Codex);
+        limited.availability = AvailabilityState::Limited;
+        let mut statuses = vec![
+            limited,
+            status("codex-second", AgentKind::Codex),
+            status("codex-third", AgentKind::Codex),
+            status("claude-first", AgentKind::ClaudeCode),
+        ];
+        mark_active(&mut statuses);
+        let active: Vec<_> = statuses
+            .iter()
+            .filter(|s| s.active)
+            .map(|s| s.account.id.as_str())
+            .collect();
+        assert_eq!(active, ["codex-second", "claude-first"]);
+    }
+}

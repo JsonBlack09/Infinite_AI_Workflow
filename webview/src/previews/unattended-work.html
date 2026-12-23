@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OctoAI · Автономная работа</title>
+<style>
+  :root { color-scheme: dark; --paper:#1c1c1f; --line:#36363b; --text:#eeeeef; --muted:#b0afb6; --accent:#f29c76; --dim:#93929c; --green:#89d4ac }
+  * { box-sizing:border-box }
+  [hidden] { display:none !important }
+  body { margin:0; color:var(--text); font:14px/1.5 "Segoe UI",system-ui,sans-serif; background:#121214 }
+  main { width:min(1130px,100% - 48px); margin:clamp(20px,5vh,64px) auto }
+  .row,header,footer,.title,.tools,.setting,.status,.switch,#night,nav button,.form-title { display:flex; align-items:center; gap:10px }
+  .right { margin-left:auto }
+  button,textarea,input,select { font:inherit; border:0; background:none; color:inherit; border-radius:6px; padding:0 }
+  button { cursor:pointer; padding:6px 10px; white-space:nowrap; font-size:13px }
+  button:hover:enabled { color:white; background:#ffffff0d }
+  button:disabled { opacity:.42; cursor:default }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+  svg { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round }
+  h1,h2,p { margin:0 }
+  h1 { font-size:clamp(19px,2.4vw,25px); letter-spacing:-.6px; font-weight:600 }
+  h2 { font-size:16px; font-weight:600 }
+  small,.muted,.tools,.status,.auto-event { font-size:13px; color:var(--muted) }
+  header { gap:14px; margin-bottom:22px; flex-wrap:wrap }
+  header img { width:44px; height:44px; border-radius:10px }
+  header p { margin-top:1px }
+  #reset,.secondary { border:1px solid #44444a; background:#242428 }
+  #reset { color:#ceced2; padding:7px 12px }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 286px; gap:16px; align-items:stretch }
+  .chat,aside { min-width:0; background:var(--paper); border:1px solid var(--line); border-radius:14px }
+  .chat { display:flex; flex-direction:column; box-shadow:0 12px 40px #0002 }
+  .title { padding:15px 20px; font-weight:600; border-bottom:1px solid var(--line); flex-wrap:wrap }
+  .title svg { color:var(--dim) }
+  #counter { font-weight:400; font-size:12px; font-variant-numeric:tabular-nums }
+  #badge { color:#f6cb84 }
+  #log { flex:1 1 0; min-height:240px; padding:24px; overflow-y:auto; scrollbar-width:thin; overflow-wrap:anywhere }
+  #log > * { white-space:pre-wrap; margin:0 0 18px; max-width:94% }
+  #log > .me { width:fit-content; margin-left:auto; background:#2f2f34; border-radius:13px 13px 4px 13px; padding:11px 15px }
+  .answer { padding-left:25px; position:relative }
+  .answer::before { content:"✳"; position:absolute; color:var(--accent); font-size:18px; line-height:21px; left:0 }
+  .auto-event { border-left:2px solid #5d5351; padding-left:12px }
+  .auto-event[open] { background:#242426; padding:8px 12px; border-radius:0 7px 7px 0 }
+  summary { cursor:pointer; color:var(--accent) }
+  details[open] summary { margin-bottom:6px }
+  .bottom { padding:0 18px 12px }
+  .status { min-height:48px; padding:7px 3px; flex-wrap:wrap }
+  .status::before { content:""; width:7px; height:7px; background:var(--green); border-radius:50%; box-shadow:0 0 0 4px #89d4ac12; margin-left:3px }
+  .status[data-state=wait]::before { background:#eac18a; box-shadow:none }
+  .status[data-state=idle]::before { background:var(--dim); box-shadow:none }
+  #state { max-width:calc(100% - 28px) }
+  #resume,#cancel,.restore { color:var(--accent) }
+  #question { padding:14px; border:1px solid #6c5744; margin-bottom:12px; border-radius:10px; background:#292623 }
+  #question p { font-weight:500; margin-bottom:10px }
+  #question button { margin-right:6px }
+  .composer { border:1px solid #45454b; border-radius:12px; background:#27272b; padding:11px }
+  .composer:focus-within { border-color:var(--accent) }
+  #draft { width:100%; display:block; padding:0 2px; resize:none; outline:0 }
+  #draft::placeholder { color:#aaa9b0 }
+  .tools { margin-top:10px; gap:14px; font-size:12px; color:#c1c0c6; flex-wrap:wrap }
+  .tools span { display:inline-flex; gap:5px; align-items:center }
+  .tools #stop { padding:4px 9px; color:var(--text); background:#414147; font-size:12px }
+  #stop:hover:enabled { background:#8a4c38 }
+  .primary { color:white; background:#b65131; font-weight:500; padding:7px 15px }
+  .primary:hover:enabled { background:#cb6040 }
+  #send { padding:5px; line-height:0 }
+  footer { margin-top:9px; flex-wrap:wrap; gap:6px 14px }
+  .setting { gap:0 }
+  .switch,#night { padding:6px 4px; gap:7px }
+  .switch::before { content:""; width:28px; height:16px; border-radius:10px; background:radial-gradient(circle at 8px 50%, #fff 5.5px, transparent 6.5px) #68686e }
+  .switch[aria-checked=true]::before { background:radial-gradient(circle at 20px 50%, #fff 5.5px, transparent 6.5px) #c7623b }
+  .switch[aria-checked=true],#night[aria-pressed=true] { color:var(--accent) }
+  .switch[aria-checked=false] { color:#d5d4db }
+  .edit { padding:6px; color:var(--muted); line-height:0 }
+  .edit svg { width:15px; height:15px }
+  #night { padding:6px 10px; color:#cfcbe7; background:#302e3a; border:1px solid #423e51 }
+  #night[aria-pressed=true] { background:#342820; border-color:#623f32 }
+  aside { padding:18px 12px; background:#19191c }
+  aside h2 { margin:0 9px 5px }
+  aside h3 { margin:18px 9px 7px; font-size:11px; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:1px }
+  nav button { width:100%; text-align:left; line-height:1.4; padding:9px; color:#e4e3e7 }
+  nav button svg { color:var(--muted); width:17px; height:17px }
+  nav button:hover:enabled svg { color:var(--accent) }
+  nav small { display:block; font-size:12px; color:var(--dim); margin-top:2px; white-space:normal }
+  nav button::after { content:"›"; color:var(--dim); margin-left:auto; font-size:16px; line-height:1 }
+  nav + h3 { border-top:1px solid var(--line); padding-top:14px; margin-top:9px }
+  .hint { margin:14px 4px; font-size:13px; color:var(--muted) }
+  .hint svg { vertical-align:middle; color:var(--accent); margin:0 3px 2px }
+  dialog { width:min(542px,100% - 24px); background:#222226; border:1px solid #494950; border-radius:14px; padding:22px; max-height:93vh; color:var(--text); box-shadow:0 25px 90px #000a; scrollbar-width:thin }
+  dialog::backdrop { background:#060608a8 }
+  dialog h2 { font-size:18px }
+  dialog p { margin:6px 0 10px }
+  .form-title { justify-content:space-between; margin:10px 0 4px; font-weight:500 }
+  .restore { font-weight:400; font-size:12px }
+  dialog :is(textarea,select,input:not([type=checkbox])) { width:100%; min-width:0; display:block; background:#171719; border:1px solid #49494f; padding:9px 11px; color:var(--text); margin-top:6px }
+  dialog textarea { resize:vertical; min-height:90px; font-size:13px; line-height:1.55 }
+  dialog select { font-size:13px }
+  .limits { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0 10px }
+  .limits label { display:block; font-size:13px }
+  .limits .row { cursor:pointer; display:flex; gap:6px; margin-top:8px; color:#d4d3da }
+  input[type=checkbox] { width:15px; height:15px; accent-color:var(--accent); margin:0 }
+  .limits input:disabled { opacity:.45 }
+  .dialog-buttons { border-top:1px solid var(--line); padding-top:14px; margin-top:16px }
+  @media(max-width:980px) {
+    main { width:min(800px,100% - 26px); margin:20px auto }
+    .layout { grid-template-columns:minmax(0,1fr); gap:12px }
+    #log { flex:none; height:clamp(228px,35vh,360px) }
+    aside { padding:12px }
+    aside h3 { display:none }
+    nav { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
+    nav button { width:auto; padding:6px 9px; background:#26262a; gap:6px }
+    nav button::after,nav small { display:none }
+  }
+  @media(max-width:610px) {
+    main { width:calc(100% - 16px); margin-top:14px }
+    header { gap:6px; margin:0 4px 14px }
+    header img,.tools .optional { display:none }
+    #reset { padding:4px 8px; font-size:12px }
+    .title { padding:11px 13px; gap:5px }
+    #log { padding:14px }
+    #log > * { max-width:100% }
+    .bottom { padding:0 10px 9px }
+    .tools,footer { gap:6px }
+    .switch { font-size:12px; gap:4px }
+    nav button { font-size:12px }
+    .edit { padding:5px }
+    dialog { padding:15px }
+    .limits { gap:10px }
+    .limits .row { font-size:12px }
+  }
+  @media(max-width:400px) {
+    .limits { grid-template-columns:1fr }
+    #night { margin-left:4px }
+    .setting { width:100%; justify-content:space-between }
+    .form-title { flex-wrap:wrap; gap:1px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img alt="" src="../../../media/icon.png">
+    <div><h1>Автономная работа</h1><p class="muted">Макет OctoAI · События имитируются локально, без обращения к моделям.</p></div>
+    <button class="right row" id="reset"><svg data-icon="reset"></svg>Новый запуск</button>
+  </header>
+  <div class="layout">
+    <section class="chat" aria-label="Пример чата">
+      <div class="title">
+        <svg data-icon="chat"></svg> Экспорт заказов в CSV
+        <span hidden id="badge" aria-label="Нужен ответ">?</span><small class="right" id="counter"></small>
+      </div>
+      <div id="log" role="log" aria-live="polite"></div>
+      <div class="bottom">
+        <div class="status" id="status">
+          <span id="state" role="status"></span>
+          <button id="cancel" class="right" hidden>Отменить</button>
+          <button id="resume" class="right" hidden>Продолжить сейчас</button>
+        </div>
+        <section id="question" hidden>
+          <p>Какой разделитель использовать в CSV?</p>
+          <button class="secondary">Запятая</button><button class="secondary">Точка с запятой</button>
+        </section>
+        <div class="composer">
+          <textarea id="draft" aria-label="Черновик" rows="2" placeholder="Напишите уточнение…"></textarea>
+          <div class="tools">
+            <svg data-icon="plus"></svg><span class="optional"><svg data-icon="folder"></svg> orders</span>
+            <span>Codex ⌄</span><span>GPT-5.5 ⌄</span>
+            <span class="right"></span><span class="optional"><svg data-icon="shield"></svg> Workspace</span>
+            <button id="stop" aria-label="Stop">■ &nbsp;Stop</button>
+            <button id="send" class="primary" aria-label="Отправить в макете" hidden><svg data-icon="send"></svg></button>
+          </div>
+        </div>
+        <footer>
+          <div class="setting">
+            <button id="skip" class="switch" role="switch" aria-checked="false">Пропускать вопросы</button>
+            <button class="edit" id="skipSettings" title="Промпт пропуска вопросов" aria-label="Промпт пропуска вопросов" aria-haspopup="dialog"><svg data-icon="edit"></svg></button>
+          </div>
+          <div class="setting">
+            <button id="auto" class="switch" role="switch" aria-checked="false">Автопродолжение</button>
+            <button class="edit" id="settings" title="Промпт и ограничения" aria-label="Промпт и ограничения" aria-haspopup="dialog"><svg data-icon="sliders"></svg></button>
+          </div>
+          <button class="right" id="night" aria-pressed="false" aria-haspopup="dialog">
+            <svg data-icon="moon"></svg><span id="nightLabel">На ночь</span>
+          </button>
+        </footer>
+      </div>
+    </section>
+    <aside>
+      <h2>Проверить сценарий</h2>
+      <h3>Вопросы</h3>
+      <nav aria-label="Вопросы">
+        <button data-event="ask"><svg data-icon="help"></svg><span>Обычный вопрос<small>Агенту нужен ответ</small></span></button>
+        <button data-event="async"><svg data-icon="chat"></svg><span>Фоновый вопрос<small>Работа продолжается</small></span></button>
+        <button data-event="ended"><svg data-icon="forward"></svg><span>Ход окончен на вопросе<small>Агент уже закончил ответ</small></span></button>
+      </nav>
+      <h3>Завершение хода</h3>
+      <nav aria-label="Завершение хода">
+        <button data-event="more"><svg data-icon="steps"></svg>Остались шаги</button>
+        <button data-event="unknown"><svg data-icon="dots"></svg>Нет статуса</button>
+        <button data-event="done"><svg data-icon="check"></svg>Готово</button>
+      </nav>
+      <h3>Причины паузы</h3>
+      <nav aria-label="Причины паузы">
+        <button data-event="limit"><svg data-icon="clock"></svg><span id="quota">Лимит аккаунта</span></button>
+        <button data-event="repeat"><svg data-icon="reset"></svg>Нет прогресса</button>
+        <button data-event="blocked"><svg data-icon="lock"></svg>Нужен доступ</button>
+      </nav>
+    </aside>
+  </div>
+  <p class="hint"><svg data-icon="edit"></svg> Настройте промпт рядом с переключателем. В истории чата можно развернуть запись и увидеть отправленный текст.</p>
+</main>
+<dialog id="config" aria-labelledby="heading">
+  <form id="form">
+    <h2 id="heading"></h2>
+    <p class="muted" id="intro"></p>
+    <section id="skipFields">
+      <div class="form-title"><label for="skipPrompt">При пропуске вопроса</label><button type="button" class="restore" id="restoreSkip">Вернуть исходный</button></div>
+      <textarea rows="6" id="skipPrompt" required></textarea>
+      <p class="muted" id="skipInfo">Фоновый вопрос не прерывает работу. Если ход уже окончен, подсказка продолжит его сразу.</p>
+    </section>
+    <section id="autoFields">
+      <div class="form-title"><label for="prompt">При автопродолжении</label><button type="button" class="restore" id="restoreAuto">Вернуть исходный</button></div>
+      <textarea rows="6" id="prompt" required></textarea>
+      <label class="form-title" for="rule">Когда отправлять</label>
+      <select id="rule">
+        <option value="plan">По плану · если остались шаги</option>
+        <option value="after">После ответа · даже если нет статуса</option>
+      </select>
+      <div class="limits">
+        <div>
+          <label for="cap">Максимум запусков</label>
+          <input type="number" id="cap" required min="1" step="1" max="9007199254740991" placeholder="Без лимита">
+          <label class="row"><input type="checkbox" id="unlimited">Без лимита запусков</label>
+        </div>
+        <div>
+          <label for="until">Время окончания</label>
+          <input type="time" required id="until">
+          <label class="row"><input type="checkbox" id="noDeadline">Без ограничения времени</label>
+        </div>
+      </div>
+      <p class="muted" id="dateHint"></p>
+    </section>
+    <div class="dialog-buttons row"><button id="close" type="button" class="right">Отмена</button><button class="primary" id="apply">Сохранить</button></div>
+  </form>
+</dialog>
+<script>
+  "use strict";
+  const icons = {
+    plus:"M12 5v14M5 12h14", folder:"M3 5h7l2 3h9v11H3Z", reset:"M4 5v5h5M4 10a8 8 0 1 1 1 7",
+    chat:"M4 4h16v13H9l-5 4Z M8 9h8 M8 13h4", shield:"M12 3 4 6v5q0 6 8 10 8-4 8-10V6Z",
+    forward:"M4 5v6a4 4 0 0 0 4 4h11m-5-5 5 5-5 5", check:"m4 12 5 5L20 6",
+    steps:"M4 5h2m4 0h10M4 12h2m4 0h10M4 19h2m4 0h10", dots:"M5 12h.2M12 12h.2M19 12h.2",
+    lock:"M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3", clock:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2",
+    help:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2 M12 17h.1",
+    edit:"M4 16 16 4q1.5-1.5 3 0l1 1q1.5 1.5 0 3L8 20l-5 1Z M14 6l4 4",
+    sliders:"M4 7h8m4 0h4M4 17h3m4 0h9M16 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+    moon:"M10 3a9 9 0 1 0 11 11A8 8 0 0 1 10 3Z", send:"M12 20V4m-7 7 7-7 7 7"
+  };
+  document.querySelectorAll("svg[data-icon]").forEach(icon => {
+    icon.setAttribute("aria-hidden", "true");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", icons[icon.dataset.icon]);
+    icon.append(path);
+  });
+
+  const get = id => document.getElementById(id);
+  const defaultSkip = "Пользователь сейчас недоступен. Самостоятельно выбери наиболее подходящее обратимое решение исходя из поставленной задачи. Продолжай работу. Если какой-либо этап требует обязательного участия пользователя, отложи его и выполни остальные этапы.";
+  const defaultPrompt = "Продолжай выполнение текущей задачи до её полного завершения. Учитывай все мои предыдущие требования и корректировки. Проверь, что уже выполнено, и продолжи с первого незавершённого этапа. Самостоятельно исправляй обнаруженные ошибки и проверяй результат. Если один из этапов заблокирован, выполни остальные. Когда задача полностью выполнена, подведи итог и остановись.";
+  const cfg = { skipPrompt:defaultSkip, prompt:defaultPrompt, rule:"plan", cap:12, until:"08:00" };
+  let skip, auto, priorSkip, night, mode, count, due, stagnant, pending, resumable, question, end, editing;
+
+  function deadline(time) {
+    if (!time) return Infinity;
+    const t = new Date();
+    const [hour, minute] = time.split(":").map(Number);
+    t.setHours(hour, minute, 0, 0);
+    if (t <= Date.now()) t.setDate(t.getDate() + 1);
+    return t;
+  }
+  function entry(text, type = "answer", body = "") {
+    const item = document.createElement(body ? "details" : "div");
+    item.className = type;
+    if (body) {
+      const title = document.createElement("summary");
+      title.textContent = text;
+      item.append(title, document.createTextNode(body));
+    } else item.textContent = text;
+    get("log").append(item);
+    get("log").scrollTop = get("log").scrollHeight;
+  }
+  function render() {
+    get("skip").setAttribute("aria-checked", String(skip));
+    get("auto").setAttribute("aria-checked", String(auto));
+    get("night").setAttribute("aria-pressed", String(night));
+    get("nightLabel").textContent = night ? (cfg.until ? "До " + cfg.until : "На ночь · вкл.") : "На ночь";
+    get("counter").textContent = "Автозапуски · " + count + (auto ? " / " + (cfg.cap ?? "∞") : "");
+    get("badge").hidden = get("question").hidden = !question;
+    get("cancel").hidden = mode !== "pending";
+    get("resume").hidden = mode !== "idle" || !resumable;
+    get("stop").disabled = mode === "idle" && !auto;
+    get("send").hidden = !get("draft").value.trim();
+    document.querySelectorAll("nav button").forEach(button => {
+      button.disabled = mode !== "running" && !(mode === "limit" && button.dataset.event === "limit");
+    });
+    get("quota").textContent = mode === "limit" ? "Квота доступна" : "Лимит аккаунта";
+  }
+  function state(next, label) {
+    mode = next;
+    get("status").dataset.state = next === "running" || next === "idle" ? next : "wait";
+    get("state").textContent = label;
+    render();
+  }
+  function disarm() {
+    if (night) skip = priorSkip;
+    night = auto = false;
+    pending = null;
+  }
+  function finish(reason, canResume = true) {
+    disarm();
+    question = null;
+    resumable = canResume;
+    state("idle", reason);
+  }
+  function reset() {
+    skip = auto = night = false;
+    resumable = true;
+    pending = question = null;
+    count = stagnant = 0;
+    get("log").replaceChildren();
+    get("draft").value = "";
+    entry("Добавь экспорт заказов в CSV и проверь его на тестовых данных.", "me");
+    entry("Нашёл готовый модуль экспорта. Добавляю выгрузку заказов и тесты для пустых полей.");
+    entry("Изменён файл  ·  orders/export.ts", "auto-event");
+    state("running", "Агент работает");
+  }
+  function canLaunch() {
+    if (auto && cfg.cap !== null && count >= cfg.cap) {
+      finish("Достигнут предел автозапусков");
+      return false;
+    }
+    if (auto && Date.now() >= end) {
+      finish("Время автопродолжения истекло");
+      return false;
+    }
+    return true;
+  }
+  function launch(why, prompt) {
+    if (!canLaunch()) return;
+    entry("Автозапуск " + (++count) + " · " + why, "auto-event", prompt);
+    pending = null;
+    state("running", "Агент продолжает работу");
+  }
+  function schedule(why) {
+    if (question) {
+      question = "ended";
+      return state("ask", "Ответ завершён · остался вопрос");
+    }
+    if (!auto) return state("idle", "Ответ завершён · автопродолжение выключено");
+    if (!canLaunch()) return;
+    pending = why;
+    due = Date.now() + 10000;
+    state("pending", why + " · отправка через 10 с");
+  }
+  function tick() {
+    if (auto && Date.now() >= end) {
+      if (mode === "pending" || mode === "limit") return finish("Время автопродолжения истекло");
+      disarm();
+      entry("Срок истёк. Новых автоматических запусков не будет.", "auto-event");
+      render();
+    }
+    if (mode !== "pending" || get("config").open) return;
+    const left = Math.ceil((due - Date.now()) / 1000);
+    if (left <= 0) return launch(pending, cfg.prompt);
+    const label = pending + " · отправка через " + left + " с";
+    if (get("state").textContent !== label) get("state").textContent = label;
+  }
+
+  // A background question and the end of a turn are independent events.
+  function ask(kind) {
+    if (!skip) {
+      question = kind;
+      if (kind === "async") return state("running", "Агент работает · можно ответить в любой момент");
+      return state("ask", kind === "ended" ? "Ход окончен · остался вопрос" : "Агент ждёт ответа");
+    }
+    question = null;
+    if (kind === "ended") {
+      // Only one follow-up, even if auto-continue is also enabled.
+      return launch("Ход завершился на вопросе", cfg.skipPrompt);
+    }
+    const label = kind === "async" ? "Фоновый вопрос пропущен" : "Вопрос пропущен";
+    entry(label + " · промпт в текущем ходе", "auto-event", cfg.skipPrompt);
+    state("running", "Агент работает · без паузы и нового запуска");
+  }
+  function setSkip(enabled) {
+    skip = enabled;
+    if (enabled && question) return ask(question);
+    render();
+  }
+  function example(event) {
+    switch (event) {
+      case "ask":
+      case "async":
+      case "ended":
+        return ask(event);
+      case "more":
+        stagnant = 0;
+        entry("Выгрузка готова. Осталось проверить пустые поля и кавычки.");
+        return schedule("Остались шаги");
+      case "unknown":
+        entry("Подготовил тестовый набор данных.");
+        if (question || (auto && cfg.rule === "after")) return schedule("Нет итогового статуса");
+        return finish("Пауза · нет статуса или подтверждённых следующих шагов");
+      case "repeat":
+        entry("Проверка вернула тот же результат.", "auto-event");
+        if (count && ++stagnant >= 2) return finish("Пауза · два продолжения без прогресса");
+        return schedule("Осталась проверка");
+      case "blocked":
+        entry("Локальные тесты прошли. Для проверки на закрытом стенде нужен доступ. Других шагов не осталось.");
+        return finish("Нужно разрешение · автопродолжение приостановлено", false);
+      case "limit":
+        question = null;
+        if (mode === "limit") {
+          entry("Квота восстановлена. Работа возобновлена с последнего шага.", "auto-event");
+          return state("running", "Агент работает");
+        }
+        return state("limit", "Ждём квоту · дополнительный промпт не отправляется");
+      case "done":
+        entry("Экспорт готов. Проверил пустые поля и кавычки, все тесты прошли.");
+        return finish("Задача выполнена · новых запусков не будет", false);
+    }
+  }
+  function send(text) {
+    if (!text.trim()) return;
+    if (mode === "idle") count = 0;
+    resumable = true;
+    pending = question = null;
+    stagnant = 0;
+    entry(text.trim(), "me");
+    state("running", "Агент получил ваше сообщение");
+  }
+
+  function updateLimits() {
+    get("cap").disabled = get("unlimited").checked || editing === "skip";
+    get("until").disabled = get("noDeadline").checked || editing === "skip";
+    if (get("unlimited").checked && get("cap").value) {
+      get("cap").dataset.previous = get("cap").value;
+      get("cap").value = "";
+    } else if (!get("unlimited").checked && !get("cap").value) {
+      get("cap").value = get("cap").dataset.previous || "12";
+    }
+    const until = get("until").value;
+    const date = until && deadline(until).toLocaleString("ru-RU", { day:"numeric", month:"long", hour:"2-digit", minute:"2-digit" });
+    const text = get("noDeadline").checked ? "Без остановки по времени." : date ? "До " + date + " по местному времени." : "Укажите время.";
+    get("dateHint").textContent = text + " Пауза после двух продолжений без прогресса. Stop и бюджет остаются в силе.";
+  }
+  function configure(section) {
+    editing = section;
+    const preset = section === "night";
+    get("heading").textContent = preset ? "На ночь" : section === "skip" ? "Пропуск вопросов" : "Автопродолжение";
+    get("intro").textContent = preset
+      ? "Оба режима включатся для этой задачи. Уровень доступа останется прежним."
+      : section === "skip" ? "Этот текст получит агент вместо ответа пользователя. Разрешения на действия запрашиваются отдельно."
+      : "Промпт отправится через 10 секунд после завершения хода. Готовая задача и ручной Stop завершают цикл.";
+    get("skipFields").hidden = get("skipPrompt").disabled = section === "auto";
+    get("skipInfo").hidden = preset;
+    get("autoFields").hidden = get("prompt").disabled = section === "skip";
+    get("skipPrompt").rows = preset ? 4 : 6;
+    get("apply").textContent = preset && !night ? "Включить на ночь" : "Сохранить";
+    get("skipPrompt").value = cfg.skipPrompt;
+    get("prompt").value = cfg.prompt;
+    get("cap").value = cfg.cap ?? 12;
+    get("unlimited").checked = cfg.cap === null;
+    get("until").value = cfg.until ?? "08:00";
+    get("noDeadline").checked = cfg.until === null;
+    get("rule").value = preset && !night ? "after" : cfg.rule;
+    updateLimits();
+    get("config").showModal();
+    get("config").scrollTop = 0;
+  }
+  get("form").onsubmit = e => {
+    e.preventDefault();
+    for (const id of ["skipPrompt", "prompt"]) {
+      const field = get(id);
+      if (!field.disabled && !field.value.trim()) {
+        field.setCustomValidity("Введите текст или верните исходный промпт.");
+        field.reportValidity();
+        return;
+      }
+    }
+    if (editing !== "auto") cfg.skipPrompt = get("skipPrompt").value.trim();
+    if (editing !== "skip") {
+      cfg.prompt = get("prompt").value.trim();
+      cfg.rule = get("rule").value;
+      cfg.cap = get("unlimited").checked ? null : Number(get("cap").value);
+      cfg.until = get("noDeadline").checked ? null : get("until").value;
+      end = deadline(cfg.until);
+    }
+    get("config").close();
+    if (editing === "night") {
+      if (!night) priorSkip = skip;
+      night = auto = true;
+      setSkip(true);
+    }
+    if (mode === "pending" && pending === "Нет итогового статуса" && cfg.rule === "plan")
+      return finish("Пауза · нет итогового статуса");
+    if (mode === "idle" && auto) return state("idle", "Режим включён для следующего сообщения");
+    render();
+  };
+  for (const [field, button, original] of [["skipPrompt","restoreSkip",defaultSkip], ["prompt","restoreAuto",defaultPrompt]]) {
+    get(field).oninput = () => get(field).setCustomValidity("");
+    get(button).onclick = () => {
+      get(field).value = original;
+      get(field).setCustomValidity("");
+      get(field).focus();
+    };
+  }
+  for (const id of ["until", "unlimited", "noDeadline"]) get(id).onchange = updateLimits;
+  get("config").onclose = () => {
+    for (const id of ["skipPrompt", "prompt"]) get(id).setCustomValidity("");
+    if (pending) schedule(pending);
+  };
+  get("close").onclick = () => get("config").close();
+  get("skipSettings").onclick = () => configure("skip");
+  get("settings").onclick = () => configure("auto");
+  get("night").onclick = () => configure("night");
+  get("reset").onclick = reset;
+  get("skip").onclick = () => { night = false; setSkip(!skip); };
+  get("auto").onclick = () => {
+    if (auto && mode === "pending") return finish("Автопродолжение выключено · отправка отменена");
+    if (auto) disarm();
+    else { auto = true; end = deadline(cfg.until); }
+    if (mode === "idle") return state("idle", auto ? "Режим включён для следующего сообщения" : "Автопродолжение выключено");
+    render();
+  };
+  get("stop").onclick = () => finish("Остановлено вручную · автоматический перезапуск отменён", resumable);
+  get("cancel").onclick = () => finish("Отправка отменена · цикл остановлен");
+  get("resume").onclick = () => {
+    count = stagnant = 0;
+    entry("Продолжение запущено вручную", "auto-event", cfg.prompt);
+    state("running", "Агент продолжает работу");
+  };
+  get("draft").oninput = render;
+  get("send").onclick = () => {
+    const text = get("draft").value;
+    get("draft").value = "";
+    send(text);
+  };
+  get("draft").onkeydown = event => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      get("send").click();
+    }
+  };
+  document.querySelectorAll("#question button").forEach(button => button.onclick = () => send(button.textContent));
+  document.querySelectorAll("nav button").forEach(button => button.onclick = () => example(button.dataset.event));
+  reset();
+  setInterval(tick, 200);
+</script>
+</body>
+</html>

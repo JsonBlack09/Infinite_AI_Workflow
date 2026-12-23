@@ -1,0 +1,40 @@
+name: Bug report
+description: Something in OctoAI-Infinite behaves incorrectly.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Which agent
+      options:
+        - Claude Code
+        - Codex
+        - Both
+        - Not agent-specific
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: OctoAI-Infinite and VS Code versions
+      placeholder: "OctoAI-Infinite 0.9.0, VS Code 1.151.0, Windows x64"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output channel
+      description: >
+        Output → OctoAI-Infinite. Remove private paths and sensitive information
+        before posting this public issue.
+      render: text

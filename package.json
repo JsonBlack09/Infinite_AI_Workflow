@@ -1,0 +1,382 @@
+{
+  "name": "octoai-infinite",
+  "displayName": "OctoAI-Infinite",
+  "description": "Run Codex and Claude Code in VS Code. Organize local sessions, review changes and switch accounts automatically when you reach a usage limit.",
+  "version": "0.9.0",
+  "publisher": "Darklight",
+  "license": "MIT",
+  "author": {
+    "name": "JsonBlack Oleg Y."
+  },
+  "homepage": "https://github.com/JsonBlack09/OctoAI-Infinite#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JsonBlack09/OctoAI-Infinite.git"
+  },
+  "bugs": {
+    "url": "https://github.com/JsonBlack09/OctoAI-Infinite/issues"
+  },
+  "categories": [
+    "Machine Learning",
+    "Other"
+  ],
+  "keywords": [
+    "agent",
+    "codex",
+    "claude",
+    "claude code",
+    "ai",
+    "session manager",
+    "handoff",
+    "account rotation"
+  ],
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#101012",
+    "theme": "dark"
+  },
+  "preview": false,
+  "engines": {
+    "vscode": "^1.99.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onUri",
+    "onWebviewPanel:multiagent.chat"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "OctoAI-Infinite can open in Restricted Mode. Repository access and local agent execution require a trusted workspace.",
+      "restrictedConfigurations": [
+        "multiagent.defaultAgent",
+        "multiagent.defaultPermission",
+        "multiagent.defaultExecutionBackend",
+        "multiagent.daemonPath"
+      ]
+    }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "multiagent",
+          "title": "OctoAI-Infinite",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "multiagent": [
+        {
+          "id": "multiagent.workbench",
+          "name": "OctoAI-Infinite",
+          "when": "!multiagent.workbench.reopening",
+          "icon": "media/activity.svg",
+          "contextualTitle": "OctoAI-Infinite",
+          "type": "webview"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "multiagent.openWorkbench",
+        "title": "Open Chat",
+        "category": "OctoAI-Infinite",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "multiagent.newSession",
+        "title": "New Chat",
+        "category": "OctoAI-Infinite",
+        "icon": "$(add)"
+      },
+      {
+        "command": "multiagent.refresh",
+        "title": "Refresh",
+        "category": "OctoAI-Infinite",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "multiagent.connectLocalRepo",
+        "title": "Select Working Folder",
+        "category": "OctoAI-Infinite",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "multiagent.openSettings",
+        "title": "Open Settings",
+        "category": "OctoAI-Infinite",
+        "icon": "$(settings-gear)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "multiagent.openWorkbench"
+        },
+        {
+          "command": "multiagent.newSession"
+        },
+        {
+          "command": "multiagent.refresh"
+        },
+        {
+          "command": "multiagent.connectLocalRepo"
+        },
+        {
+          "command": "multiagent.openSettings"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "OctoAI-Infinite",
+      "properties": {
+        "multiagent.defaultAgent": {
+          "type": "string",
+          "enum": [
+            "claude_code",
+            "codex"
+          ],
+          "default": "claude_code",
+          "description": "Default agent for new OctoAI-Infinite sessions."
+        },
+        "multiagent.defaultPermission": {
+          "type": "string",
+          "enum": [
+            "read_only",
+            "workspace_write",
+            "autonomous"
+          ],
+          "default": "workspace_write",
+          "description": "Default permission mode for new turns.",
+          "enumItemLabels": [
+            "Read only",
+            "Workspace",
+            "Full access"
+          ]
+        },
+        "multiagent.defaultExecutionBackend": {
+          "type": "string",
+          "enum": [
+            "host",
+            "docker_sandbox"
+          ],
+          "default": "host",
+          "description": "Default execution backend. Docker Sandbox currently supports Codex only."
+        },
+        "multiagent.defaultModel": {
+          "type": "string",
+          "default": "",
+          "description": "Legacy shared model override. Prefer the Claude and Codex profile settings.",
+          "markdownDeprecationMessage": "Use `multiagent.claude.model` and `multiagent.codex.model` so provider switches keep deterministic defaults."
+        },
+        "multiagent.defaultReasoning": {
+          "type": "string",
+          "default": "medium",
+          "description": "Legacy shared reasoning override. Prefer the Claude and Codex profile settings.",
+          "markdownDeprecationMessage": "Use `multiagent.claude.reasoning` and `multiagent.codex.reasoning`."
+        },
+        "multiagent.claude.model": {
+          "type": "string",
+          "default": "",
+          "description": "Claude model or latest-tracking alias used for new Claude runs and automatic switches. Empty uses the Claude Code default."
+        },
+        "multiagent.claude.reasoning": {
+          "type": "string",
+          "default": "",
+          "description": "Claude effort used for new Claude runs and automatic switches. Empty uses the model default."
+        },
+        "multiagent.codex.model": {
+          "type": "string",
+          "default": "",
+          "description": "Codex model used for new Codex runs and automatic switches. Empty uses the Codex default."
+        },
+        "multiagent.codex.reasoning": {
+          "type": "string",
+          "default": "",
+          "description": "Codex reasoning effort used for new Codex runs and automatic switches. Empty uses the model default."
+        },
+        "multiagent.defaultLocalProvider": {
+          "type": "string",
+          "enum": [
+            "",
+            "ollama",
+            "lm_studio"
+          ],
+          "default": "",
+          "description": "Optional local model provider for new Codex sessions. Empty uses cloud/default agent behavior."
+        },
+        "multiagent.defaultLocalBaseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Optional base URL for the local model provider. Empty uses http://127.0.0.1:11434 for Ollama or http://127.0.0.1:1234 for LM Studio."
+        },
+        "multiagent.autoSwitchOnLimit": {
+          "type": "boolean",
+          "default": true,
+          "description": "When the current agent hits a usage limit, continue the task on the other ready agent."
+        },
+        "multiagent.switchBackOnRecovery": {
+          "type": "boolean",
+          "default": true,
+          "description": "After an automatic agent switch, return to the original agent once it recovers."
+        },
+        "multiagent.fallbackPriority": {
+          "type": "array",
+          "default": [
+            "claude_code",
+            "codex"
+          ],
+          "items": {
+            "type": "string",
+            "enum": [
+              "claude_code",
+              "codex"
+            ]
+          },
+          "description": "Advanced: provider order used only when more than one fallback agent is available. With Claude/Codex, OctoAI-Infinite skips the limited current agent and uses the other one."
+        },
+        "multiagent.autoResumeOnLimitReset": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically resume paused limit-waiting tasks as soon as the relevant rate limit resets."
+        },
+        "multiagent.resumeWithEarliestAgent": {
+          "type": "boolean",
+          "default": true,
+          "description": "Legacy name for autoResumeOnLimitReset. Kept for existing installations."
+        },
+        "multiagent.unknownLimitRetrySeconds": {
+          "type": "number",
+          "default": 600,
+          "minimum": 0,
+          "description": "Retry interval when an agent reports a usage limit without a reset time. Set 0 to wait indefinitely."
+        },
+        "multiagent.local.useFallback": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use selected local models when cloud agents are unavailable."
+        },
+        "multiagent.local.probeIntervalSeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 5,
+          "description": "How often to probe cloud/local recovery while waiting."
+        },
+        "multiagent.local.ollamaBaseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Ollama base URL for detection and local fallback. Empty uses http://127.0.0.1:11434."
+        },
+        "multiagent.local.lmStudioBaseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "LM Studio base URL for detection and local fallback. Empty uses http://127.0.0.1:1234."
+        },
+        "multiagent.sandbox.maxConcurrent": {
+          "type": "number",
+          "default": 2,
+          "minimum": 1,
+          "maximum": 8,
+          "description": "Maximum concurrent Docker Sandbox sessions."
+        },
+        "multiagent.sandbox.cpus": {
+          "type": "number",
+          "default": 2,
+          "minimum": 1,
+          "maximum": 16,
+          "description": "CPU limit for each Docker Sandbox run."
+        },
+        "multiagent.sandbox.memory": {
+          "type": "string",
+          "default": "4g",
+          "description": "Memory limit for each Docker Sandbox run."
+        },
+        "multiagent.sandbox.networkPreset": {
+          "type": "string",
+          "enum": [
+            "balanced",
+            "open",
+            "locked_down"
+          ],
+          "default": "balanced",
+          "description": "Network policy preset for Docker Sandbox runs."
+        },
+        "multiagent.daemonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to an am-daemon binary. Empty uses the binary bundled with this extension."
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "command": "multiagent.newSession",
+        "key": "ctrl+alt+n",
+        "mac": "cmd+alt+n",
+        "when": "activeWebviewPanelId == multiagent.chat || focusedView == multiagent.workbench"
+      }
+    ]
+  },
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "compile": "tsc -p tsconfig.json",
+    "typecheck:webview": "tsc -p webview/tsconfig.json",
+    "build:extension": "node scripts/esbuild.mjs --production",
+    "build:webview": "vite build --config webview/vite.config.ts",
+    "build": "npm run compile && npm run typecheck:webview && npm run build:extension && npm run build:webview",
+    "watch:extension": "node scripts/esbuild.mjs --watch",
+    "watch:webview": "vite build --config webview/vite.config.ts --watch",
+    "build:daemon": "node scripts/build-daemon.mjs",
+    "copy-daemon": "node scripts/copy-daemon.mjs",
+    "check-daemon": "node scripts/check-daemon.mjs",
+    "audit:rust": "node scripts/audit-rust.mjs",
+    "install:local": "node scripts/install-local.mjs",
+    "dev:reload": "node scripts/dev-reload.mjs",
+    "dev:sync": "node scripts/dev-reload.mjs --no-reload",
+    "vscode:prepublish": "npm run build",
+    "package": "vsce package --readme-path README.marketplace.md",
+    "package:darwin-arm64": "node scripts/package-target.mjs darwin-arm64",
+    "package:darwin-x64": "node scripts/package-target.mjs darwin-x64",
+    "package:linux-x64": "node scripts/package-target.mjs linux-x64",
+    "package:linux-arm64": "node scripts/package-target.mjs linux-arm64",
+    "package:win32-x64": "node scripts/package-target.mjs win32-x64",
+    "package:win32-arm64": "node scripts/package-target.mjs win32-arm64",
+    "test:unit": "npm run compile && node scripts/run-unit-tests.mjs",
+    "test:vscode": "vscode-test --config vscode-test.mjs",
+    "test": "npm run test:unit && npm run typecheck:webview",
+    "preview:webview": "vite --config webview/vite.config.ts --host 127.0.0.1 --port 5178 --open /preview.html"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^22.15.3",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/vscode": "^1.99.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.5",
+    "markdown-it": "^14.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.6.3",
+    "vite": "^7.3.6"
+  },
+  "overrides": {
+    "diff": "^9.0.0",
+    "serialize-javascript": "^7.1.1"
+  },
+  "dependencies": {
+    "@radix-ui/react-context-menu": "^2.3.7",
+    "@radix-ui/react-dropdown-menu": "^2.1.16",
+    "@radix-ui/react-popover": "^1.2.0"
+  }
+}

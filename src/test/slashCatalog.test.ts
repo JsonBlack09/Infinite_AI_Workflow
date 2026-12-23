@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+
+const appSource = readFileSync(
+  path.resolve(__dirname, "../../webview/src/App.tsx"),
+  "utf8",
+);
+const stylesSource = readFileSync(
+  path.resolve(__dirname, "../../webview/src/styles.css"),
+  "utf8",
+);
+const registrySource = appSource.slice(
+  appSource.indexOf("const APP_COMMANDS"),
+  appSource.indexOf("function availableSlashCommands"),
+);
+
+test("slash picker exposes exactly the commands OctoAI-Infinite owns", () => {
+  const names = [...registrySource.matchAll(/\bname: "([^"]+)"/g)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual(names, [
+    "plan",
+    "review",
+    "model",
+    "permissions",
+    "effort",
+    "init",
+    "security-review",
+    "debug",
+    "simplify",
+    "run",
+    "verify",
+    "diff",
+    "status",
+    "new",
+    "resume",
+    "stop",
+    "settings",
+    "help",
+  ]);
+  assert.doesNotMatch(registrySource, /name: "compact"/);
+  assert.doesNotMatch(registrySource, /name: "mcp"/);
+  assert.doesNotMatch(registrySource, /name: "logout"/);
+});
+
+test("slash commands resolve to app actions, settings, or structured runs", () => {
+  assert.match(appSource, /function resolveAppCommand/);
+  assert.match(appSource, /kind: "local"/);
+  assert.match(appSource, /kind: "setting"/);
+  assert.match(appSource, /kind: "run"/);
+  assert.match(appSource, /permission: "read_only"/);
+  assert.match(appSource, /requiresWrite: true/);
+  assert.match(appSource, /function securityReviewPrompt/);
+  assert.match(appSource, /function verifyPrompt/);
+  assert.match(appSource, /function permissionFromCommand/);
+});
+
+test("provider-native slash commands pass through as ordinary provider input", () => {
+  assert.match(appSource, /Anything OctoAI-Infinite does not own is ordinary provider input/);
+  assert.match(appSource, /if \(!command\) return null/);
+  assert.match(appSource, /const text = packMessage\(input, attachments\)\.trim\(\)/);
+  assert.match(appSource, /const message = run \? packMessage\(run\.message, attachments\) : text/);
+  assert.doesNotMatch(appSource, /is not supported in OctoAI-Infinite/);
+});
+
+test("plan commands request structured clarification without exposing their prompt", () => {
+  assert.match(appSource, /ask the user a structured question with concise options/);
+  assert.match(appSource, /function publicToolData/);
+  assert.match(appSource, /"system_prompt"/);
+  assert.match(appSource, /commandText: run \? text : undefined/);
+  assert.match(appSource, /drafts\.submit\(threadId, isAppOnlyCommand, props\.onSend\)/);
+});
+
+test("editing resends from the selected message and refreshes authoritative history", () => {
+  assert.match(appSource, /Edit and resend message/);
+  assert.match(appSource, /editEventId: editingEventId/);
+  assert.match(appSource, /incoming.type === "transcriptReset"/);
+});
+
+test("the picker completes only the leading command token", () => {
+  assert.match(appSource, /const slashStart = value\.match\(\/\^\\s\*\//);
+  assert.match(
+    appSource,
+    /applySlashCompletion\(draft, slashState, slashMatches\[0\]\)/,
+  );
+});
+
+test("the empty repository picker remains neutral", () => {
+  assert.match(appSource, /aria-label="Choose working folders"/);
+  assert.match(appSource, /<Icon name="folder" \/><span className="repository-name">/);
+  assert.doesNotMatch(stylesSource, /\.composer-icon-btn\.warning/);
+});

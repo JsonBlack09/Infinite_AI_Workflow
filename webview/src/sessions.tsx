@@ -1,0 +1,409 @@
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { ComposerDrafts } from "./composerDrafts";
+import type { AgentThread, SessionGroup, TaskStatus, WorkbenchSnapshot } from "./types";
+import { Icon } from "./icons";
+import { ActionMenu, ContextActions, MenuItem, RowActions, type RowAction } from "./controls";
+import { sessionBranches, sessionMembership, sessionSections } from "./sessionGroups";
+import { request } from "./bridge";
+import { useSheetAccessibility } from "./dialogs";
+import { useStableCallback } from "./stableCallback";
+import { resourceState, ResourceState } from "./loading";
+export const statusLabel = (status: TaskStatus) => ({ draft: "Draft", queued: "Queued", running: "Working", running_in_cloud: "Working in cloud", awaiting_approval: "Needs approval", waiting_for_limit: "Waiting for a reset", waiting_for_network: "Waiting for network", paused: "Paused", review: "Finished", done: "Done", failed: "Failed", cancelled: "Stopped" })[status];
+/** The status of a chat, with what it waits for where that is known. */
+export const threadStatusLabel = (thread: AgentThread) =>
+  thread.handoff_state === "continued" ? "Earlier part of this chat"
+    : thread.needs_answer ? "Needs answer"
+    : thread.autopilot_due ? "Autopilot · Continuing"
+    : thread.handoff_state === "retrying_after_error" && thread.status === "waiting_for_limit" ? "Waiting to retry"
+    : thread.status === "waiting_for_limit" && thread.handoff_state === "waiting_for_sign_in" ? "Waiting for a new sign-in"
+    : thread.status === "queued" && thread.handoff_state === "retrying_after_error" ? "Trying again soon"
+      : statusLabel(thread.status);
+/** Chats that go on by themselves later. */
+export const WAITING_STATUSES: ReadonlySet<TaskStatus> = new Set<TaskStatus>(["queued", "waiting_for_limit", "waiting_for_network"]);
+
+const filters = ["All sessions", "Active", "Needs approval", "Drafts", "Finished", "Failed"] as const;
+type SessionFilter = typeof filters[number];
+type SessionEdit =
+  | { kind: "group"; previous?: string; name: string }
+  | { kind: "move"; thread: AgentThread }
+  | { kind: "rename"; thread: AgentThread; name: string }
+  | { kind: "delete"; thread: AgentThread };
+const canStopSession = ({ status, autopilot_due }: AgentThread) =>
+  autopilot_due || WAITING_STATUSES.has(status) || status === "running" || status === "awaiting_approval";
+// An async question can still need a reply after the run has finished.
+const activeSession = (thread: AgentThread) => thread.needs_answer || canStopSession(thread);
+
+export function filterSessions(threads: AgentThread[], filter: SessionFilter, drafts: ReadonlySet<string | null>) {
+  switch (filter) {
+    case "Active": return threads.filter(activeSession);
+    case "Needs approval": return threads.filter(t => t.status === "awaiting_approval");
+    case "Drafts": return threads.filter(t => drafts.has(t.id) || t.status === "draft");
+    case "Finished": return threads.filter(t => !activeSession(t) && (t.status === "review" || t.status === "done"));
+    case "Failed": return threads.filter(t => t.status === "failed");
+    case "All sessions": return threads;
+  }
+}
+
+export function searchSessions(threads: AgentThread[], query: string) {
+  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return threads.filter((thread) => terms.every((term) => `${thread.title} ${thread.objective ?? ""}`.toLocaleLowerCase().includes(term)));
+}
+/** Preserve the current chat as context when only an earlier part matches. */
+export function sidebarSessions(threads: AgentThread[], matches: Set<string>, searching: boolean, branches = sessionBranches(threads)) {
+  const children = new Map<string, AgentThread[]>();
+  const heads = threads.filter(thread => {
+    const branch = branches.get(thread.id)!;
+    if (branch.head !== thread) return false;
+    const earlier = searching || !matches.has(thread.id)
+      ? branch.earlier.filter(part => matches.has(part.id)) : branch.earlier;
+    if (earlier.length) children.set(thread.id, earlier);
+    return matches.has(thread.id) || earlier.length > 0;
+  });
+  return { heads, children };
+}
+export function editableChatTitle(thread: AgentThread): string {
+  return thread.continued_from ? thread.title.replace(/ · \d+$/, "") : thread.title;
+}
+function relativeTime(date: string, now: number) {
+  const minutes = Math.floor((now - Date.parse(date)) / 60000);
+  if (!Number.isFinite(minutes)) return "";
+  if (minutes < 1) return "now";
+  if (minutes < 60) return minutes + "m";
+  if (minutes < 1440) return Math.floor(minutes / 60) + "h";
+  return Math.floor(minutes / 1440) + "d";
+}
+
+export type SessionListProps = {
+  remoteDrafts?: string[];
+  snapshot: WorkbenchSnapshot | null;
+  drafts: ComposerDrafts;
+  selectedId?: string | null;
+  initialFoldedChats?: string[];
+  onFoldChats?(ids: string[]): void;
+  onSelect(id: string): void;
+  onReview?(id: string): void;
+  onDelete(id: string, force: boolean): void | Promise<void>;
+};
+export function SessionCollection(props: SessionListProps & { autofocus?: boolean; sidebar?: boolean; onNew?(): void }) {
+  const draftIds = useSyncExternalStore(props.drafts.subscribe, props.drafts.threadIds);
+  const [query, setQuery] = useState("");
+  const [edit, setEdit] = useState<SessionEdit | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  const search = useRef<HTMLInputElement>(null);
+  const rows = useRef<(HTMLButtonElement | null)[]>([]);
+  const dragged = useRef<string | null>(null);
+  const history = props.snapshot?.threads ?? [];
+  const [filter, setFilter] = useState<SessionFilter>("All sessions");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(new Set<string>());
+  const [folded, setFolded] = useState(() => new Set(props.initialFoldedChats));
+  const groups = props.sidebar ? props.snapshot?.sessionGroups ?? [] : [];
+  const drafts = new Set([...draftIds, ...(props.remoteDrafts ?? [])]);
+  const local = useMemo(() => history.filter(thread => thread.status !== "running_in_cloud"), [history]);
+  const branches = useMemo(() => sessionBranches(local), [local]);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const filtered = filterSessions(searchSessions(local, query), filter, drafts);
+  const matches = new Set(filtered.map(thread => thread.id));
+  const { heads, children } = props.sidebar
+    ? sidebarSessions(local, matches, !!query.trim(), branches)
+    : { heads: filtered, children: new Map<string, AgentThread[]>() };
+  const filtering = !!query.trim() || filter !== "All sessions";
+  const membership = sessionMembership(local, groups, branches);
+  const forcedOpen = (head: AgentThread) => !!query.trim() || !matches.has(head.id);
+  const expanded = (head: AgentThread) => forcedOpen(head) || !folded.has(branches.get(head.id)!.id);
+  const setExpanded = (head: AgentThread, open: boolean) => {
+    const id = branches.get(head.id)!.id;
+    const next = new Set(folded);
+    if (open) next.delete(id);
+    else next.add(id);
+    setFolded(next);
+    props.onFoldChats?.([...next]);
+  };
+  const sections = sessionSections(heads, groups, membership.groupOf, collapsed, filtering).map(section => ({
+    ...section,
+    entries: section.open ? section.items.flatMap((head, position) => {
+      const parts = children.get(head.id) ?? [];
+      const entries = [{ thread: head, head, position }];
+      if (expanded(head)) for (const thread of parts) entries.push({ thread, head, position });
+      return entries;
+    }) : [],
+  }));
+  const visible = sections.flatMap(section => section.entries.map(entry => entry.thread));
+  const firstMatch = visible.find(item => matches.has(item.id));
+  const activeCount = local.filter(thread => branches.get(thread.id)?.head === thread && activeSession(thread)).length;
+  const toggleSearch = () => { setSearchOpen(!searchOpen); setQuery(""); };
+  useEffect(() => { if (searchOpen) search.current?.focus(); }, [searchOpen]);
+  const historyState = resourceState(props.snapshot, "threads");
+  useEffect(() => { if (props.autofocus) search.current?.focus(); }, [props.autofocus]);
+  const run = async (action: () => Promise<unknown>, done?: () => void) => {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setError(null);
+    try { await action(); done?.(); } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+    finally { busyRef.current = false; setBusy(false); }
+  };
+  const setOpen = (group: string, open: boolean) => {
+    setCollapsed(previous => {
+      const next = new Set(previous);
+      if (open) next.delete(group);
+      else next.add(group);
+      return next;
+    });
+  };
+  // Selecting an archive from search or another tab should reveal its row.
+  // A manual collapse stays in effect until the selection changes.
+  const selectedBranch = props.selectedId && branches.get(props.selectedId);
+  const selectedArchive = selectedBranch && selectedBranch.head.id !== props.selectedId ? selectedBranch : undefined;
+  const revealArchive = useStableCallback(() => {
+    if (!props.sidebar || !selectedArchive) return;
+    if (folded.has(selectedArchive.id)) setExpanded(selectedArchive.head, true);
+    const group = membership.groupOf(selectedArchive.head.id);
+    if (group && collapsed.has(group)) setOpen(group, true);
+  });
+  useEffect(revealArchive, [props.selectedId, selectedArchive?.id, revealArchive]);
+  const saveGroups = (groups: SessionGroup[], done?: () => void) =>
+    void run(() => request({ type: "setSessionGroups", groups }), done);
+  const changeEdit = (next: SessionEdit | null) => {
+    setError(null);
+    setEdit(next);
+    if (!next) search.current?.focus();
+  };
+  const saveGroupName = () => {
+    if (edit?.kind !== "group" || !edit.name.trim()) return;
+    const name = edit.name.trim();
+    const previous = edit.previous;
+    if (groups.some(group => group.name !== previous && group.name.toLowerCase() === name.toLowerCase())) {
+      setError("A group with this name already exists.");
+      return;
+    }
+    const next = previous
+      ? groups.map(group => group.name === previous ? { ...group, name } : group)
+      : [...groups, { name, threadIds: [] }];
+    saveGroups(next, () => {
+      changeEdit(null);
+      setOpen(name, true);
+      if (!previous) { setFilter("All sessions"); setQuery(""); }
+    });
+  };
+  const assignGroup = (id: string, name?: string) => {
+    saveGroups(membership.assign(id, name), () => {
+      if (name) setOpen(name, true);
+      changeEdit(null);
+    });
+  };
+  const move = (source: string, target: string) => {
+    if (source === target || query.trim()) return;
+    if (membership.groupOf(source) !== membership.groupOf(target)) {
+      assignGroup(source, membership.groupOf(target));
+      return;
+    }
+    const orderedIds = history.map((thread) => thread.id);
+    const from = orderedIds.indexOf(source), to = orderedIds.indexOf(target);
+    if (from < 0 || to < 0) return;
+    orderedIds.splice(from, 1); orderedIds.splice(to, 0, source);
+    void run(() => request({ type: "reorderThreads", orderedIds }));
+  };
+  const actions = (thread: AgentThread, index: number, siblings: AgentThread[], earlier: boolean): RowAction[] => {
+    return [
+      { label: "Open", onSelect: () => props.onSelect(thread.id) },
+      { label: "Rename", disabled: busy, onSelect: () => changeEdit({ kind: "rename", thread, name: editableChatTitle(thread) }) },
+      { label: "Regenerate title", icon: <Icon name="refresh" />, disabled: busy, onSelect: () => {
+        const head = branches.get(thread.id)?.head ?? thread;
+        void run(() => request({ type: "regenerateChatTitle", threadId: head.id }));
+      } },
+      ...(props.onReview ? [{ label: "Changes", icon: <Icon name="repo" />, onSelect: () => props.onReview?.(thread.id) }] : []),
+      ...(canStopSession(thread) ? [{ label: WAITING_STATUSES.has(thread.status) ? "Stop waiting" : "Stop run", icon: <Icon name="stop" />, disabled: busy, onSelect: () => { void run(() => request({ type: "stopThread", threadId: thread.id })); } }] : []),
+      ...(!earlier && groups.length ? [{ label: "Move to group…", icon: <Icon name="folder" />, disabled: busy, onSelect: () => changeEdit({ kind: "move", thread }) }] : []),
+      ...(!earlier ? [
+        { label: "Move up", separated: true, icon: <Icon name="up" />, disabled: busy || !!query.trim() || index === 0, onSelect: () => move(thread.id, siblings[index - 1].id) },
+        { label: "Move down", icon: <Icon name="down" />, disabled: busy || !!query.trim() || index === siblings.length - 1, onSelect: () => move(thread.id, siblings[index + 1].id) },
+      ] : []),
+      { label: "Delete", separated: true, icon: <Icon name="trash" />, danger: true, disabled: busy, onSelect: () => changeEdit({ kind: "delete", thread }) },
+    ];
+  };
+  let rowIndex = 0;
+  return <div className="session-collection" aria-busy={busy}>
+    {props.sidebar && <div className="session-filters">
+      <ActionMenu label="Filter sessions" align="start" trigger={
+        <button title={`Filter sessions · ${filter}`} aria-label="Filter sessions" className={filter !== "Active" && filter !== "All sessions" ? "filtered" : ""}>
+          <Icon name="filter" /><Icon name="down" />
+        </button>
+      }>
+        {filters.map(option => <MenuItem key={option} role="menuitemradio" aria-checked={filter === option} onSelect={() => setFilter(option)}>
+          {option}{filter === option && <Icon name="check" />}
+        </MenuItem>)}
+      </ActionMenu>
+      <button title="Show active sessions" aria-pressed={filter === "Active"} onClick={() => setFilter(filter === "Active" ? "All sessions" : "Active")}>
+        <Icon name="bolt" />Active · {activeCount}
+      </button>
+      <button title="Search sessions" aria-label="Search sessions" aria-expanded={searchOpen} onClick={toggleSearch}><Icon name="search" /></button>
+      <button disabled={busy || historyState !== "ready"} onClick={() => changeEdit({ kind: "group", name: "" })}>
+        <Icon name="plus" />New group
+      </button>
+    </div>}
+    {filter !== "All sessions" && filter !== "Active" && <button className="session-filter-clear" onClick={() => setFilter("All sessions")}>
+      {filter} <Icon name="close" />
+    </button>}
+    {(!props.sidebar || searchOpen) && <div className="session-search"><Icon name="search" />
+      <input ref={search} data-initial-focus={props.autofocus || undefined} type="search" aria-label="Search conversations" placeholder="Search sessions"
+        value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => {
+          if (event.key === "Escape" && searchOpen) toggleSearch();
+          if (event.key === "ArrowDown" && firstMatch) { event.preventDefault(); rows.current[visible.indexOf(firstMatch)]?.focus(); }
+          if (event.key === "Enter" && firstMatch) props.onSelect(firstMatch.id);
+        }} />
+      {query && <button className="quiet-icon" aria-label="Clear search" onClick={() => { setQuery(""); search.current?.focus(); }}><Icon name="close" /></button>}
+    </div>}
+    {edit?.kind === "group" && <form className="group-edit" onSubmit={event => { event.preventDefault(); saveGroupName(); }}>
+      <input autoFocus aria-label="Group name" placeholder="Group name" maxLength={80} value={edit.name} disabled={busy}
+        onChange={event => changeEdit({ ...edit, name: event.target.value })}
+        onKeyDown={event => { if (event.key === "Escape") changeEdit(null); }} />
+      <button className="quiet-icon" aria-label="Save group" disabled={busy || !edit.name.trim()}><Icon name="check" /></button>
+      <button type="button" className="quiet-icon" aria-label="Cancel" disabled={busy} onClick={() => changeEdit(null)}><Icon name="close" /></button>
+    </form>}
+    {edit?.kind === "move" && <div className="group-edit">
+      <select aria-label="Move to group" autoFocus disabled={busy} value={membership.groupOf(edit.thread.id) ?? ""}
+        onChange={event => assignGroup(edit.thread.id, event.target.value || undefined)}
+        onKeyDown={event => { if (event.key === "Escape") changeEdit(null); }}>
+        <option value="">Ungrouped</option>
+        {groups.map(group => <option key={group.name}>{group.name}</option>)}
+      </select>
+      <button className="quiet-icon" aria-label="Cancel" disabled={busy} onClick={() => changeEdit(null)}><Icon name="close" /></button>
+    </div>}
+    <div className="sidebar-section-label" role="status">{query.trim() ? `${filtered.length} ${filtered.length === 1 ? "result" : "results"}` : "Chats"}</div>
+    <div className="sidebar-sessions" role="list" aria-label="Conversations">
+      {historyState !== "ready" && <ResourceState state={historyState} label="chats" />}
+      {historyState === "ready" && !filtered.length && <div className="session-empty">
+        <span>{filter === "Active" && !query ? "No active sessions" : filtering ? "No matches" : "No sessions yet"}</span>
+        {!props.sidebar && props.onNew && !query && <button className="new-session-button" onClick={props.onNew}><Icon name="plus" />New chat</button>}
+      </div>}
+      {sections.map(({ name, items, open, entries }) => <Fragment key={name ?? ""}>
+        {name && <div role="listitem" className="session-group" onDragOver={event => event.preventDefault()} onDrop={() => {
+          if (dragged.current) assignGroup(dragged.current, name);
+          dragged.current = null;
+        }}>
+          <button className="session-group-toggle" aria-expanded={open} disabled={filtering} onClick={() => setOpen(name, !open)}>
+            <Icon name="down" /><strong>{name}</strong><span>{items.length}</span>
+          </button>
+          <ActionMenu label={`Manage ${name}`} trigger={<button className="quiet-icon" aria-label={`Group options for ${name}`}><Icon name="more" /></button>}>
+            <MenuItem disabled={busy} onSelect={() => changeEdit({ kind: "group", previous: name, name })}>Rename group</MenuItem>
+            <MenuItem disabled={busy} onSelect={() => saveGroups(groups.filter(group => group.name !== name), () => changeEdit(null))}>
+              {items.length ? "Ungroup sessions" : "Delete group"}
+            </MenuItem>
+          </ActionMenu>
+        </div>}
+        {entries.map(({ thread, head, position }) => {
+          const index = rowIndex++;
+          const earlier = thread !== head;
+          const parts = children.get(head.id);
+          const canToggle = !!parts && !forcedOpen(head);
+          const isOpen = expanded(head);
+          const menu = actions(thread, position, items, earlier);
+          const selected = props.selectedId === thread.id;
+          const showQuestion = props.sidebar && thread.needs_answer;
+          const partClass = earlier ? " earlier-part" + (parts?.at(-1) === thread ? " last-part" : "") : parts ? " chat-head" : "";
+          const count = parts?.length ?? 0;
+          const historyLabel = `${count} earlier ${count === 1 ? "part" : "parts"} of ${head.title}`;
+          const label = canToggle ? `${isOpen ? "Collapse" : "Expand"} ${historyLabel}` : historyLabel;
+          // Keep the service's part number visible even if the title is truncated.
+          const suffix = props.sidebar && thread.continued_from && / · \d+$/.exec(thread.title);
+          return <ContextActions actions={menu} key={thread.id}>
+            <div role="listitem" className={`session-row${selected ? " selected" : ""}${name ? " grouped" : ""}${partClass}`} draggable={!earlier && !query.trim() && !busy}
+              onDragStart={() => { dragged.current = head.id; }} onDragEnd={() => { dragged.current = null; }}
+              onDragOver={event => event.preventDefault()} onDrop={() => { if (dragged.current) move(dragged.current, head.id); dragged.current = null; }}>
+              {!earlier && parts && <button className="chat-fold" aria-expanded={isOpen} disabled={!canToggle}
+                aria-label={label} title={label} onClick={() => setExpanded(head, !isOpen)}>
+                <Icon name="down" />
+              </button>}
+              <button ref={element => { rows.current[index] = element; }} className="session-select" aria-current={selected ? "page" : undefined}
+                title={`${thread.title}, ${threadStatusLabel(thread)}, ${new Date(thread.updated_at).toLocaleDateString()}`}
+                onClick={() => props.onSelect(thread.id)} onKeyDown={event => {
+                  if (parts && event.key === "ArrowLeft") {
+                    event.preventDefault();
+                    if (earlier) rows.current[visible.indexOf(head)]?.focus();
+                    else if (canToggle && isOpen) setExpanded(head, false);
+                    return;
+                  }
+                  if (parts && !earlier && event.key === "ArrowRight") {
+                    event.preventDefault();
+                    if (isOpen) rows.current[index + 1]?.focus();
+                    else setExpanded(head, true);
+                    return;
+                  }
+                  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                  event.preventDefault();
+                  const next = index + (event.key === "ArrowDown" ? 1 : -1);
+                  if (next < 0) search.current?.focus();
+                  else rows.current[Math.min(next, visible.length - 1)]?.focus();
+                }}>
+                <span className={"session-status " + thread.status} aria-hidden={showQuestion} aria-label={threadStatusLabel(thread)} />
+                {earlier && <span className="runtime-sr">Earlier part of {head.title}</span>}
+                <span className="session-copy">
+                  {suffix ? <strong className="part-title"><span>{thread.title.slice(0, suffix.index)}</span>{suffix[0]}</strong>
+                    : <strong>{thread.title || "Untitled chat"}</strong>}
+                  {!props.sidebar && (activeSession(thread) || thread.status === "failed") && <small>{threadStatusLabel(thread)}</small>}
+                </span>
+                {showQuestion && <span className="session-question" role="img" aria-label="Needs answer" title="Needs answer">?</span>}
+                {props.sidebar && <time dateTime={thread.updated_at}>{relativeTime(thread.updated_at, now)}</time>}
+              </button>
+              <ActionMenu label={`Actions for ${thread.title}`} trigger={<button className="session-remove quiet-icon" title={`Options for ${thread.title}`} aria-label={`Options for ${thread.title}`}><Icon name="more" /></button>}>
+                <RowActions actions={menu} />
+              </ActionMenu>
+            </div>
+          </ContextActions>;
+        })}
+      </Fragment>)}
+    </div>
+    {edit?.kind === "rename" && <form className="session-edit" onSubmit={event => {
+      event.preventDefault();
+      if (edit.name.trim()) void run(
+        () => request({ type: "renameThread", threadId: edit.thread.id, title: edit.name.trim() }),
+        () => changeEdit(null),
+      );
+    }}>
+      <label>{branches.get(edit.thread.id)?.earlier.length ? "Rename all parts of this chat" : "Rename conversation"}
+        <input autoFocus aria-label="Conversation name" maxLength={200} value={edit.name} disabled={busy}
+          onKeyDown={event => { if (event.key === "Escape") changeEdit(null); }}
+          onChange={event => changeEdit({ ...edit, name: event.target.value })} />
+      </label>
+      <div>
+        <button className="secondary-btn" type="button" disabled={busy} onClick={() => changeEdit(null)}>Cancel</button>
+        <button className="primary-btn" disabled={busy || !edit.name.trim()}>Save name</button>
+      </div>
+    </form>}
+    {edit?.kind === "delete" && <div className="session-edit" role="alertdialog" aria-label="Delete conversation">
+      <strong>Delete “{edit.thread.title}”?</strong>
+      <p>This removes conversation history and its managed worktrees.</p>
+      <div>
+        <button className="secondary-btn" disabled={busy} onClick={() => changeEdit(null)}>Cancel</button>
+        <button className="primary-btn danger" disabled={busy}
+          onClick={() => void run(async () => props.onDelete(edit.thread.id, true), () => changeEdit(null))}>
+          {busy ? "Deleting…" : "Delete conversation"}
+        </button>
+      </div>
+    </div>}
+    {error && <p className="inline-error" role="alert">{error}</p>}
+  </div>;
+}
+export function NewSessionButton({ drafts, className, onNew }: { drafts: ComposerDrafts; className: string; onNew(): void }) {
+  const hasDraft = useSyncExternalStore(drafts.subscribe, () => drafts.threadIds().has(null));
+  return <button type="button" className={className} onClick={onNew}>
+    <Icon name="plus" />New conversation
+    {hasDraft && <span className="session-draft">Draft</span>}
+  </button>;
+}
+
+export function SessionHistory(props: SessionListProps & { onClose(): void; onNew(): void }) {
+  useSheetAccessibility(true);
+  return <div className="sheet-backdrop" onClick={props.onClose}>
+    <section className="sheet session-history-sheet" role="dialog" aria-modal="true" aria-label="Conversations" onClick={(event) => event.stopPropagation()}>
+      <header><strong>Conversations</strong><button className="icon-btn" title="Close" aria-label="Close" onClick={props.onClose}><Icon name="close" /></button></header>
+      <SessionCollection {...props} autofocus />
+      <footer><NewSessionButton className="secondary-btn" onNew={props.onNew} drafts={props.drafts} /></footer>
+    </section>
+  </div>;
+}

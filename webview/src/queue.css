@@ -1,0 +1,54 @@
+.queue-tray {
+  margin-bottom: 6px;
+  background: color-mix(in srgb, var(--vscode-editor-background) 96%, var(--vscode-textLink-foreground));
+  border: 1px solid var(--am-border);
+  border-radius: 9px;
+  overflow: hidden;
+  font-size: 12px;
+}
+.queue-head, .queue-actions, .queue-choice, .queue-tray button, .queue-choice button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.queue-tray button, .queue-choice button {
+  padding: 4px 6px;
+  background: transparent;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.queue-tray button:enabled:hover, .queue-choice button:enabled:hover { background: var(--am-hover); color: var(--vscode-foreground); }
+.queue-tray button:disabled, .queue-choice button:disabled { opacity: .4; cursor: default; }
+.queue-tray button:focus-visible, .queue-choice button:focus-visible, .composer .queue-editor textarea:focus { outline: 1px solid var(--vscode-focusBorder); }
+.queue-head { flex-wrap: wrap; padding: 3px 6px; min-height: 28px; }
+.queue-head .queue-fold { font-weight: 600; color: var(--vscode-foreground); }
+.queue-hint { flex: 1; min-width: 24px; color: var(--am-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.queue-list { max-height: min(230px, 30vh); overflow-y: auto; scrollbar-width: thin; }
+.queue-entry {
+  display: grid;
+  padding: 5px 7px 5px 12px;
+  grid-template-columns: 14px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--am-border-soft);
+}
+.queue-number { color: var(--am-muted); font-variant-numeric: tabular-nums; }
+.queue-body { line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 4.5em; overflow-y: auto; scrollbar-width: thin; user-select: text; }
+.queue-actions { gap: 2px; justify-content: flex-end; }
+.queue-actions button:has(svg) { color: var(--am-muted); padding: 5px; }
+.queue-tray svg, .queue-choice svg { display: block; width: 15px; height: 15px; }
+.queue-files { color: var(--am-muted); }
+.queue-files svg { display: inline-block; vertical-align: text-bottom; margin: 0 2px 0 4px; }
+.queue-editor, .queue-entry .queue-choice { grid-column: 2/-1; }
+.composer .queue-editor textarea { padding: 6px; background: var(--vscode-input-background); border-radius: 4px; font-size: 13px; margin: 3px 0; }
+.queue-choice { padding: 3px 5px; flex-wrap: wrap; font-size: 12px; color: var(--am-muted); }
+@container (max-width: 470px) {
+  .queue-entry { grid-template-columns: 14px minmax(0,1fr); gap: 2px; }
+  .queue-entry > .queue-actions { grid-column: 2; }
+  .queue-head .queue-hint { order: 3; flex-basis: 100%; padding-left: 6px; }
+  .queue-head .queue-fold { margin-right: auto; }
+}

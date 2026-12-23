@@ -1,0 +1,2793 @@
+import { execFile } from "node:child_process";
+import path from "node:path";
+import { promisify } from "node:util";
+import * as vscode from "vscode";
+import { CLOUD_CONTINUITY_ENABLED, LAN_COLLABORATION_ENABLED, LOCAL_MODELS_ENABLED, DOCKER_SANDBOX_ENABLED } from "./featureFlags";
+import type { DaemonApi } from "./protocol";
+import { TranscriptCache } from "./transcriptCache";
+import { accountRefusalText, newAccountRefusal, stoppedChat, stoppedChatText, type AccountRefusal } from "./accountNotices";
+import type { DaemonManager } from "./daemonManager";
+import type {
+  AgentKind,
+  AgentModelCatalog,
+  AgentRunDefaults,
+  AgentStatus,
+  AgentThreadEvent,
+  AgentThreadApplyResult,
+  AgentThreadDiff,
+  AgentThread,
+  Repo,
+  RotationStrategy,
+  AppEvent,
+  ApprovalDecision,
+  CloudAvailability,
+  CloudPolicy,
+  CollaborationAssignment,
+  ExecutionBackend,
+  LimitPolicy,
+  LocalModelPolicy,
+  LocalModelStatus,
+  LocalModelProvider,
+  PermissionPolicy,
+  ProviderUsage,
+  ProviderAccountStatus,
+  SandboxPolicy,
+  SandboxRuntimeStatus,
+  TaskBudget,
+  ThreadDetails,
+  WorkbenchDefaults,
+  WorkbenchSnapshot,
+  AutopilotConfig,
+} from "./types";
+
+const execFileAsync = promisify(execFile);
+const SELECTED_THREAD_KEY = "multiagent.selectedThreadId";
+
+export type WebviewReply = (message: unknown) => void;
+
+type SubmitMessage = {
+  type: "submit";
+  delivery?: import("./types").ChatDelivery;
+  queueMode?: boolean;
+  autopilot?: AutopilotConfig;
+  message: string;
+  /** Original input when a slash command was expanded for the provider. */
+  commandText?: string;
+  clientMessageId?: string | null;
+  steerTurnId?: string | null;
+  editEventId?: string | null;
+  threadId?: string | null;
+  repoIds?: string[];
+  agent?: AgentKind;
+  pinnedAccountId?: string | null;
+  rotateAccounts?: boolean;
+  rotationStrategy?: RotationStrategy;
+  permission?: PermissionPolicy;
+  executionBackend?: ExecutionBackend;
+  model?: string | null;
+  reasoning?: string | null;
+  localProvider?: LocalModelProvider | null;
+  localBaseUrl?: string | null;
+  taskBudget?: TaskBudget;
+  deviceId?: string | null;
+};
+
+type WebviewMessage = (
+  | {
+      type:
+        | "ready"
+        | "refresh"
+        | "newSession"
+        | "browseChatFolder"
+        | "connectLocalRepo"
+        | "connectWorkspaceRepos";
+    }
+  | { type: "selectThread"; threadId: string | null }
+  | SubmitMessage
+  | { type: "setAutopilot"; threadId: string; config: AutopilotConfig; resume?: boolean }
+  | { type: "editAutopilot"; threadId: string; editing: boolean }
+  | { type: "chatQueue"; threadId: string; revision: number; action: import("./types").QueueControl }
+  | { type: "saveAutopilotProfiles"; profiles: AutopilotConfig[] }
+  | { type: "stopThread"; threadId: string }
+  | { type: "setAccountRotation"; threadId: string; enabled: boolean; strategy?: RotationStrategy }
+  | { type: "deleteThread"; threadId: string; force?: boolean }
+  | { type: "regenerateChatTitle"; threadId: string }
+  | { type: "renameThread"; threadId: string; title: string }
+  | { type: "assignRepos"; threadId: string; repoIds: string[] }
+  | { type: "loadDiff"; threadId: string }
+  | { type: "reviewVisibility"; threadId: string; visible: boolean }
+  | { type: "setModelSelection"; agent: AgentKind; model: string; reasoning: string }
+  | { type: "applyThreadChanges"; threadId: string }
+  | { type: "deleteRepo"; repoId: string }
+  | { type: "clearRepos" }
+  | { type: "setLimitPolicy"; policy: LimitPolicy; preserveAccounts?: boolean }
+  | { type: "activateProviderAccount"; accountId: string }
+  | { type: "addSystemProviderAccount"; agent: AgentKind }
+  | { type: "addProviderAccount"; account: import("./types").ProviderAccount }
+  | { type: "updateProviderAccount"; accountId: string; patch: Partial<import("./types").ProviderAccount> }
+  | { type: "reorderProviderAccounts"; orderedIds: string[] }
+  | { type: "reorderThreads"; orderedIds: string[] }
+  | { type: "setSandboxPolicy"; policy: SandboxPolicy }
+  | { type: "setCloudPolicy"; policy: CloudPolicy }
+  | { type: "setLocalModelPolicy"; policy: LocalModelPolicy }
+  | { type: "sandboxLogin"; codex?: boolean }
+  | { type: "signInAgent"; agent: AgentKind }
+  | { type: "signInProviderAccount"; accountId: string }
+  | { type: "openProviderAccountCli"; accountId: string }
+  | { type: "setProviderAccountToken"; accountId: string; token: string }
+  | { type: "deleteProviderAccount"; accountId: string }
+  | { type: "refreshReadiness" }
+  | { type: "refreshAccountLimits" }
+  | { type: "launchCloudHandoff"; threadId: string; agent?: AgentKind | null }
+  | { type: "reclaimCloudRun"; threadId: string }
+  | { type: "openPath"; path: string }
+  | { type: "openExternal"; url: string }
+  | { type: "copyChatText"; text: string }
+  | { type: "openSettings" | "openPanel" }
+  | { type: "loadEarlierEvents"; threadId: string; beforeId: string }
+  | { type: "webviewError"; message: string }
+  | { type: "deleteQueuedTurn"; id: string }
+  | { type: "updateQueuedTurn"; id: string; message: string }
+  | { type: "reorderQueuedTurns"; threadId: string; orderedIds: string[] }
+  | { type: "resolveApproval"; id: string; decision: ApprovalDecision }
+  | { type: "answerQuestions"; threadId: string; id: string; answers: Record<string, string[]> }
+  | { type: "hostCollaboration" | "copyCollaborationInvite" }
+  | { type: "joinCollaboration"; invite: string }
+  | { type: "leaveCollaboration" }
+  | { type: "revokeCollaborationDevice"; deviceId: string }
+  | { type: "cancelCollaborationAssignment"; assignmentId: string }
+  | { type: "dismissCollaborationAssignmentIssue"; assignmentId: string }
+  | { type: "retryCollaborationAssignment"; assignmentId: string }
+  | { type: "addCollaborationRepoAndRetry"; assignmentId: string }
+  | { type: "applyCollaborationChangeSet"; changeSetId: string; overwrite?: boolean }
+  | { type: "rejectCollaborationChangeSet"; changeSetId: string }) & { requestId?: string };
+
+/**
+ * A request that is never answered must not freeze the window for good: neither
+ * the refreshes after it nor the actions queued behind it.
+ */
+const SNAPSHOT_DEADLINE_MS = 90_000;
+const ACTION_DEADLINE_MS = 180_000;
+
+const UNQUEUED_MESSAGE_TYPES = new Set<string>([
+  "copyChatText",
+  "ready",
+  "loadEarlierEvents",
+  "reviewVisibility",
+  "refreshAccountLimits",
+  "webviewError",
+]);
+
+const CLOUD_MESSAGE_TYPES = new Set<string>([
+  "setCloudPolicy",
+  "launchCloudHandoff",
+  "reclaimCloudRun",
+]);
+
+const COLLABORATION_MESSAGE_TYPES = new Set<string>([
+  "hostCollaboration",
+  "copyCollaborationInvite",
+  "joinCollaboration",
+  "leaveCollaboration",
+  "revokeCollaborationDevice",
+  "cancelCollaborationAssignment",
+  "dismissCollaborationAssignmentIssue",
+  "retryCollaborationAssignment",
+  "addCollaborationRepoAndRetry",
+  "applyCollaborationChangeSet",
+  "rejectCollaborationChangeSet",
+]);
+
+// Agent/sandbox detection shells out to CLIs, so we cache it briefly to keep the
+// frequent event-driven refreshes from re-probing on every tick.
+const DETECTION_TTL_MS = 60_000;
+
+type DetectionCache = {
+  at: number;
+  agents: AgentStatus[];
+  runDefaults: AgentRunDefaults[];
+  limitPolicy: LimitPolicy | null;
+  providerAccounts: ProviderAccountStatus[];
+  sandboxPolicy: SandboxPolicy | null;
+  sandboxRuntime: SandboxRuntimeStatus | null;
+  cloudPolicy: CloudPolicy | null;
+  cloudAvailability: CloudAvailability[];
+  modelCatalog: AgentModelCatalog[];
+  localModels: LocalModelStatus[];
+  localModelPolicy: LocalModelPolicy | null;
+  state: "loading" | "ready" | "error";
+  accountState?: "loading" | "ready" | "error";
+  modelState?: "loading" | "ready" | "error";
+};
+
+/** Transcript rows that say nothing about the state of the thread itself. */
+const ROUTINE_THREAD_EVENTS = new Set([
+  "assistant_text",
+  "tool_use",
+  "tool_result",
+  "file_changed",
+  "token_usage",
+]);
+
+type DiffCacheEntry = {
+  state: "loading" | "ready" | "error";
+  diff: AgentThreadDiff | null;
+};
+
+function detectionFields(cache: DetectionCache): Partial<WorkbenchSnapshot> {
+  const { at, state, accountState, modelState, ...fields } = cache;
+  return { ...fields, detectionState: state, accountDetectionState: accountState, modelDetectionState: modelState };
+}
+
+/** Only a visible editor needs expensive turn, repository and review queries.
+ * Each open editor continues to collect its own bounded live transcript. */
+export interface ChatEditor {
+  threadId: string | null;
+  transcript: TranscriptCache;
+  details: ThreadDetails | null;
+  visible(): boolean;
+  models?: WorkbenchSnapshot["modelSelections"];
+  queue: Promise<void>;
+}
+
+export class WorkbenchController implements vscode.Disposable {
+  private readonly snapshots = new vscode.EventEmitter<WorkbenchSnapshot>();
+  private readonly threadEvents = new vscode.EventEmitter<AgentThreadEvent>();
+  private readonly detectionUpdates = new vscode.EventEmitter<Partial<WorkbenchSnapshot>>();
+  private readonly accountRequests = new vscode.EventEmitter<void>();
+  private refreshTimer: NodeJS.Timeout | null = null;
+  private readinessTimer: NodeJS.Timeout | null = null;
+  private refreshInflight: Promise<void> | null = null;
+  private refreshQueued = false;
+  private refreshError: string | null = null;
+  private windowFocused = vscode.window.state?.focused ?? true;
+  private refreshDue = 0;
+  private lastSnapshot: WorkbenchSnapshot | null = null;
+  private readonly editors = new Set<ChatEditor>();
+  private readonly pages = new TranscriptCache();
+
+  watchEditor(editor: ChatEditor): vscode.Disposable {
+    this.editors.add(editor);
+    return { dispose: () => {
+      this.editors.delete(editor);
+      if (editor.threadId) this.reviews.delete(editor.threadId);
+    } };
+  }
+
+  private invalidateTranscripts(): void {
+    for (const editor of this.editors) editor.transcript.invalidate();
+  }
+  private transcriptClient: DaemonApi | null = null;
+  private messageQueue: Promise<void> = Promise.resolve();
+  private lastSyncedSettings = "";
+  private disposed = false;
+  private detectionCache: DetectionCache | null = null;
+  private readonly authPendingAccounts = new Set<string>();
+  private readonly authWatchTimers = new Map<string, NodeJS.Timeout>();
+  private readonly reviews = new Set<string>();
+  private gitSubscriptions: vscode.Disposable[] = [];
+  private gitDiffTimer: NodeJS.Timeout | null = null;
+  private diffRequests = new Map<string, Promise<void>>();
+  private diffRefreshPending = new Set<string>();
+  private diffCache = new Map<string, DiffCacheEntry>();
+  private applyResults = new Map<string, AgentThreadApplyResult>();
+  private autoApplyInFlight = new Set<string>();
+  private autoAppliedThreads = new Set<string>();
+  private repoAssignmentsPending = new Map<string, string[]>();
+  private repoAssignmentsInFlight = new Map<string, Promise<void>>();
+  private workspaceReposReady: Promise<void> | null = null;
+  private autoConnectSuspended = false;
+
+  readonly onSnapshot = this.snapshots.event;
+  readonly onThreadEvent = this.threadEvents.event;
+  readonly onDetectionUpdate = this.detectionUpdates.event;
+  readonly onShowAccounts = this.accountRequests.event;
+
+  constructor(
+    private readonly context: vscode.ExtensionContext,
+    private readonly daemon: DaemonManager,
+    private readonly output: Pick<vscode.OutputChannel, "appendLine">,
+  ) {
+    context.subscriptions.push(
+      daemon.onEvent((event) => this.onDaemonEvent(event)),
+      vscode.window.onDidChangeWindowState((state) => { this.windowFocused = state.focused; if (state.focused && vscode.workspace.isTrusted) void this.refresh(); }),
+      vscode.workspace.onDidGrantWorkspaceTrust(() => void this.refresh()),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => {
+        this.workspaceReposReady = null;
+        this.autoConnectSuspended = false;
+        void this.refresh();
+      }),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (event.affectsConfiguration("multiagent")) {
+          this.lastSyncedSettings = "";
+          this.invalidateDetection();
+          void this.refresh();
+        }
+      }),
+    );
+    this.watchGitChanges();
+    this.readinessTimer = setInterval(() => { if (!this.disposed && this.windowFocused && vscode.workspace.isTrusted) void this.refresh(); }, 30_000);
+    this.readinessTimer.unref();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    if (this.gitDiffTimer) clearTimeout(this.gitDiffTimer);
+    for (const subscription of this.gitSubscriptions) subscription.dispose();
+    if (this.readinessTimer) clearInterval(this.readinessTimer);
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    for (const timer of this.authWatchTimers.values()) clearTimeout(timer);
+    this.authWatchTimers.clear();
+    this.snapshots.dispose();
+    this.threadEvents.dispose();
+    this.detectionUpdates.dispose();
+    this.accountRequests.dispose();
+  }
+
+  get currentSnapshot(): WorkbenchSnapshot | null {
+    return this.lastSnapshot;
+  }
+
+  async handleMessage(
+    message: WebviewMessage,
+    reply?: WebviewReply,
+    editor?: ChatEditor,
+  ): Promise<void> {
+    // Run each editor's actions in order without blocking other conversations.
+    // Pool and workspace operations still share a queue across all views.
+    if (editor && ["submit", "chatQueue", "stopThread", "setAutopilot", "editAutopilot", "saveAutopilotProfiles", "setAccountRotation", "setModelSelection", "assignRepos", "resolveApproval", "answerQuestions"].includes(message.type)) {
+      const next = editor.queue.then(() => this.handleMessageNow(message, reply, editor));
+      editor.queue = withDeadline(next, ACTION_DEADLINE_MS).then(() => undefined, () => undefined);
+      return next;
+    }
+    // These don't change the chat. Waiting behind an action that takes long, or that asks the
+    // user something, would leave a window that has just opened empty.
+    if (UNQUEUED_MESSAGE_TYPES.has(message.type)) return this.handleMessageNow(message, reply);
+    const next = this.messageQueue.then(() =>
+      this.handleMessageNow(message, reply),
+    );
+    this.messageQueue = withDeadline(next, ACTION_DEADLINE_MS).then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
+  private async handleMessageNow(
+    message: WebviewMessage,
+    reply?: WebviewReply,
+    editor?: ChatEditor,
+  ): Promise<void> {
+    let operationError: string | null = null;
+    let pickedFolder: Repo | undefined;
+    try {
+      if (!LAN_COLLABORATION_ENABLED && COLLABORATION_MESSAGE_TYPES.has(message.type)) {
+        throw new Error("Shared workspaces are temporarily unavailable.");
+      }
+      if (!CLOUD_CONTINUITY_ENABLED && CLOUD_MESSAGE_TYPES.has(message.type)) {
+        throw new Error("Cloud Continuity is temporarily unavailable.");
+      }
+      if (!LOCAL_MODELS_ENABLED && message.type === "setLocalModelPolicy") throw new Error("Local models are temporarily unavailable.");
+      if (!DOCKER_SANDBOX_ENABLED && ["setSandboxPolicy", "sandboxLogin"].includes(message.type)) throw new Error("Docker Sandbox is temporarily unavailable.");
+      switch (message.type) {
+        case "copyChatText":
+          if (typeof message.text !== "string") throw new Error("Missing clipboard text.");
+          await vscode.env.clipboard.writeText(message.text);
+          return;
+        case "reviewVisibility":
+          if (message.visible) this.reviews.add(message.threadId);
+          else this.reviews.delete(message.threadId);
+          return;
+        case "chatQueue": {
+          this.assertTrusted();
+          if (!editor?.threadId || editor.threadId !== message.threadId) throw new Error("Open this chat to manage its queue.");
+          await this.withClient(client => client.changeChatQueue(message.threadId, message.revision, message.action));
+          await this.refresh();
+          return;
+        }
+        case "editAutopilot": {
+          this.assertTrusted();
+          if (!editor?.threadId || editor.threadId !== message.threadId) return;
+          await this.withClient(client => client.editAutopilot(message.threadId, message.editing === true));
+          return;
+        }
+        case "setAutopilot": {
+          this.assertTrusted();
+          if (!editor?.threadId || editor.threadId !== message.threadId) throw new Error("Open this chat to configure Autopilot.");
+          await this.withClient(client => client.setAutopilot(message.threadId, message.config, message.resume === true));
+          await this.refresh();
+          return;
+        }
+        case "saveAutopilotProfiles": {
+          this.assertTrusted();
+          if (!editor || !Array.isArray(message.profiles) || message.profiles.length > 20 ||
+              message.profiles.some(p => !p.profile?.trim() || p.profile.length > 60 || JSON.stringify(p).length > 50000)) {
+            throw new Error("Use up to 20 named Autopilot profiles per workspace.");
+          }
+          await this.context.workspaceState.update("multiagent.autopilotProfiles", message.profiles.map(p => ({ ...p, enabled: false })));
+          await this.refresh();
+          return;
+        }
+        case "setAccountRotation": {
+          this.assertTrusted();
+          if (!editor?.threadId || editor.threadId !== message.threadId || typeof message.enabled !== "boolean") {
+            throw new Error("Open this conversation before changing account switching.");
+          }
+          const updated = await this.withClient(client => client.updateAgentThread(message.threadId, {
+            rotate_accounts: message.enabled,
+            ...(message.strategy && { rotation_strategy: message.strategy }),
+          }));
+          if (updated.rotate_accounts !== message.enabled || (message.strategy && updated.rotation_strategy !== message.strategy)) {
+            throw new Error("Update the OctoAI-Infinite service to change account switching.");
+          }
+          await this.refresh();
+          return;
+        }
+        case "setModelSelection": {
+          if (!["codex", "claude_code"].includes(message.agent) || typeof message.model !== "string" || typeof message.reasoning !== "string") throw new Error("Invalid model selection.");
+          if (editor) {
+            editor.models = { ...editor.models, [message.agent]: { model: message.model.trim(), reasoning: message.reasoning.trim() } };
+            return;
+          }
+          const current = this.context.workspaceState.get<WorkbenchSnapshot["modelSelections"]>("multiagent.modelSelections") ?? {};
+          const selected = { ...current, [message.agent]: { model: message.model.trim(), reasoning: message.reasoning.trim() } };
+          await this.context.workspaceState.update("multiagent.modelSelections", selected);
+          if (this.lastSnapshot) this.lastSnapshot = { ...this.lastSnapshot, modelSelections: selected };
+          this.detectionUpdates.fire({ modelSelections: selected });
+          return;
+        }
+        case "refresh":
+          // Manual refresh should re-probe agents/sandbox, not serve the cache.
+          this.invalidateDetection();
+          this.workspaceReposReady = null;
+          await this.refresh();
+          return;
+        case "ready":
+          if (this.lastSnapshot?.trusted === vscode.workspace.isTrusted) reply?.({ type: "snapshot", snapshot: this.lastSnapshot });
+          await this.refresh();
+          return;
+        case "loadEarlierEvents": {
+          const { threadId, beforeId } = message;
+          const page = await this.withClient((client) =>
+            this.pages.earlier(threadId, beforeId, (id, page) => client.listThreadEvents(id, page)),
+          );
+          reply?.({ type: "earlierEvents", threadId, ...page });
+          return;
+        }
+        case "webviewError":
+          this.output.appendLine(`[window] ${String(message.message).slice(0, 4_000)}`);
+          return;
+        case "newSession":
+          await this.selectThread(null);
+          await this.refresh();
+          return;
+        case "selectThread":
+          await this.selectThread(message.threadId);
+          await this.refresh();
+          return;
+        case "submit":
+          if (editor && (message.threadId ?? null) !== editor.threadId) {
+            throw new Error("The conversation changed. Please send again.");
+          }
+          await this.submit(message, reply, editor);
+          if (message.editEventId) {
+            // The edited message and everything after it were replaced.
+            editor?.transcript.invalidate();
+            reply?.({type: "transcriptReset", threadId: message.threadId});
+          }
+          await this.refresh();
+          return;
+        case "stopThread":
+          await this.withClient(async (client) => {
+            const remote = (await client.listCollaborationAssignments(null, true))
+              .find(
+                (assignment) =>
+                  assignment.thread_id === message.threadId &&
+                  (assignment.status === "queued" || assignment.status === "running"),
+              );
+            if (remote) await client.cancelCollaborationAssignment(remote.id);
+            else await client.stopAgentThread(message.threadId);
+          });
+          this.notice(reply, "Stopped. The chat waits for you.");
+          await this.refresh();
+          return;
+        case "regenerateChatTitle":
+          await this.withLocalClient(async client => {
+            await this.syncSettings(client);
+            await client.regenerateChatTitle(message.threadId);
+          });
+          await this.refresh();
+          return;
+        case "renameThread": {
+          const title = message.title.trim();
+          if (!title || title.length > 200) throw new Error("Use a session name between 1 and 200 characters.");
+          await this.withClient((client) => client.updateAgentThread(message.threadId, { title }));
+          await this.refresh();
+          return;
+        }
+        case "deleteThread": {
+          await this.withClient((client) =>
+            client.deleteAgentThread(message.threadId, !!message.force),
+          );
+          // Only drop the selection when the open thread is the one being deleted,
+          // so deleting an older session from the menu doesn't yank you out of the
+          // session you're currently viewing.
+          const current = this.context.workspaceState.get<string | null>(
+            SELECTED_THREAD_KEY,
+            null,
+          );
+          if (current === message.threadId) await this.selectThread(null);
+          this.notice(reply, "Deleted the session.");
+          await this.refresh();
+          return;
+        }
+        case "assignRepos":
+          await this.assignRepos(message.threadId, message.repoIds);
+          return;
+        case "loadDiff":
+          await this.loadDiff(message.threadId);
+          return;
+        case "applyThreadChanges": {
+          const result = await this.withClient((client) =>
+            client.applyThreadChanges(message.threadId),
+          );
+          this.applyResults.set(message.threadId, result);
+          this.notice(
+            reply,
+            result.applied
+              ? "Applied managed changes to the visible repository."
+              : (result.blockers[0] ?? "No managed changes to apply."),
+          );
+          await this.refresh();
+          return;
+        }
+        case "connectWorkspaceRepos":
+          await this.connectWorkspaceRepos();
+          await this.refresh();
+          return;
+        case "browseChatFolder":
+          pickedFolder = await this.pickWorkingFolder();
+          return;
+        case "connectLocalRepo":
+          await this.connectLocalRepoInteractive(reply);
+          return;
+        case "deleteRepo":
+          await this.deleteRepo(message.repoId);
+          return;
+        case "clearRepos":
+          await this.clearRepos();
+          return;
+        case "setLimitPolicy":
+          {
+            const current = await this.withLocalClient((client) => client.getLimitPolicy());
+            const policy = normalizeLimitPolicy(message.preserveAccounts ? { ...message.policy, accounts: current.accounts, dismissed_system_accounts: current.dismissed_system_accounts } : message.policy);
+            const applied = await this.withLocalClient((client) =>
+              client.setLimitPolicy(policy),
+            );
+            await this.mirrorLimitPolicyToConfig(applied);
+            await this.refreshProviderAccounts();
+          }
+          return;
+        case "setSandboxPolicy":
+          {
+            const applied = await this.withLocalClient((client) =>
+              client.setSandboxPolicy(message.policy),
+            );
+            await this.mirrorSandboxPolicyToConfig(applied);
+          }
+          this.lastSyncedSettings = "";
+          this.invalidateDetection();
+          await this.refresh();
+          return;
+        case "setCloudPolicy":
+          {
+            const applied = await this.withLocalClient((client) =>
+              client.setCloudPolicy({
+                ...message.policy,
+                enabled: CLOUD_CONTINUITY_ENABLED && message.policy.enabled,
+              }),
+            );
+          // Mirror into VS Code settings so the next settings sync doesn't undo
+          // what the user just applied from the in-webview sheet.
+            await this.mirrorCloudPolicyToConfig(applied);
+          }
+          this.lastSyncedSettings = "";
+          this.invalidateDetection();
+          await this.refresh();
+          return;
+        case "setLocalModelPolicy":
+          {
+            const applied = await this.withLocalClient((client) =>
+              client.setLocalModelPolicy(
+                normalizeLocalModelPolicy({
+                  ...message.policy,
+                  auto_resume_cloud: CLOUD_CONTINUITY_ENABLED && message.policy.auto_resume_cloud,
+                  switch_back_to_cloud: CLOUD_CONTINUITY_ENABLED && message.policy.switch_back_to_cloud,
+                }),
+              ),
+            );
+            await this.mirrorLocalModelPolicyToConfig(applied);
+          }
+          this.lastSyncedSettings = "";
+          this.invalidateDetection();
+          await this.refresh();
+          return;
+        case "sandboxLogin":
+          await this.startSandboxLogin(!!message.codex, reply);
+          return;
+        case "signInAgent":
+          await this.startAgentSignIn(message.agent, reply);
+          return;
+        case "activateProviderAccount":
+          await this.withLocalClient(async (client) => {
+            const account = (await client.providerAccountStatuses()).find((item) => item.id === message.accountId);
+            if (!account?.installed || !account.authenticated) throw new Error("Sign in to an installed provider before switching accounts.");
+            // Choosing a blocked account asks its provider once more.
+            if (account.availability === "limited" && account.problem?.kind !== "blocked") throw new Error("This account is at its usage limit. Choose a ready account or wait for its reset.");
+            await client.activateProviderAccount(message.accountId);
+          });
+          // Plans can expose different models; retain visible options while
+          // refreshing the selected account's entitlements in the background.
+          this.invalidateDetection();
+          await this.refreshProviderAccounts();
+          return;
+        case "addSystemProviderAccount": {
+          const id = await this.withLocalClient((client) => client.addSystemProviderAccount(message.agent));
+          await this.refreshProviderAccounts();
+          await this.startProviderAccountSignIn(id, reply);
+          return;
+        }
+        case "addProviderAccount":
+        case "updateProviderAccount":
+        case "reorderProviderAccounts": {
+          await this.withLocalClient(async (client) => {
+            const policy = await client.getLimitPolicy();
+            let accounts = [...(policy.accounts ?? [])];
+            if (message.type === "addProviderAccount") {
+              if (accounts.some((account) => account.id === message.account.id)) throw new Error("Account already exists.");
+              accounts.push(message.account);
+            } else if (message.type === "updateProviderAccount") {
+              if (!accounts.some((account) => account.id === message.accountId)) throw new Error("Account was removed. Refresh and try again.");
+              accounts = accounts.map((account) => account.id === message.accountId ? { ...account, label: message.patch.label ?? account.label, enabled: message.patch.enabled ?? account.enabled, use_credits: message.patch.use_credits ?? account.use_credits } : account);
+            } else {
+              const ids = new Set(message.orderedIds);
+              if (ids.size !== accounts.length || accounts.some((account) => !ids.has(account.id))) throw new Error("Accounts changed. Refresh before reordering.");
+              accounts.sort((a, b) => message.orderedIds.indexOf(a.id) - message.orderedIds.indexOf(b.id));
+            }
+            await client.setLimitPolicy(normalizeLimitPolicy({ ...policy, accounts }));
+          });
+          const accounts = await this.refreshProviderAccounts();
+          if (message.type !== "reorderProviderAccounts") {
+            const id = message.type === "addProviderAccount" ? message.account.id : message.accountId;
+            if (accounts.some(a => a.id === id && a.agent === "codex" && a.enabled && a.authenticated)) {
+              void this.askForLimits(5 * 60);
+            }
+          }
+          return;
+        }
+        case "reorderThreads":
+          await this.withClient((client) => client.reorderAgentThreads(message.orderedIds));
+          await this.refresh();
+          return;
+        case "signInProviderAccount":
+          await this.startProviderAccountSignIn(message.accountId, reply);
+          return;
+        case "openProviderAccountCli":
+          await this.openProviderAccountCli(message.accountId, reply);
+          return;
+        case "setProviderAccountToken":
+          await this.withLocalClient((client) =>
+            client.setProviderAccountToken(message.accountId, message.token),
+          );
+          this.stopAuthenticationWatch(message.accountId);
+          this.notice(reply, "Claude account connected.");
+          await this.refreshProviderAccounts();
+          return;
+        case "deleteProviderAccount":
+          this.stopAuthenticationWatch(message.accountId);
+          await this.withLocalClient((client) =>
+            client.deleteProviderAccount(message.accountId),
+          );
+          await this.refreshProviderAccounts();
+          return;
+        case "refreshReadiness":
+          this.invalidateDetection();
+          void this.askForLimits(15);
+          await this.refresh();
+          return;
+        case "refreshAccountLimits":
+          await this.askForLimits(5 * 60);
+          return;
+        case "launchCloudHandoff": {
+          const run = await this.withClient((client) =>
+            client.launchCloudHandoff(message.threadId, message.agent ?? null),
+          );
+          this.notice(
+            reply,
+            `Started ${labelAgent(run.agent_kind)} cloud continuation.`,
+          );
+          await this.refresh();
+          return;
+        }
+        case "reclaimCloudRun":
+          await this.withClient((client) =>
+            client.reclaimCloudRun(message.threadId),
+          );
+          this.notice(reply, "Reclaimed the cloud run.");
+          await this.refresh();
+          return;
+        case "openPath":
+          await vscode.env.openExternal(vscode.Uri.file(message.path));
+          return;
+        case "openExternal": {
+          const uri = vscode.Uri.parse(message.url);
+          if (uri.scheme !== "https" || !uri.authority) {
+            throw new Error("Only HTTPS links can be opened from the workbench.");
+          }
+          await vscode.env.openExternal(uri);
+          return;
+        }
+        case "openSettings":
+          await vscode.commands.executeCommand(
+            "workbench.action.openSettings",
+            `@ext:${this.context.extension.id}`,
+          );
+          return;
+        case "openPanel":
+          await vscode.commands.executeCommand("multiagent.openWorkbench");
+          return;
+        case "deleteQueuedTurn":
+          await this.withClient((client) =>
+            client.deleteQueuedTurn(message.id),
+          );
+          await this.refresh();
+          return;
+        case "updateQueuedTurn":
+          await this.withClient((client) =>
+            client.updateQueuedTurn(message.id, message.message),
+          );
+          await this.refresh();
+          return;
+        case "reorderQueuedTurns":
+          await this.withClient((client) =>
+            client.reorderQueuedTurns(message.threadId, message.orderedIds),
+          );
+          await this.refresh();
+          return;
+        case "answerQuestions":
+          this.assertTrusted();
+          if (!editor?.threadId || editor.threadId !== message.threadId) {
+            throw new Error("Open this conversation before answering.");
+          }
+          await this.withClient(client => client.answerQuestions(message.threadId, message.id, message.answers));
+          await this.refresh();
+          return;
+        case "resolveApproval":
+          await this.withClient((client) =>
+            client.resolveApproval(message.id, message.decision),
+          );
+          await this.refresh();
+          return;
+        case "hostCollaboration":
+        case "copyCollaborationInvite": {
+          this.assertTrusted();
+          const invite = await this.daemon.createCollaborationInvite();
+          await vscode.env.clipboard.writeText(invite);
+          reply?.({ type: "collaborationInvite", invite });
+          this.notice(reply, "Encrypted invite copied. It expires in 15 minutes.");
+          await this.refresh();
+          return;
+        }
+        case "joinCollaboration":
+          this.assertTrusted();
+          await this.daemon.joinCollaboration(message.invite.trim());
+          this.workspaceReposReady = null;
+          this.invalidateDetection();
+          this.notice(reply, "Connected to the shared workspace.");
+          await this.refresh();
+          return;
+        case "leaveCollaboration": {
+          const status = await this.daemon.collaborationStatus();
+          if (status.role === "host") await this.daemon.stopCollaborationHost();
+          else await this.daemon.leaveCollaboration();
+          this.workspaceReposReady = null;
+          this.notice(reply, status.role === "host" ? "Stopped sharing." : "Left the shared workspace.");
+          await this.refresh();
+          return;
+        }
+        case "revokeCollaborationDevice": {
+          const confirm = await vscode.window.showWarningMessage(
+            "Remove this device from the shared workspace?",
+            { modal: true, detail: "Its encrypted credential is revoked immediately and active work is cancelled." },
+            "Remove Device",
+          );
+          if (confirm !== "Remove Device") return;
+          await this.daemon.revokeCollaborationDevice(message.deviceId);
+          this.notice(reply, "Device access revoked.");
+          await this.refresh();
+          return;
+        }
+        case "cancelCollaborationAssignment":
+          await this.withClient((client) =>
+            client.cancelCollaborationAssignment(message.assignmentId),
+          );
+          this.notice(reply, "Stopped the device assignment.");
+          await this.refresh();
+          return;
+        case "dismissCollaborationAssignmentIssue":
+          await this.withClient((client) =>
+            client.cancelCollaborationAssignment(message.assignmentId),
+          );
+          this.notice(reply, "Removed the device issue.");
+          await this.refresh();
+          return;
+        case "retryCollaborationAssignment":
+          await this.withClient((client) =>
+            client.retryCollaborationAssignment(message.assignmentId),
+          );
+          this.notice(reply, "Device work queued again.");
+          await this.refresh();
+          return;
+        case "addCollaborationRepoAndRetry":
+          await this.addCollaborationRepoAndRetry(message.assignmentId, reply);
+          return;
+        case "applyCollaborationChangeSet": {
+          if (message.overwrite) {
+            const confirm = await vscode.window.showWarningMessage(
+              "Replace overlapping local files with the device version?",
+              {
+                modal: true,
+                detail:
+                  "OctoAI-Infinite keeps a recovery copy under its app data. Unrelated local files are not touched.",
+              },
+              "Overwrite & Keep Backup",
+            );
+            if (confirm !== "Overwrite & Keep Backup") return;
+          }
+          const change = await this.withClient((client) =>
+            client.applyCollaborationChangeSet(message.changeSetId, !!message.overwrite),
+          );
+          this.notice(
+            reply,
+            change.status === "conflict"
+              ? "Overlapping local edits found. Review them before choosing overwrite."
+              : "Applied the device changes to the coordinator checkout.",
+          );
+          await this.refresh();
+          return;
+        }
+        case "rejectCollaborationChangeSet":
+          await this.withClient((client) =>
+            client.rejectCollaborationChangeSet(message.changeSetId),
+          );
+          this.notice(reply, "Rejected the returned changes.");
+          await this.refresh();
+          return;
+      }
+    } catch (err) {
+      const text = friendlyError(err);
+      operationError = text;
+      this.output.appendLine(`[workbench] ${text}`);
+      // The request result restores the draft and opens the delivery choices.
+      // Avoid leaving a second, persistent error banner behind after a retry.
+      if (message.type === "submit" && message.requestId && message.steerTurnId && text.includes("Live input unavailable")) {
+        await this.refresh();
+        return;
+      }
+      reply?.(
+        message.type === "assignRepos"
+          ? {
+              type: "repoAssignmentFailed",
+              threadId: message.threadId,
+              message: text,
+            }
+          : { type: "error", message: text },
+      );
+      // Action failures are transient UI feedback, not a fatal snapshot state.
+      // Keeping them out of the snapshot avoids duplicate/sticky error banners.
+      await this.refresh();
+    } finally {
+      if (message.requestId) reply?.({ type: "operationResult", requestId: message.requestId, error: operationError, ...(pickedFolder && { value: pickedFolder }) });
+    }
+  }
+
+  private assignRepos(threadId: string, repoIds: string[]): Promise<void> {
+    // Webview messages are delivered independently, so rapid checkbox clicks
+    // can overlap. Keep only the newest queued value and drain one write at a
+    // time; every caller waits until the final value has been persisted.
+    this.repoAssignmentsPending.set(threadId, [...repoIds]);
+    const inFlight = this.repoAssignmentsInFlight.get(threadId);
+    if (inFlight) return inFlight;
+
+    const run = this.drainRepoAssignments(threadId).finally(() => {
+      this.repoAssignmentsInFlight.delete(threadId);
+    });
+    this.repoAssignmentsInFlight.set(threadId, run);
+    return run;
+  }
+
+  private async drainRepoAssignments(threadId: string): Promise<void> {
+    try {
+      while (true) {
+        const repoIds = this.repoAssignmentsPending.get(threadId);
+        if (!repoIds) break;
+        this.repoAssignmentsPending.delete(threadId);
+        await this.withClient((client) =>
+          client.assignThreadRepos(threadId, repoIds),
+        );
+      }
+      this.diffCache.delete(threadId);
+      await this.refresh();
+
+      // A selection can arrive while refresh is yielding to the daemon. Drain
+      // it before resolving the shared promise so no last click is stranded.
+      if (this.repoAssignmentsPending.has(threadId)) {
+        await this.drainRepoAssignments(threadId);
+      }
+    } catch (err) {
+      this.repoAssignmentsPending.delete(threadId);
+      throw err;
+    }
+  }
+
+  refresh(error: string | null = null): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    if (error) this.refreshError = error;
+    this.refreshQueued = true;
+    if (this.refreshInflight) return this.refreshInflight;
+    this.refreshInflight = (async () => {
+      do {
+        this.refreshQueued = false;
+        const nextError = this.refreshError;
+        this.refreshError = null;
+        const snapshot = await withDeadline(this.snapshot(nextError), SNAPSHOT_DEADLINE_MS).catch((err) => {
+          this.output.appendLine(`[workbench] refresh failed: ${formatError(err)}`);
+          const message = "The OctoAI-Infinite service is not answering. It is asked again automatically.";
+          return this.lastSnapshot
+            ? { ...this.lastSnapshot, loadState: "error" as const, error: message }
+            : emptySnapshot(true, getDefaults(), message);
+        });
+        if (!this.disposed) { this.lastSnapshot = snapshot; this.snapshots.fire(snapshot); }
+      } while (this.refreshQueued && !this.disposed);
+    })().finally(() => { this.refreshInflight = null; });
+    return this.refreshInflight;
+  }
+
+  async connectLocalRepoInteractive(reply?: WebviewReply): Promise<string | undefined> {
+    const repo = await this.pickWorkingFolder();
+    if (repo) reply?.({ type: "repoConnected", repo });
+    return repo?.id;
+  }
+
+  private async pickWorkingFolder(): Promise<Repo | undefined> {
+    this.assertTrusted();
+    if ((await this.daemon.collaborationStatus()).role === "member") {
+      throw new Error(
+        "Repositories are managed by the shared-workspace host. Keep a matching clone open locally so this device can run assignments.",
+      );
+    }
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFiles: false,
+      canSelectFolders: true,
+      canSelectMany: false,
+      openLabel: "Select Folder",
+      title: "Choose a Working Folder for Chat",
+    });
+    const folder = picked?.[0]?.fsPath;
+    if (!folder) return;
+
+    const client = await this.daemon.getClient();
+    const project = await client.ensureWorkbenchProject();
+    const repo = await client.connectLocalRepo({
+      project_id: project.id,
+      path: folder,
+    });
+    await this.refresh();
+    return repo;
+  }
+
+  private async addCollaborationRepoAndRetry(
+    assignmentId: string,
+    reply?: WebviewReply,
+  ): Promise<void> {
+    this.assertTrusted();
+    const status = await this.daemon.collaborationStatus();
+    const client = await this.daemon.getClient();
+    const assignment = (await client.listCollaborationAssignments(null, false)).find(
+      (item: CollaborationAssignment) => item.id === assignmentId,
+    );
+    if (!assignment) throw new Error("This device assignment no longer exists.");
+    if (assignment.device_id !== status.deviceId) {
+      throw new Error(`Open OctoAI-Infinite on ${assignment.device_name} to add its repository clone.`);
+    }
+
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFiles: false,
+      canSelectFolders: true,
+      canSelectMany: false,
+      openLabel: "Add Clone and Retry",
+      title: "Choose the Matching Repository Clone",
+    });
+    const folder = picked?.[0]?.fsPath;
+    if (!folder) return;
+    const root = await requiredGitRoot(folder);
+    const alreadyOpen = (vscode.workspace.workspaceFolders ?? []).some(
+      (workspaceFolder) => comparablePath(workspaceFolder.uri.fsPath) === comparablePath(root),
+    );
+    if (!alreadyOpen) {
+      const added = vscode.workspace.updateWorkspaceFolders(
+        vscode.workspace.workspaceFolders?.length ?? 0,
+        0,
+        { uri: vscode.Uri.file(root), name: path.basename(root) },
+      );
+      if (!added) {
+        throw new Error(
+          "VS Code could not add that clone to this workspace. Add it with File > Add Folder to Workspace, then retry.",
+        );
+      }
+    }
+    await client.retryCollaborationAssignment(assignmentId);
+    this.notice(reply, `${path.basename(root)} added. Device work queued again.`);
+    await this.refresh();
+  }
+
+  async newSession(): Promise<void> {
+    await this.selectThread(null);
+    await this.refresh();
+  }
+
+  private async snapshot(error: string | null): Promise<WorkbenchSnapshot> {
+    const defaults = getDefaults();
+    if (!vscode.workspace.isTrusted) {
+      return emptySnapshot(
+        false,
+        defaults,
+        "Trust this workspace to connect folders and run agent CLIs.",
+      );
+    }
+
+    try {
+      const client = await this.daemon.getClient();
+      const localClient = await this.daemon.getLocalClient();
+      const collaborationStatus = await this.daemon.collaborationStatus();
+      await this.syncSettings(localClient);
+      const project = await client.ensureWorkbenchProject();
+      // Connecting workspace repos shells out to git and rarely changes mid-session;
+      // do it once rather than on every event-driven refresh.
+      if (collaborationStatus.role !== "member") {
+        await this.ensureWorkspaceRepos(client, project.id);
+      }
+
+      // Fast path: threads/repos are cheap DB reads; agent + sandbox detection is
+      // expensive (CLI probes) so it comes from a short-lived cache.
+      const requestedThread = this.context.workspaceState.get<string | null>(SELECTED_THREAD_KEY);
+      const [allThreads, repos, detection, questions, approvals, pilots] = await Promise.all([
+        client.listAgentThreads(project.id),
+        client.listRepos(project.id),
+        this.detect(localClient),
+        client.listPendingQuestions().catch(() => []),
+        client.listPendingApprovals().catch(() => []),
+        client.listAutopilots?.().catch(() => undefined),
+      ]);
+      const threads = filterAgentThreads(allThreads);
+      const {
+        agents,
+        runDefaults,
+        limitPolicy,
+        providerAccounts,
+        sandboxPolicy,
+        sandboxRuntime,
+        cloudPolicy,
+        cloudAvailability,
+        modelCatalog,
+        localModels,
+        localModelPolicy,
+        state: detectionState,
+      } = detection;
+      for (const thread of threads) {
+        this.maybeAutoApplyThread(thread);
+      }
+
+      const selectedThreadId = pickSelectedThread(requestedThread, threads);
+      // A newer selection may refer to a chat created after this list was read.
+      if (selectedThreadId !== requestedThread && requestedThread === this.context.workspaceState.get(SELECTED_THREAD_KEY)) {
+        await this.selectThread(selectedThreadId);
+      }
+
+      // Another connection may have missed events of this conversation.
+      if (this.transcriptClient !== client) {
+        this.transcriptClient = client;
+        this.invalidateTranscripts();
+      }
+      const [collaborationSnapshot] = await Promise.all([
+        client.collaborationSnapshot(null, false),
+        ...[...this.editors].map(async (editor) => {
+          const id = editor.threadId;
+          if (!id || !editor.visible() || !threads.some((thread) => thread.id === id)) return;
+          const details = await loadThreadDetails(client, id, editor.transcript, this.output, approvals,
+            this.diffCache.get(id) ?? null, this.applyResults.get(id) ?? null);
+          if (editor.threadId === id && this.transcriptClient === client) {
+            editor.details = { ...details, autopilot: pilots?.[id], questions: questions.filter(q => q.thread_id === id) };
+          }
+        }),
+      ]);
+
+      const defaultRepoIds = pickDefaultRepoIds(repos);
+      return {
+        loadState: "ready",
+        trusted: true,
+        defaults,
+        project,
+        selectedThreadId,
+        // A chat list must not distribute attachments and long context
+        // summaries to every editor. The transcript is loaded separately.
+        autopilotAvailable: !!pilots,
+        queueAvailable: !!client.queueAvailable,
+        canKeepAwake: process.platform === "win32",
+        autopilotProfiles: this.context.workspaceState.get<AutopilotConfig[]>("multiagent.autopilotProfiles") ?? [],
+        threads: threads.map(thread => ({
+          ...thread,
+          autopilot_due: !!pilots?.[thread.id]?.due_at,
+          needs_answer: questions.some(q => q.thread_id === thread.id),
+          needs_approval: approvals.some(a => a.thread_id === thread.id),
+          objective: (thread.objective ?? "").split("<octoai-attachments>", 1)[0].slice(0, 2048),
+          progress: "", decisions: "", open_questions: "", next_actions: "",
+        })),
+        repos,
+        agents,
+        runDefaults,
+        modelSelections: this.context.workspaceState?.get<WorkbenchSnapshot["modelSelections"]>("multiagent.modelSelections"),
+        modelCatalog,
+        localModels,
+        localModelPolicy,
+        detectionState,
+        accountDetectionState: detection.accountState,
+        modelDetectionState: detection.modelState,
+        defaultRepoIds,
+        limitPolicy,
+        providerAccounts,
+        authPendingAccountIds: [...this.authPendingAccounts],
+        sandboxPolicy,
+        sandboxRuntime,
+        cloudPolicy,
+        cloudAvailability,
+        details: null,
+        collaboration: {
+          ...collaborationSnapshot,
+          role: collaborationStatus.role,
+          connected: collaborationStatus.connected,
+          host_name: collaborationStatus.hostName,
+          device_id: collaborationStatus.deviceId,
+          device_name: collaborationStatus.deviceName,
+        },
+        error,
+        // Probes can finish while thread details are loading; use their newest values.
+        ...detectionFields(this.detectionCache ?? detection),
+      };
+    } catch (err) {
+      // A transient connection failure must not erase already loaded conversations or accounts.
+      if (this.lastSnapshot?.trusted) return { ...this.lastSnapshot, loadState: "error", error: formatError(err) };
+      return emptySnapshot(true, defaults, formatError(err));
+    }
+  }
+
+  private async submit(message: SubmitMessage, reply?: WebviewReply, editor?: ChatEditor): Promise<void> {
+    this.assertTrusted();
+    const text = message.message.trim();
+    if (!text) return;
+
+    const client: DaemonApi = await this.daemon.getClient();
+    const collaborationStatus = await this.daemon.collaborationStatus();
+    // The user can change extension settings and submit immediately; mirror
+    // the effective values before admitting this turn to the daemon.
+    await this.syncSettings(await this.daemon.getLocalClient());
+    const project = await client.ensureWorkbenchProject();
+    if (collaborationStatus.role !== "member") {
+      await this.ensureWorkspaceRepos(client, project.id);
+    }
+    const defaults = getDefaults();
+    if (!LOCAL_MODELS_ENABLED && message.localProvider) throw new Error("Local models are temporarily unavailable. Choose a provider model to continue.");
+    if (!DOCKER_SANDBOX_ENABLED && message.executionBackend === "docker_sandbox") throw new Error("Docker Sandbox is temporarily unavailable. Choose host execution to continue.");
+    const agent = message.agent ?? defaults.agent;
+    // Explicit Auto clears the pin once. A follow-up without a menu choice
+    // must not overwrite an account selected while the editor was refreshing.
+    const pinned = message.pinnedAccountId === undefined ? undefined : message.pinnedAccountId?.trim() || "";
+    const rotation = {
+      ...(pinned !== undefined && { pinned_account_id: pinned }),
+      rotate_accounts: message.rotateAccounts,
+      rotation_strategy: message.rotationStrategy,
+    };
+    if (message.threadId && this.currentSnapshot?.threads.find(t => t.id === message.threadId)?.handoff_state === "continued") {
+      throw new Error("This part of the chat is archived. Send your message in the latest part.");
+    }
+    if (pinned) {
+      const account = (await client.getLimitPolicy()).accounts?.find((item) => item.id === pinned);
+      if (!account?.enabled || account.agent !== agent) throw new Error("Choose an enabled account for this agent.");
+    }
+    // A custom, older daemon may silently ignore unknown JSON fields.
+    const checkAccount = (thread: Pick<AgentThread, "pinned_account_id" | "rotate_accounts" | "rotation_strategy">) => {
+      if ((pinned !== undefined && (thread?.pinned_account_id ?? "") !== pinned)
+        || (message.rotationStrategy !== undefined && thread?.rotation_strategy !== message.rotationStrategy)
+        || (message.rotateAccounts !== undefined && thread?.rotate_accounts !== message.rotateAccounts)) {
+        throw new Error("The running OctoAI-Infinite service did not confirm the selected account. Update the service before sending.");
+      }
+    };
+    const permission = message.permission ?? defaults.permission;
+    const submission = message.delivery && message.clientMessageId ? {
+      type: "submit" as const, delivery: message.delivery, message: text, agent, permission,
+      turn: message.steerTurnId ?? null, client_message_id: message.clientMessageId,
+    } : undefined;
+    if ((message.delivery || message.queueMode) && !client.queueAvailable) {
+      throw new Error("Restart all VS Code windows to load the message queue service.");
+    }
+    // Future messages and live instructions cannot rewrite settings on the current job.
+    if (message.threadId && submission && (submission.delivery !== "now" || submission.turn)) {
+      await client.changeChatQueue(message.threadId, null, submission);
+      return;
+    }
+    const executionBackend = sanitizeBackend(
+      agent,
+      message.executionBackend ?? defaults.execution_backend,
+    );
+    const localProvider =
+      LOCAL_MODELS_ENABLED && agent === "codex"
+        ? sanitizeLocalProvider(
+            message.localProvider ?? defaults.local_provider,
+          )
+        : null;
+    const localBaseUrl = localProvider
+      ? (blankToNull(message.localBaseUrl ?? defaults.local_base_url) ??
+        defaultLocalBaseUrl(localProvider))
+      : null;
+    const rawModel = blankToNull(message.model ?? defaults.model);
+    const model = sanitizeModelForAgent(agent, rawModel, localProvider);
+    const reasoning = blankToNull(message.reasoning ?? defaults.reasoning);
+    if (localProvider && !model) {
+      throw new Error(
+        "Choose a local model before running with Ollama or LM Studio.",
+      );
+    }
+
+    const repos = await client.listRepos(project.id).catch(() => []);
+    const repoIds = resolveSubmittedRepoIds(message.repoIds, repos);
+    const targetDeviceId =
+      message.deviceId ??
+      (collaborationStatus.role === "member"
+        ? collaborationStatus.deviceId
+        : null);
+    if (message.editEventId) {
+      if (!message.threadId || targetDeviceId) throw new Error("Edit messages on the device running this task.");
+      checkAccount(await client.updateAgentThread(message.threadId, {
+        preferred_agent: agent, ...rotation, permission, execution_backend: executionBackend,
+        model, reasoning, local_provider: localProvider, local_base_url: localBaseUrl,
+        task_budget: message.taskBudget,
+      }));
+      await client.editThreadMessage(message.threadId, message.editEventId, agent, permission, text, blankToNull(message.clientMessageId ?? null));
+      if (!editor) await this.selectThread(message.threadId);
+      return;
+    }
+    let threadId = message.threadId;
+    let deviceId = targetDeviceId;
+    if (threadId) {
+      const currentRepos = await client.listThreadRepos(threadId).catch(() => []);
+      if (!currentRepos.some((repo) => !!repo.worktree_path)) {
+        await client.assignThreadRepos(threadId, repoIds);
+      }
+      checkAccount(await client.updateAgentThread(threadId, {
+        preferred_agent: agent,
+        ...rotation,
+        permission,
+        execution_backend: executionBackend,
+        model,
+        reasoning,
+        local_provider: localProvider,
+        local_base_url: localBaseUrl,
+        task_budget: message.taskBudget,
+      }));
+      const activeAssignments = await client.listCollaborationAssignments(null, true).catch(() => []);
+      if (activeAssignments.some((assignment) => assignment.thread_id === threadId)) {
+        // An existing assignment receives a follow-up through the message queue.
+        deviceId = null;
+      }
+    } else {
+      const thread = await client.createAgentThread({
+        project_id: project.id,
+        title: "New chat",
+        auto_title: true,
+        objective: text,
+        repo_ids: repoIds,
+        preferred_agent: agent,
+        ...rotation,
+        permission,
+        execution_backend: executionBackend,
+        model,
+        reasoning,
+        local_provider: localProvider,
+        local_base_url: localBaseUrl,
+        task_budget: message.taskBudget,
+      });
+      checkAccount(thread);
+      threadId = thread.id;
+      if (message.autopilot) await client.setAutopilot(threadId, message.autopilot, false);
+      if (message.queueMode) await client.changeChatQueue(threadId, 0, { type: "mode", enabled: true });
+      if (editor) {
+        editor.threadId = threadId;
+        reply?.({ type: "threadBound", threadId });
+      }
+    }
+    if (!editor) await this.selectThread(threadId);
+
+    // Start the provider without waiting for a full workspace refresh. Only the
+    // sending view should get the draft back, even if it has switched chats.
+    const clientMessageId = blankToNull(message.clientMessageId ?? null);
+    const start = async (id: string) => {
+      const service = await this.daemon.getClient();
+      if (deviceId) {
+        await service.createCollaborationAssignment({
+          thread_id: id,
+          device_id: deviceId,
+          agent,
+          permission,
+          execution_backend: executionBackend,
+          message: text,
+          client_message_id: clientMessageId,
+        });
+      } else if (message.threadId && submission) {
+        await service.changeChatQueue(id, null, submission);
+      } else if (message.threadId) {
+        await service.sendThreadMessage(id, agent, permission, text, clientMessageId, message.steerTurnId);
+      } else {
+        await service.runAgentThread(id, agent, permission, text, executionBackend, clientMessageId);
+      }
+    };
+    void start(threadId).then(
+      () => this.refresh(),
+      (error) => {
+        this.output.appendLine(`[workbench] ${formatError(error)}`);
+        reply?.({
+          type: "submitFailed",
+          threadId,
+          clientMessageId,
+          text: message.commandText ?? text,
+          message: friendlyError(error),
+        });
+        return this.refresh();
+      },
+    );
+  }
+
+  private async connectWorkspaceRepos(): Promise<void> {
+    this.assertTrusted();
+    if ((await this.daemon.collaborationStatus()).role === "member") {
+      throw new Error(
+        "The host owns the shared repository list. Open matching local clones for device assignments.",
+      );
+    }
+    const client = await this.daemon.getClient();
+    const project = await client.ensureWorkbenchProject();
+    this.autoConnectSuspended = false;
+    await this.autoConnectWorkspaceRepos(client, project.id, true);
+  }
+
+  private async deleteRepo(repoId: string): Promise<void> {
+    this.assertTrusted();
+    const client = await this.daemon.getClient();
+    await client.deleteRepo(repoId);
+    // Otherwise the next auto-connect pass would immediately reconnect a
+    // workspace folder the user just disconnected.
+    this.autoConnectSuspended = true;
+    await this.refresh();
+  }
+
+  private async clearRepos(): Promise<void> {
+    this.assertTrusted();
+    const client = await this.daemon.getClient();
+    const project = await client.ensureWorkbenchProject();
+    const repos = await client.listRepos(project.id).catch(() => []);
+    if (repos.length === 0) return;
+    const confirm = await vscode.window.showWarningMessage(
+      `Disconnect all ${repos.length} connected ${repos.length === 1 ? "folder" : "folders"}?`,
+      {
+        modal: true,
+        detail:
+          "Sessions keep their transcripts but lose their folder assignments. Nothing is deleted from disk.",
+      },
+      "Disconnect All",
+    );
+    if (confirm !== "Disconnect All") return;
+    await client.clearProjectRepos(project.id);
+    this.autoConnectSuspended = true;
+    await this.refresh();
+  }
+
+  // Auto-connect must run at most once per workspace: `refresh()` and `submit()`
+  // can overlap, and two concurrent runs both observe an empty repo list and
+  // connect the same folder twice.
+  private ensureWorkspaceRepos(
+    client: DaemonApi,
+    projectId: string,
+  ): Promise<void> {
+    if (this.autoConnectSuspended) return Promise.resolve();
+    if (!this.workspaceReposReady) {
+      this.workspaceReposReady = this.autoConnectWorkspaceRepos(
+        client,
+        projectId,
+      ).catch((err) => {
+        this.workspaceReposReady = null;
+        throw err;
+      });
+    }
+    return this.workspaceReposReady;
+  }
+
+  private async autoConnectWorkspaceRepos(
+    client: DaemonApi,
+    projectId: string,
+    notifyErrors = false,
+  ): Promise<void> {
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    if (!folders.length) return;
+
+    // Refresh Git availability once per workspace load, including the first
+    // commit made in a previously empty folder. The daemon reuses existing IDs.
+    const connected = new Set<string>();
+    for (const folder of folders) {
+      try {
+        const selected = folder.uri.fsPath;
+        const key = comparablePath(selected);
+        if (connected.has(key)) continue;
+        await client.connectLocalRepo({ project_id: projectId, path: selected });
+        connected.add(key);
+      } catch (err) {
+        if (notifyErrors) {
+          vscode.window.showWarningMessage(
+            `Could not connect ${folder.name}: ${formatError(err)}`,
+          );
+        }
+      }
+    }
+  }
+
+  private async startSandboxLogin(
+    codex: boolean,
+    reply?: WebviewReply,
+  ): Promise<void> {
+    this.assertTrusted();
+    const client = await this.daemon.getClient();
+    const prompt = codex
+      ? await client.codexSandboxLogin()
+      : await client.sandboxLogin();
+    const promptUri = vscode.Uri.parse(prompt.url);
+    if (promptUri.scheme !== "https" || !promptUri.authority) {
+      throw new Error("Sandbox sign-in returned an invalid HTTPS URL.");
+    }
+    reply?.({ type: "sandboxLoginPrompt", prompt, codex });
+    await vscode.env.openExternal(promptUri);
+  }
+
+  private async startAgentSignIn(
+    agent: AgentKind,
+    reply?: WebviewReply,
+  ): Promise<void> {
+    this.assertTrusted();
+    const client = await this.daemon.getClient();
+    const statuses: AgentStatus[] = await client
+      .detectAgents()
+      .catch(() => []);
+    const status = statuses.find((item) => item.kind === agent);
+    const binary = status?.binary_path;
+    if (!status?.installed || !binary) {
+      this.notice(
+        reply,
+        `${labelAgent(agent)} CLI is not installed or could not be found.`,
+      );
+      return;
+    }
+    const terminal = vscode.window.createTerminal(`${labelAgent(agent)} Sign In`);
+    terminal.show(true);
+    terminal.sendText(signInCommand(agent, binary, vscode.env.shell), true);
+    this.notice(reply, `Opened ${labelAgent(agent)} sign-in in a terminal.`);
+  }
+
+  private async startProviderAccountSignIn(
+    accountId: string,
+    reply?: WebviewReply,
+  ): Promise<void> {
+    this.assertTrusted();
+    if (this.authPendingAccounts.has(accountId)) return;
+    const launch = await this.withLocalClient((client) =>
+      client.providerAccountAuthLaunch(accountId),
+    );
+    const terminal = vscode.window.createTerminal({
+      name: `${labelAgent(launch.agent)}: ${launch.label}`,
+      shellPath: launch.binary,
+      shellArgs: launch.args,
+      env: Object.fromEntries(launch.env),
+      message: launch.instructions,
+    });
+    terminal.show(true);
+    this.authPendingAccounts.add(accountId);
+    this.notice(reply, `Waiting for ${launch.label} sign-in…`);
+    await this.refresh();
+    this.watchProviderAuthentication(accountId, launch.label, reply);
+  }
+
+  private watchProviderAuthentication(
+    accountId: string,
+    label: string,
+    reply?: WebviewReply,
+  ): void {
+    this.stopAuthenticationWatch(accountId, false);
+    this.authPendingAccounts.add(accountId);
+    const startedAt = Date.now();
+    const check = async () => {
+      if (this.disposed || !this.authPendingAccounts.has(accountId)) return;
+      try {
+        const statuses = await this.refreshProviderAccounts();
+        const status = statuses.find((item) => item.id === accountId);
+        if (!status) {
+          this.stopAuthenticationWatch(accountId);
+          return;
+        }
+        if (status.authenticated) {
+          this.stopAuthenticationWatch(accountId);
+          this.invalidateDetection();
+          this.notice(reply, `${label} connected.`);
+          if (status.agent === "codex") void this.askForLimits(5 * 60);
+          await this.refresh();
+          return;
+        }
+      } catch (err) {
+        this.output.appendLine(
+          `[workbench] account sign-in check delayed: ${formatError(err)}`,
+        );
+      }
+      if (Date.now() - startedAt >= 10 * 60_000) {
+        this.stopAuthenticationWatch(accountId);
+        this.notice(reply, `Sign-in is still open for ${label}. Refresh after finishing.`);
+        await this.refresh();
+        return;
+      }
+      const delay = Date.now() - startedAt < 15_000 ? 750 : 1_500;
+      this.authWatchTimers.set(accountId, setTimeout(() => void check(), delay));
+    };
+    this.authWatchTimers.set(accountId, setTimeout(() => void check(), 500));
+  }
+
+  private stopAuthenticationWatch(accountId: string, clearPending = true): void {
+    const timer = this.authWatchTimers.get(accountId);
+    if (timer) clearTimeout(timer);
+    this.authWatchTimers.delete(accountId);
+    if (clearPending) this.authPendingAccounts.delete(accountId);
+  }
+
+  private async refreshProviderAccounts(): Promise<ProviderAccountStatus[]> {
+    const client = await this.daemon.getLocalClient();
+    const revision = ++this.accountRevision;
+    const providerAccounts = await client.providerAccountStatuses();
+    // Status discovery may register a shared sign-in. Read its resulting policy.
+    const currentPolicy = await client.getLimitPolicy();
+    if (this.detectionCache && revision === this.accountRevision) {
+      this.detectionCache = {
+        ...this.detectionCache,
+        limitPolicy: normalizeLimitPolicy(currentPolicy),
+        providerAccounts,
+        accountState: "ready",
+      };
+    }
+    if (this.detectionCache?.at === 0) this.detect(client);
+    if (this.lastSnapshot?.trusted) this.publishDetection();
+    else await this.refresh();
+    return providerAccounts;
+  }
+
+  private async openProviderAccountCli(
+    accountId: string,
+    reply?: WebviewReply,
+  ): Promise<void> {
+    this.assertTrusted();
+    const launch = await this.withLocalClient((client) =>
+      client.providerAccountToolingLaunch(accountId),
+    );
+    const terminal = vscode.window.createTerminal({
+      name: `${labelAgent(launch.agent)} tools: ${launch.label}`,
+      shellPath: launch.binary,
+      shellArgs: launch.args,
+      env: Object.fromEntries(launch.env),
+      message: launch.instructions,
+    });
+    terminal.show(true);
+    this.notice(reply, `Opened ${launch.label} CLI.`);
+  }
+
+  private watchGitChanges(): void {
+    type Repository = { rootUri: vscode.Uri; state: { onDidChange: vscode.Event<void> } };
+    const extension = vscode.extensions?.getExtension<{ getAPI(version: number): { repositories: Repository[]; onDidOpenRepository: vscode.Event<Repository>; onDidCloseRepository: vscode.Event<Repository> } }>("vscode.git");
+    if (!extension) return;
+    void Promise.resolve(extension.activate()).then((git) => {
+      if (this.disposed) return;
+      // The API hands out a new object for the same repository every time.
+      const listeners = new Map<string, vscode.Disposable>();
+      const detach = (repo: Repository) => {
+        listeners.get(repo.rootUri.fsPath)?.dispose();
+        listeners.delete(repo.rootUri.fsPath);
+      };
+      const listen = (repo: Repository) => repo.state.onDidChange(() => {
+        if (!this.reviews.size || !vscode.workspace.isTrusted || this.disposed) return;
+        const root = path.resolve(repo.rootUri.fsPath).toLowerCase();
+        if (!this.lastSnapshot?.repos.some((item) => item.local_path && path.resolve(item.local_path).toLowerCase() === root)) return;
+        const matching = [...this.editors].filter((editor) => editor.visible() && editor.threadId && this.reviews.has(editor.threadId)
+          && editor.details?.repos.some((link) => link.worktree_path && path.resolve(link.worktree_path).toLowerCase() === root));
+        if (!matching.length) return;
+        if (this.gitDiffTimer) clearTimeout(this.gitDiffTimer);
+        this.gitDiffTimer = setTimeout(() => {
+          this.gitDiffTimer = null;
+          for (const editor of matching) {
+            if (editor.threadId && this.reviews.has(editor.threadId) && !this.disposed) void this.loadDiff(editor.threadId);
+          }
+        }, 250);
+      });
+      const attach = (repo: Repository) => {
+        detach(repo);
+        listeners.set(repo.rootUri.fsPath, listen(repo));
+      };
+      const api = git.getAPI(1);
+      api.repositories.forEach(attach);
+      this.gitSubscriptions.push(api.onDidOpenRepository(attach), api.onDidCloseRepository(detach), {
+        dispose: () => listeners.forEach((listener) => listener.dispose()),
+      });
+    }).catch((error) => this.output.appendLine(`[workbench] Git change tracking unavailable: ${formatError(error)}`));
+  }
+
+  private async loadDiff(threadId: string): Promise<void> {
+    const existing = this.diffRequests.get(threadId);
+    if (existing) { this.diffRefreshPending.add(threadId); return existing; }
+    const task = (async () => {
+      do {
+        this.diffRefreshPending.delete(threadId);
+        await this.readDiff(threadId);
+      } while (!this.disposed && this.diffRefreshPending.has(threadId));
+    })().finally(() => this.diffRequests.delete(threadId));
+    this.diffRequests.set(threadId, task);
+    return task;
+  }
+
+  private async readDiff(threadId: string): Promise<void> {
+    this.diffCache.set(threadId, { state: "loading", diff: null });
+    await this.refresh();
+    try {
+      const diff = await this.withClient((client) =>
+        client.threadDiff(threadId),
+      );
+      this.diffCache.set(threadId, { state: "ready", diff });
+    } catch (err) {
+      this.output.appendLine(
+        `[workbench] threadDiff failed: ${formatError(err)}`,
+      );
+      this.diffCache.set(threadId, { state: "error", diff: null });
+    }
+    await this.refresh();
+  }
+
+  private async withClient<T>(
+    fn: (client: DaemonApi) => Promise<T>,
+  ): Promise<T> {
+    this.assertTrusted();
+    const client = await this.daemon.getClient();
+    return fn(client);
+  }
+
+  private async withLocalClient<T>(
+    fn: (client: DaemonApi) => Promise<T>,
+  ): Promise<T> {
+    this.assertTrusted();
+    return fn(await this.daemon.getLocalClient());
+  }
+
+  private detectInflight: Promise<DetectionCache> | null = null;
+  private detectionRevision = 0;
+  private accountRevision = 0;
+  private accountEventRefresh: Promise<void> | null = null;
+  private accountEventRefreshQueued = false;
+
+  /** The numbers on screen stay when this fails, so nobody has to be told. */
+  private async askForLimits(maxAgeSecs: number): Promise<void> {
+    try {
+      await this.withLocalClient((client) => client.refreshAccountLimits(maxAgeSecs));
+    } catch (err) {
+      this.output.appendLine(`[workbench] account limits were not requested: ${formatError(err)}`);
+    }
+  }
+
+  private refreshAccountsAfterTransition(): void {
+    if (this.disposed) return;
+    this.accountEventRefreshQueued = true;
+    if (this.accountEventRefresh) return;
+    this.accountEventRefresh = (async () => {
+      do {
+        this.accountEventRefreshQueued = false;
+        try { await this.refreshProviderAccounts(); }
+        catch (err) { this.output.appendLine(`[workbench] account transition refresh failed: ${formatError(err)}`); }
+      } while (this.accountEventRefreshQueued && !this.disposed);
+    })()
+      .finally(() => { this.accountEventRefresh = null; });
+  }
+
+  private invalidateDetection(): void {
+    this.detectionRevision++;
+    // Keep the last successful values on screen while probes run.
+    if (this.detectionCache) this.detectionCache = { ...this.detectionCache, at: 0 };
+  }
+
+  /**
+   * Agent/sandbox detection shells out to CLIs and can take seconds, so it must
+   * never block a snapshot. Serve the last-known values immediately; when stale,
+   * kick off a background re-probe that patches its fields as they arrive.
+   */
+  private detect(client: DaemonApi): DetectionCache {
+    const cached = this.detectionCache;
+    if (cached) {
+      if (Date.now() - cached.at >= DETECTION_TTL_MS && !this.detectInflight) {
+        void this.runDetection(client).then(() => this.finishDetection(client));
+      }
+      return cached;
+    }
+    const loading = emptyDetectionCache("loading");
+    this.detectionCache = loading;
+    void this.runDetection(client).then(() => this.finishDetection(client));
+    return loading;
+  }
+
+  private runDetection(client: DaemonApi): Promise<DetectionCache> {
+    if (this.detectInflight) return this.detectInflight;
+    const accountRevision = this.accountRevision;
+    const detectionRevision = this.detectionRevision;
+    if (!this.detectionCache) this.detectionCache = emptyDetectionCache("loading");
+    const publish = (patch: Partial<DetectionCache>, accounts = false) => {
+      if (this.disposed || detectionRevision !== this.detectionRevision || (accounts && accountRevision !== this.accountRevision)) return;
+      this.detectionCache = { ...this.detectionCache!, ...patch };
+      // Publish only detection fields; no database reads or transcript transfer.
+      this.publishDetection();
+    };
+    this.detectInflight = (async () => {
+      let probeFailed = false;
+      const [
+        agents,
+        runDefaults,
+        modelCatalog,
+        localModels,
+        limitPolicy,
+        providerAccounts,
+        sandboxPolicy,
+        sandboxRuntime,
+        cloudPolicy,
+        cloudAvailability,
+        localModelPolicy,
+      ] = await Promise.all([
+        client
+          .detectAgents()
+          .then(filterAgentStatuses)
+          .then((agents) => { publish({ agents }); return agents; })
+          .catch((err) => {
+            probeFailed = true;
+            this.output.appendLine(
+              `[workbench] agent detection failed: ${formatError(err)}`,
+            );
+            return this.detectionCache?.agents ?? [];
+          }),
+        client
+          .agentRunDefaults()
+          .then(filterRunDefaults)
+          .then((runDefaults) => { publish({ runDefaults }); return runDefaults; })
+          .catch(() => this.detectionCache?.runDefaults ?? []),
+        client
+          .agentModelCatalog()
+          .then(filterModelCatalog)
+          .then((modelCatalog) => { publish({ modelCatalog, modelState: "ready" }); return modelCatalog; })
+          .catch((err) => {
+            probeFailed = true;
+            this.output.appendLine(`[workbench] model detection failed: ${formatError(err)}`);
+            publish({ modelState: "error" });
+            return this.detectionCache?.modelCatalog ?? [];
+          }),
+        LOCAL_MODELS_ENABLED ? client.detectLocalModels().catch(() => []) : Promise.resolve([]),
+        client
+          .getLimitPolicy()
+          .then(normalizeLimitPolicy)
+          .then((limitPolicy) => { publish({ limitPolicy }, true); return limitPolicy; })
+          .catch(() => { probeFailed = true; return this.detectionCache?.limitPolicy ?? null; }),
+        client.providerAccountStatuses().then(async (providerAccounts) => {
+          publish({ providerAccounts, accountState: "ready" }, true);
+          // Discovery may have registered a shared CLI sign-in while probing.
+          const limitPolicy = normalizeLimitPolicy(await client.getLimitPolicy());
+          publish({ limitPolicy }, true);
+          return providerAccounts;
+        }).catch((err) => {
+          probeFailed = true;
+          this.output.appendLine(`[workbench] account detection failed: ${formatError(err)}`);
+          publish({ accountState: "error" }, true);
+          return this.detectionCache?.providerAccounts ?? [];
+        }),
+        client.getSandboxPolicy().catch(() => null),
+        DOCKER_SANDBOX_ENABLED ? client.detectSandboxRuntime().catch(() => null) : Promise.resolve(null),
+        client
+          .getCloudPolicy()
+          .then(normalizeCloudPolicy)
+          .catch(() => null),
+        CLOUD_CONTINUITY_ENABLED ? client
+          .cloudAvailability()
+          .then(filterCloudAvailability)
+          .catch(() => []) : Promise.resolve([]),
+        client
+          .getLocalModelPolicy()
+          .then(normalizeLocalModelPolicy)
+          .catch(() => null),
+      ]);
+      const next: DetectionCache = {
+        at: Date.now(),
+        agents,
+        runDefaults,
+        limitPolicy: this.detectionCache?.limitPolicy ?? limitPolicy,
+        providerAccounts,
+        sandboxPolicy,
+        sandboxRuntime,
+        cloudPolicy,
+        cloudAvailability,
+        modelCatalog,
+        localModels,
+        localModelPolicy,
+        state: probeFailed ? "error" : "ready",
+        accountState: this.detectionCache?.accountState,
+        modelState: this.detectionCache?.modelState,
+      };
+      if (accountRevision !== this.accountRevision && this.detectionCache) {
+        next.providerAccounts = this.detectionCache.providerAccounts;
+        next.limitPolicy = this.detectionCache.limitPolicy;
+      }
+      if (detectionRevision !== this.detectionRevision) {
+        // An account switch or settings edit invalidated this probe. Keep it stale
+        // so the changed entitlement gets its own probe as soon as this one ends.
+        this.detectionCache = { ...this.detectionCache!, at: 0 };
+      } else this.detectionCache = next;
+      return this.detectionCache;
+    })()
+      .catch((err) => {
+        this.output.appendLine(
+          `[workbench] detection failed: ${formatError(err)}`,
+        );
+        const failed = { ...(this.detectionCache ?? emptyDetectionCache("error")), at: detectionRevision === this.detectionRevision ? Date.now() : 0, state: "error" as const };
+        this.detectionCache = failed;
+        return failed;
+      })
+      .finally(() => {
+        this.detectInflight = null;
+      });
+    return this.detectInflight;
+  }
+
+  private publishDetection(): void {
+    if (this.disposed || !this.detectionCache || !this.lastSnapshot?.trusted) return;
+    const patch = { ...detectionFields(this.detectionCache), authPendingAccountIds: [...this.authPendingAccounts] };
+    this.lastSnapshot = { ...this.lastSnapshot, ...patch };
+    this.detectionUpdates.fire(patch);
+  }
+
+  private finishDetection(client: DaemonApi): void {
+    this.publishDetection();
+    if (!this.disposed && this.detectionCache?.at === 0) this.detect(client);
+  }
+
+  private async syncSettings(client: DaemonApi): Promise<void> {
+    const settings = getSettingsSnapshot();
+    const encoded = JSON.stringify(settings);
+    if (encoded === this.lastSyncedSettings) return;
+
+    const [limitPolicy, sandboxPolicy, cloudPolicy, localModelPolicy] =
+      await Promise.all([
+        client.getLimitPolicy().catch(() => null),
+        client.getSandboxPolicy().catch(() => null),
+        client.getCloudPolicy().catch(() => null),
+        client.getLocalModelPolicy().catch(() => null),
+      ]);
+    if (limitPolicy) {
+      await client.setLimitPolicy(
+        normalizeLimitPolicy({
+          ...limitPolicy,
+          auto_switch: settings.autoSwitchOnLimit,
+          switch_back: settings.switchBackOnRecovery,
+          resume_with_earliest: settings.resumeWithEarliestAgent,
+          unknown_reset_retry_secs: settings.unknownLimitRetrySeconds,
+          agent_priority: settings.fallbackPriority,
+          agent_profiles: settings.agentProfiles,
+        }),
+      );
+    }
+    if (cloudPolicy) {
+      await client.setCloudPolicy(
+        normalizeCloudPolicy({
+          ...cloudPolicy,
+          enabled: CLOUD_CONTINUITY_ENABLED && settings.cloudAutoCarryover,
+          continue_on_sleep: settings.cloudCarryOverOnSleep,
+          continue_on_shutdown: settings.cloudCarryOverOnShutdown,
+          allow_cross_provider:
+            settings.cloudProviderStrategy === "switch_provider",
+          provider_priority: settings.cloudProviderPriority,
+          require_approval: settings.cloudRequireApproval,
+          max_concurrent_cloud_runs: settings.cloudMaxConcurrentRuns,
+          codex_env_id: blankToNull(settings.cloudCodexEnvId),
+        }),
+      );
+    }
+    if (localModelPolicy) {
+      await client.setLocalModelPolicy(
+        normalizeLocalModelPolicy({
+          ...localModelPolicy,
+          auto_resume_cloud: CLOUD_CONTINUITY_ENABLED && settings.localAutoResumeCloud,
+          use_local_fallback: LOCAL_MODELS_ENABLED && settings.localUseFallback,
+          switch_back_to_cloud: CLOUD_CONTINUITY_ENABLED && settings.localSwitchBackToCloud,
+          probe_interval_secs: settings.localProbeIntervalSeconds,
+          ollama_base_url:
+            blankToNull(settings.localOllamaBaseUrl) ??
+            localModelPolicy.ollama_base_url,
+          lm_studio_base_url:
+            blankToNull(settings.localLmStudioBaseUrl) ??
+            localModelPolicy.lm_studio_base_url,
+        }),
+      );
+    }
+    if (sandboxPolicy) {
+      await client.setSandboxPolicy({
+        ...sandboxPolicy,
+        default_backend: DOCKER_SANDBOX_ENABLED ? settings.defaultExecutionBackend : "host",
+        max_concurrent_sandboxes: settings.sandboxMaxConcurrent,
+        cpus: settings.sandboxCpus,
+        memory: settings.sandboxMemory,
+        network_preset: settings.sandboxNetworkPreset,
+      });
+    }
+    this.lastSyncedSettings = encoded;
+  }
+
+  /**
+   * The VS Code settings are the durable source of truth for the cloud
+   * carryover policy (syncSettings pushes them to the daemon on every change),
+   * so a policy applied from the webview sheet must be written back to the
+   * configuration or the next sync would silently revert it.
+   */
+  private async mirrorCloudPolicyToConfig(policy: CloudPolicy): Promise<void> {
+    const config = vscode.workspace.getConfiguration("multiagent");
+    const target = vscode.ConfigurationTarget.Global;
+    await Promise.all([
+      config.update("cloud.autoCarryover", policy.enabled, target),
+      config.update("cloud.carryOverOnSleep", policy.continue_on_sleep, target),
+      config.update(
+        "cloud.carryOverOnShutdown",
+        policy.continue_on_shutdown,
+        target,
+      ),
+      config.update(
+        "cloud.providerStrategy",
+        policy.allow_cross_provider ? "switch_provider" : "same_provider",
+        target,
+      ),
+      config.update(
+        "cloud.providerPriority",
+        normalizeAgentPriority(policy.provider_priority),
+        target,
+      ),
+      config.update("cloud.requireApproval", policy.require_approval, target),
+      config.update(
+        "cloud.maxConcurrentRuns",
+        policy.max_concurrent_cloud_runs,
+        target,
+      ),
+      config.update("cloud.codexEnvId", policy.codex_env_id ?? "", target),
+    ]);
+  }
+
+  private async mirrorLimitPolicyToConfig(policy: LimitPolicy): Promise<void> {
+    const config = vscode.workspace.getConfiguration("multiagent");
+    const target = vscode.ConfigurationTarget.Global;
+    const updates: Array<[string, unknown]> = [
+      ["autoSwitchOnLimit", policy.auto_switch],
+      ["switchBackOnRecovery", policy.switch_back],
+      ["autoResumeOnLimitReset", policy.resume_with_earliest],
+      ["resumeWithEarliestAgent", policy.resume_with_earliest],
+      ["unknownLimitRetrySeconds", policy.unknown_reset_retry_secs],
+      ["fallbackPriority", normalizeAgentPriority(policy.agent_priority)],
+      ...(["claude_code", "codex"] as const).flatMap((agent) => {
+        const profile = policy.agent_profiles?.find((item) => item.agent === agent);
+        const prefix = agent === "codex" ? "codex" : "claude";
+        return [
+          [`${prefix}.model`, profile?.model ?? ""] as [string, unknown],
+          [`${prefix}.reasoning`, profile?.reasoning ?? ""] as [string, unknown],
+        ];
+      }),
+    ];
+    await Promise.all(updates.map(async ([key, value]) => {
+      if (!config.inspect(key)) {
+        this.output.appendLine(`[workbench] skipped unavailable setting multiagent.${key}`);
+        return;
+      }
+      try {
+        await config.update(key, value, target);
+      } catch (err) {
+        this.output.appendLine(
+          `[workbench] could not mirror multiagent.${key}: ${formatError(err)}`,
+        );
+      }
+    }));
+  }
+
+  private async mirrorSandboxPolicyToConfig(
+    policy: SandboxPolicy,
+  ): Promise<void> {
+    const config = vscode.workspace.getConfiguration("multiagent");
+    const target = vscode.ConfigurationTarget.Global;
+    await Promise.all([
+      config.update("defaultExecutionBackend", policy.default_backend, target),
+      config.update(
+        "sandbox.maxConcurrent",
+        policy.max_concurrent_sandboxes,
+        target,
+      ),
+      config.update("sandbox.cpus", policy.cpus, target),
+      config.update("sandbox.memory", policy.memory, target),
+      config.update("sandbox.networkPreset", policy.network_preset, target),
+    ]);
+  }
+
+  private async mirrorLocalModelPolicyToConfig(
+    policy: LocalModelPolicy,
+  ): Promise<void> {
+    const config = vscode.workspace.getConfiguration("multiagent");
+    const target = vscode.ConfigurationTarget.Global;
+    await Promise.all([
+      config.update("local.useFallback", policy.use_local_fallback, target),
+      config.update(
+        "local.probeIntervalSeconds",
+        policy.probe_interval_secs,
+        target,
+      ),
+      config.update("local.ollamaBaseUrl", policy.ollama_base_url, target),
+      config.update("local.lmStudioBaseUrl", policy.lm_studio_base_url, target),
+    ]);
+  }
+
+  async selectThread(threadId: string | null): Promise<void> {
+    await this.context.workspaceState.update(SELECTED_THREAD_KEY, threadId);
+  }
+
+  private onDaemonEvent(event: AppEvent): void {
+    if (event.type === "event_gap") {
+      this.invalidateTranscripts();
+      this.invalidateDetection();
+      void this.refresh();
+      return;
+    }
+    if (event.type === "agent_thread_event") {
+      const data = event.data as AgentThreadEvent;
+      for (const editor of this.editors) editor.transcript.apply(data);
+      this.threadEvents.fire(data);
+      // Cumulative streaming updates already reach the webview directly. Only
+      // durable events/completion need a workspace snapshot; gaps recover below.
+      if ((data.data as { streaming?: boolean } | null)?.streaming === true) return;
+      if (data.thread_id) this.diffCache.delete(data.thread_id);
+    }
+    if (event.type === "agent_thread_updated") {
+      const data = event.data as Partial<AgentThread>;
+      const previous = this.lastSnapshot?.threads.find((thread) => thread.id === data.id);
+      if ((data.provider_account_id && data.provider_account_id !== previous?.provider_account_id) ||
+          (data.status === "waiting_for_limit" && previous?.status !== data.status) ||
+          (data.handoff_state === "budget_paused_provider_limit" && previous?.handoff_state !== data.handoff_state) ||
+          (previous?.status === "waiting_for_limit" && data.status === "running")) this.refreshAccountsAfterTransition();
+      if (data.id && data.status === "running") {
+        this.diffCache.delete(data.id);
+        this.applyResults.delete(data.id);
+        this.autoAppliedThreads.delete(data.id);
+      }
+      this.maybeAutoApplyThread(data);
+    }
+    const refusal = newAccountRefusal(event);
+    if (refusal) {
+      this.refreshAccountsAfterTransition();
+      void this.announceRefusal(refusal).catch((err) =>
+        this.output.appendLine(`[workbench] sign-in did not start: ${formatError(err)}`),
+      );
+    }
+    const stopped = stoppedChat(event);
+    if (stopped) {
+      const title = this.lastSnapshot?.threads.find((thread) => thread.id === stopped.threadId)?.title;
+      this.output.appendLine(`[workbench] chat ${stopped.threadId} has stopped: ${stopped.reason}`);
+      void vscode.window.showWarningMessage(stoppedChatText(stopped.reason, title));
+    }
+    if (event.type === "cloud_run_updated") {
+      const data = event.data as { thread_id?: string };
+      if (data.thread_id) this.diffCache.delete(data.thread_id);
+    }
+    if (event.type === "provider_accounts_changed") {
+      this.refreshAccountsAfterTransition();
+      return;
+    }
+    if (event.type === "provider_usage_updated") {
+      this.applyUsage(event.data as { agent: AgentKind; usage: ProviderUsage; account_id?: string | null });
+      return;
+    }
+    // Surface approvals and questions immediately. Everything else is
+    // throttled (not debounced): a continuous token stream must keep painting
+    // instead of postponing the refresh until the provider pauses.
+    const immediate =
+      event.type === "questions_changed" || event.type === "approval_requested" || event.type === "approval_resolved";
+    if (immediate) {
+      this.cancelScheduledRefresh();
+      void this.refresh();
+      return;
+    }
+    // Commands and replies already travel directly to the webview and change
+    // nothing else, so they only ask for an occasional reconciliation. A busy
+    // agent finishes several of them every second.
+    const routine =
+      event.type === "agent_thread_event" &&
+      ROUTINE_THREAD_EVENTS.has((event.data as AgentThreadEvent).kind);
+    this.scheduleRefresh(routine ? 3_000 : 80);
+  }
+
+  /** A run reports its limits with every answer. Only the numbers change on screen. */
+  private applyUsage({ agent, usage, account_id }: { agent: AgentKind; usage: ProviderUsage; account_id?: string | null }): void {
+    if (!this.detectionCache) return;
+    const { agents, providerAccounts } = this.detectionCache;
+    const patch = account_id
+      ? { providerAccounts: providerAccounts.map((account) => (account.id === account_id ? { ...account, usage } : account)) }
+      : { agents: agents.map((status) => (status.kind === agent ? { ...status, usage } : status)) };
+    this.detectionCache = { ...this.detectionCache, ...patch };
+    if (this.disposed || !this.lastSnapshot?.trusted) return;
+    this.lastSnapshot = { ...this.lastSnapshot, ...patch };
+    this.detectionUpdates.fire(patch);
+  }
+
+  /**
+   * The work goes on without the user, but only they can sign the account in
+   * again. The notification stays in the list of VS Code until it is dismissed.
+   */
+  private async announceRefusal(refusal: AccountRefusal): Promise<void> {
+    this.output.appendLine(`[workbench] ${refusal.agent} refused ${refusal.name}: ${refusal.message}`);
+    const signIn = "Sign in again";
+    const show = "Show accounts";
+    const title = this.lastSnapshot?.threads.find((thread) => thread.id === refusal.threadId)?.title;
+    const picked = await vscode.window.showWarningMessage(
+      accountRefusalText(refusal, title),
+      ...(refusal.reason === "sign_in" ? [signIn, show] : [show]),
+    );
+    if (picked === signIn) await this.startProviderAccountSignIn(refusal.accountId);
+    else if (picked === show) this.accountRequests.fire();
+  }
+
+  /** Refresh within `delay`. An earlier appointment stays, a later one moves forward. */
+  private scheduleRefresh(delay: number): void {
+    const due = Date.now() + delay;
+    if (this.refreshTimer && this.refreshDue <= due) return;
+    this.cancelScheduledRefresh();
+    this.refreshDue = due;
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = null;
+      void this.refresh();
+    }, delay);
+  }
+
+  private cancelScheduledRefresh(): void {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    this.refreshTimer = null;
+  }
+
+  private maybeAutoApplyThread(thread: Partial<AgentThread>): void {
+    if (
+      thread.id &&
+      thread.status === "review" &&
+      thread.permission &&
+      thread.permission !== "read_only" &&
+      !this.autoAppliedThreads.has(thread.id)
+    ) {
+      this.autoAppliedThreads.add(thread.id);
+      void this.autoApplyThreadChanges(thread.id);
+    }
+  }
+
+  private async autoApplyThreadChanges(threadId: string): Promise<void> {
+    if (this.autoApplyInFlight.has(threadId)) return;
+    if (!this.autoAppliedThreads.has(threadId)) return;
+    this.autoApplyInFlight.add(threadId);
+    try {
+      const result = await this.withClient(async (client) => {
+        const repos = await client.listThreadRepos(threadId).catch(() => []);
+        const hasManagedWorkspace = repos.some(
+          (repo) =>
+            Boolean(repo.worktree_path && repo.branch?.startsWith("am/thread-")),
+        );
+        if (!hasManagedWorkspace) return null;
+        return client.applyThreadChanges(threadId);
+      });
+      if (!result) return;
+      this.applyResults.set(threadId, result);
+      this.diffCache.delete(threadId);
+      if (result.applied) {
+        this.output.appendLine(
+          `[workbench] auto-applied managed changes for thread ${threadId}`,
+        );
+      } else if (result.blockers.length) {
+        this.output.appendLine(
+          `[workbench] auto-apply blocked for thread ${threadId}: ${result.blockers.join(", ")}`,
+        );
+      }
+    } catch (err) {
+      this.output.appendLine(
+        `[workbench] auto-apply failed for thread ${threadId}: ${formatError(err)}`,
+      );
+    } finally {
+      this.autoApplyInFlight.delete(threadId);
+      await this.refresh();
+    }
+  }
+
+  private notice(reply: WebviewReply | undefined, message: string): void {
+    reply?.({ type: "notice", message });
+  }
+
+  private assertTrusted(): void {
+    if (!vscode.workspace.isTrusted) {
+      throw new Error(
+        "Trust this workspace before connecting folders or running agents.",
+      );
+    }
+  }
+}
+
+async function loadThreadDetails(
+  client: DaemonApi,
+  threadId: string,
+  transcript: TranscriptCache,
+  output: Pick<vscode.OutputChannel, "appendLine">,
+  approvals: ThreadDetails["approvals"],
+  diffEntry: DiffCacheEntry | null,
+  applyResult: AgentThreadApplyResult | null,
+): Promise<ThreadDetails> {
+  const [, activities, repos, turns, queued, cloudRuns, chatQueue] =
+    await Promise.all([
+    transcript
+      .ensure(threadId, (id, page) => client.listThreadEvents(id, page))
+      .catch((err) => {
+        output.appendLine(
+          `[workbench] listThreadEvents failed: ${formatError(err)}`,
+        );
+      }),
+    client
+      .listThreadActivity(threadId, 250)
+      .catch((err) => {
+        output.appendLine(
+          `[workbench] listThreadActivity failed: ${formatError(err)}`,
+        );
+        return [];
+      }),
+    client.listThreadRepos(threadId).catch(() => []),
+    client.listThreadTurns(threadId).catch(() => []),
+    client.listQueuedTurns(threadId).catch(() => []),
+    client.listCloudRuns(threadId).catch(() => []),
+    client.queueAvailable ? client.getChatQueue(threadId) : undefined,
+  ]);
+  return {
+    // Each view adds the transcript it is missing, see WorkbenchWebviewProvider.
+    events: [],
+    transcript: "unchanged",
+    activities,
+    repos,
+    turns,
+    queued,
+    chatQueue,
+    cloudRuns,
+    diff: diffEntry?.diff ?? null,
+    diffState: diffEntry?.state ?? "idle",
+    applyResult,
+    approvals: approvals.filter((approval) => approval.thread_id === threadId),
+  };
+}
+
+function emptyDetectionCache(state: DetectionCache["state"]): DetectionCache {
+  return {
+    at: 0,
+    agents: [],
+    runDefaults: [],
+    limitPolicy: null,
+    providerAccounts: [],
+    sandboxPolicy: null,
+    sandboxRuntime: null,
+    cloudPolicy: null,
+    cloudAvailability: [],
+    modelCatalog: [],
+    localModels: [],
+    localModelPolicy: null,
+    state,
+  };
+}
+
+function emptySnapshot(
+  trusted: boolean,
+  defaults: WorkbenchDefaults,
+  error: string,
+): WorkbenchSnapshot {
+  return {
+    loadState: "error",
+    trusted,
+    defaults,
+    project: null,
+    selectedThreadId: null,
+    threads: [],
+    repos: [],
+    agents: [],
+    runDefaults: [],
+    modelCatalog: [],
+    localModels: [],
+    localModelPolicy: null,
+    detectionState: "idle",
+    defaultRepoIds: [],
+    limitPolicy: null,
+    providerAccounts: [],
+    sandboxPolicy: null,
+    sandboxRuntime: null,
+    cloudPolicy: null,
+    cloudAvailability: [],
+    details: null,
+      collaboration: {
+        role: "standalone",
+        connected: false,
+        host_name: null,
+        device_id: "",
+        device_name: "This device",
+        devices: [],
+        assignments: [],
+        change_sets: [],
+        server_time: new Date().toISOString(),
+      },
+      error,
+  };
+}
+
+function pickSelectedThread(
+  selected: string | null | undefined,
+  threads: AgentThread[],
+): string | null {
+  // An explicit New Session stays open. Only an uninitialized workspace or
+  // a selection that no longer exists falls back to the first chat.
+  if (selected === null) return null;
+  if (selected && threads.some((thread) => thread.id === selected))
+    return selected;
+  return threads[0]?.id ?? null;
+}
+
+type ChatFolder = Pick<Repo, "id" | "local_path" | "default_branch">;
+
+export function pickDefaultRepoIds(
+  repos: ChatFolder[],
+  folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath),
+  activeFile = vscode.window.activeTextEditor?.document.uri.fsPath,
+): string[] {
+  const active = activeFile && comparablePath(activeFile);
+  if (!folders.length && !active && repos.length === 1) return [repos[0].id];
+
+  // Previously connected parents and children must not expand the selected
+  // workspace. Without an open folder, prefer the closest enclosing folder.
+  const matches = folders.map(folder => {
+    const key = comparablePath(folder);
+    return repos.find(repo => repo.local_path && comparablePath(repo.local_path) === key);
+  }).filter((repo): repo is ChatFolder => !!repo);
+  const closest = (choices: ChatFolder[]) => choices
+    .filter(repo => active && repo.local_path && isWithinPath(comparablePath(repo.local_path), active))
+    .sort((a, b) => b.local_path!.length - a.local_path!.length)[0];
+  if (!folders.length) {
+    const enclosing = closest(repos);
+    return enclosing ? [enclosing.id] : [];
+  }
+  // Several Git checkouts can run in sibling managed worktrees. A plain
+  // folder must be the working directory itself.
+  if (matches.some(repo => repo.default_branch === "")) {
+    return [(closest(matches) ?? matches[0]).id];
+  }
+  return matches.map(repo => repo.id);
+}
+
+function comparablePath(value: string): string {
+  const normalized = path.normalize(value);
+  return process.platform === "win32" ? normalized.toLowerCase() : normalized;
+}
+
+function isWithinPath(parent: string, child: string): boolean {
+  return parent === child || child.startsWith(parent.endsWith(path.sep) ? parent : `${parent}${path.sep}`);
+}
+
+function resolveSubmittedRepoIds(
+  submitted: string[] | undefined,
+  repos: ChatFolder[],
+): string[] {
+  const known = new Set(repos.map((repo) => repo.id));
+  const picked =
+    submitted === undefined ? pickDefaultRepoIds(repos) : submitted;
+  const repoIds = Array.from(new Set(picked)).filter((id) => known.has(id));
+  if (repos.length > 0 && repoIds.length === 0) {
+    throw new Error(
+      "Choose a working folder before starting the agent.",
+    );
+  }
+  return repoIds;
+}
+
+async function requiredGitRoot(folder: string): Promise<string> {
+  try {
+    const { stdout } = await execFileAsync("git", [
+      "-C",
+      folder,
+      "rev-parse",
+      "--show-toplevel",
+    ]);
+    const root = stdout.trim();
+    if (root) return root;
+  } catch {
+    // Use the actionable message below for non-repositories and inaccessible folders.
+  }
+  throw new Error("That folder is not a Git repository. Choose a clone of the repository used by this session.");
+}
+
+function getDefaults(): WorkbenchDefaults {
+  const config = vscode.workspace.getConfiguration("multiagent");
+  const agent = sanitizeAgent(config.get<string>("defaultAgent", "claude_code"));
+  const profile = providerProfileFromConfig(config, agent);
+  return {
+    agent,
+    permission: config.get<PermissionPolicy>(
+      "defaultPermission",
+      "workspace_write",
+    ),
+    execution_backend: DOCKER_SANDBOX_ENABLED ? config.get<ExecutionBackend>(
+      "defaultExecutionBackend",
+      "host",
+    ) : "host",
+    model: profile.model,
+    reasoning: profile.reasoning,
+    local_provider: LOCAL_MODELS_ENABLED ? sanitizeLocalProvider(
+      config.get<string>("defaultLocalProvider", ""),
+    ) : null,
+    local_base_url: blankToNull(config.get<string>("defaultLocalBaseUrl", "")),
+  };
+}
+
+function getSettingsSnapshot() {
+  const config = vscode.workspace.getConfiguration("multiagent");
+  const autoResumeSetting = config.inspect<boolean>("autoResumeOnLimitReset");
+  const autoResumeIsExplicit = Boolean(
+    autoResumeSetting?.globalValue !== undefined ||
+      autoResumeSetting?.workspaceValue !== undefined ||
+      autoResumeSetting?.workspaceFolderValue !== undefined,
+  );
+  return {
+    defaultExecutionBackend: config.get<ExecutionBackend>(
+      "defaultExecutionBackend",
+      "host",
+    ),
+    autoSwitchOnLimit: config.get<boolean>("autoSwitchOnLimit", true),
+    switchBackOnRecovery: config.get<boolean>("switchBackOnRecovery", true),
+    resumeWithEarliestAgent:
+      autoResumeIsExplicit
+        ? config.get<boolean>("autoResumeOnLimitReset", true)
+        : config.get<boolean>("resumeWithEarliestAgent", true),
+    unknownLimitRetrySeconds: config.get<number>(
+      "unknownLimitRetrySeconds",
+      600,
+    ),
+    fallbackPriority: normalizeAgentPriority(
+      config.get<AgentKind[]>("fallbackPriority", ["claude_code", "codex"]),
+    ),
+    agentProfiles: (["claude_code", "codex"] as const).map((agent) => ({
+      agent,
+      ...providerProfileFromConfig(config, agent),
+    })),
+    cloudAutoCarryover: config.get<boolean>("cloud.autoCarryover", false),
+    cloudCarryOverOnSleep: config.get<boolean>("cloud.carryOverOnSleep", true),
+    cloudCarryOverOnShutdown: config.get<boolean>(
+      "cloud.carryOverOnShutdown",
+      true,
+    ),
+    cloudProviderStrategy: config.get<string>(
+      "cloud.providerStrategy",
+      "same_provider",
+    ),
+    cloudProviderPriority: normalizeAgentPriority(
+      config.get<AgentKind[]>("cloud.providerPriority", [
+        "claude_code",
+        "codex",
+      ]),
+    ),
+    cloudRequireApproval: config.get<boolean>("cloud.requireApproval", false),
+    cloudMaxConcurrentRuns: config.get<number>("cloud.maxConcurrentRuns", 2),
+    cloudCodexEnvId: config.get<string>("cloud.codexEnvId", ""),
+    localAutoResumeCloud: config.get<boolean>("local.autoResumeCloud", true),
+    localUseFallback: config.get<boolean>("local.useFallback", true),
+    localSwitchBackToCloud: config.get<boolean>(
+      "local.switchBackToCloud",
+      true,
+    ),
+    localProbeIntervalSeconds: config.get<number>(
+      "local.probeIntervalSeconds",
+      30,
+    ),
+    localOllamaBaseUrl: config.get<string>("local.ollamaBaseUrl", ""),
+    localLmStudioBaseUrl: config.get<string>("local.lmStudioBaseUrl", ""),
+    sandboxMaxConcurrent: config.get<number>("sandbox.maxConcurrent", 2),
+    sandboxCpus: config.get<number>("sandbox.cpus", 2),
+    sandboxMemory: config.get<string>("sandbox.memory", "4g"),
+    sandboxNetworkPreset: config.get<string>(
+      "sandbox.networkPreset",
+      "balanced",
+    ),
+  };
+}
+
+function providerProfileFromConfig(
+  config: vscode.WorkspaceConfiguration,
+  agent: AgentKind,
+): { model: string | null; reasoning: string | null } {
+  const prefix = agent === "codex" ? "codex" : "claude";
+  return {
+    model:
+      explicitConfigString(config, `${prefix}.model`) ??
+      explicitConfigString(config, "defaultModel"),
+    reasoning:
+      explicitConfigString(config, `${prefix}.reasoning`) ??
+      explicitConfigString(config, "defaultReasoning"),
+  };
+}
+
+function explicitConfigString(
+  config: vscode.WorkspaceConfiguration,
+  key: string,
+): string | null {
+  const inspected = config.inspect<string>(key);
+  const value =
+    inspected?.workspaceFolderValue ??
+    inspected?.workspaceValue ??
+    inspected?.globalValue;
+  return blankToNull(value);
+}
+
+function sanitizeBackend(
+  agent: AgentKind,
+  backend: ExecutionBackend,
+): ExecutionBackend {
+  if (!DOCKER_SANDBOX_ENABLED) return "host";
+  if (backend === "docker_sandbox" && agent !== "codex") {
+    return "host";
+  }
+  return backend;
+}
+
+function sanitizeAgent(value: string | null | undefined): AgentKind {
+  return value === "codex" ? "codex" : "claude_code";
+}
+
+function labelAgent(agent: AgentKind | null | undefined): string {
+  if (agent === "codex") return "Codex";
+  if (agent === "claude_code") return "Claude";
+  return "Agent";
+}
+
+function isSupportedAgent(
+  value: string | null | undefined,
+): value is AgentKind {
+  return value === "claude_code" || value === "codex";
+}
+
+function normalizeAgentPriority(
+  value: readonly AgentKind[] | null | undefined,
+): AgentKind[] {
+  const out: AgentKind[] = [];
+  for (const agent of value ?? []) {
+    if (isSupportedAgent(agent) && !out.includes(agent)) out.push(agent);
+  }
+  for (const agent of ["claude_code", "codex"] as const) {
+    if (!out.includes(agent)) out.push(agent);
+  }
+  return out;
+}
+
+function filterAgentStatuses(items: AgentStatus[]): AgentStatus[] {
+  return items.filter((item) => isSupportedAgent(item.kind));
+}
+
+function filterRunDefaults(items: AgentRunDefaults[]): AgentRunDefaults[] {
+  return items.filter((item) => isSupportedAgent(item.kind));
+}
+
+function filterModelCatalog(items: AgentModelCatalog[]): AgentModelCatalog[] {
+  return items.filter((item) => isSupportedAgent(item.agent));
+}
+
+function filterCloudAvailability(
+  items: CloudAvailability[],
+): CloudAvailability[] {
+  return items.filter((item) => isSupportedAgent(item.agent));
+}
+
+function filterAgentThreads(items: AgentThread[]): AgentThread[] {
+  return items.filter((item) => {
+    const active = item.active_agent ?? item.preferred_agent;
+    return !active || isSupportedAgent(active);
+  });
+}
+
+export function normalizeLimitPolicy(policy: LimitPolicy): LimitPolicy {
+  const profiles = (["claude_code", "codex"] as const).map((agent) => {
+    const profile = policy.agent_profiles?.find((item) => item.agent === agent);
+    return {
+      agent,
+      model: blankToNull(profile?.model),
+      reasoning: blankToNull(profile?.reasoning),
+    };
+  });
+  const accountIds = new Set<string>();
+  const accounts = (policy.accounts ?? []).flatMap((account) => {
+    const id = account.id.trim();
+    const label = account.label.trim();
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(id) || accountIds.has(id)) return [];
+    if (account.agent !== "codex" && account.agent !== "claude_code") return [];
+    accountIds.add(id);
+    return [{
+      ...account,
+      id,
+      label: label || (account.agent === "codex" ? "Codex account" : "Claude account"),
+      use_credits: account.agent === "codex" && account.use_credits === true,
+      auth_mode: account.auth_mode === "system" ? "system" as const : account.agent === "codex" ? "isolated_cli" as const : account.auth_mode,
+    }];
+  });
+  return {
+    ...policy,
+    // A custom 0.7.34 daemon still understands this flag and defaults it to true.
+    ...("smart_chat_titles" in policy && { smart_chat_titles: false }),
+    agent_priority: normalizeAgentPriority(policy.agent_priority),
+    agent_profiles: profiles,
+    accounts,
+    unknown_reset_retry_secs: clampInt(
+      policy.unknown_reset_retry_secs,
+      0,
+      7 * 24 * 60 * 60,
+    ),
+  };
+}
+
+function normalizeCloudPolicy(policy: CloudPolicy): CloudPolicy {
+  return {
+    ...policy,
+    provider_priority: normalizeAgentPriority(policy.provider_priority),
+    max_concurrent_cloud_runs: clampInt(
+      policy.max_concurrent_cloud_runs,
+      1,
+      8,
+    ),
+  };
+}
+
+function normalizeLocalModelPolicy(policy: LocalModelPolicy): LocalModelPolicy {
+  return {
+    ...policy,
+    probe_interval_secs: clampInt(policy.probe_interval_secs, 5, 3600),
+    offline_grace_secs: clampInt(policy.offline_grace_secs, 0, 3600),
+    stable_successes: clampInt(policy.stable_successes, 1, 20),
+    targets: policy.targets.filter((target) => !!target.model.trim()),
+  };
+}
+
+function clampInt(value: number, min: number, max: number): number {
+  const n = Number.isFinite(value) ? Math.trunc(value) : min;
+  return Math.min(max, Math.max(min, n));
+}
+
+function blankToNull(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function sanitizeLocalProvider(
+  value: string | null | undefined,
+): LocalModelProvider | null {
+  return value === "ollama" || value === "lm_studio" ? value : null;
+}
+
+function sanitizeModelForAgent(
+  _agent: AgentKind,
+  model: string | null,
+  localProvider: LocalModelProvider | null,
+): string | null {
+  if (!model) return null;
+  return model;
+}
+
+function defaultLocalBaseUrl(provider: LocalModelProvider): string {
+  return provider === "lm_studio"
+    ? "http://127.0.0.1:1234"
+    : "http://127.0.0.1:11434";
+}
+
+function formatError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** Reject when `promise` is still open after `ms`. Its late result is ignored. */
+export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer within ${Math.round(ms / 1000)} s`)), ms);
+  });
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+}
+
+export function friendlyError(err: unknown): string {
+  const message = formatError(err).trim();
+  if (/multiagent\.(?:claude|codex)\.[\w.-]+.*(?:configuration|available|registered|unknown)/i.test(message)) {
+    return "Provider settings are still loading. Reload the window, then try again.";
+  }
+  if (/every enabled .* account is unauthenticated or usage-limited/i.test(message)) {
+    return "No ready account is available yet. Finish sign-in or wait for the earliest limit reset.";
+  }
+  if (/provider account was not found/i.test(message)) {
+    return "That account changed before the action completed. Refresh and try again.";
+  }
+  if (/timed?\s*out|deadline/i.test(message)) {
+    return "That took longer than expected. Check the task status before trying again.";
+  }
+  return message || "Something went wrong. Try again.";
+}
+
+export function isPowerShell(shell: string | undefined): boolean {
+  const name = (shell ?? "")
+    .toLowerCase()
+    .replace(/\\/g, "/")
+    .split("/")
+    .pop();
+  return (
+    name === "powershell.exe" ||
+    name === "pwsh.exe" ||
+    name === "powershell" ||
+    name === "pwsh"
+  );
+}
+
+/**
+ * The sign-in command as the terminal's own shell will parse it. The shell is
+ * whatever profile VS Code launches (`vscode.env.shell`), not whatever the
+ * platform implies: a Windows user may well be sitting in git bash.
+ */
+export function signInCommand(
+  agent: AgentKind,
+  binary: string,
+  shell: string | undefined,
+): string {
+  const powershell = isPowerShell(shell);
+  const quoted = shellQuote(binary, powershell);
+  // PowerShell parses a leading quoted string as a string literal, so an
+  // executable path only runs when handed to the call operator.
+  const run = (args: string) =>
+    powershell ? `& ${quoted} ${args}` : `${quoted} ${args}`;
+
+  if (agent === "codex") {
+    return run("login");
+  }
+  // Windows PowerShell 5.1 has no `||` operator, so branch on the exit code.
+  return powershell
+    ? `${run("auth login")}; if ($LASTEXITCODE -ne 0) { ${run("login")} }`
+    : `${run("auth login")} || ${run("login")}`;
+}
+
+function shellQuote(value: string, powershell: boolean): string {
+  if (powershell) {
+    return `'${value.replace(/'/g, "''")}'`;
+  }
+  if (process.platform === "win32") {
+    return `"${value.replace(/"/g, '\\"')}"`;
+  }
+  return `'${value.replace(/'/g, "'\\''")}'`;
+}
