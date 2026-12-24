@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { t } from "../../src/i18n";
+import { isJetBrains, t } from "../../src/i18n";
 import { codingProviders, type CodingProvider, type ApiSettings, type BrowserProvider } from "../../src/modelChat";
 import type { WorkbenchSnapshot } from "./types";
 import { post, request } from "./bridge";
@@ -78,12 +78,12 @@ export function AccountProviders({ snapshot, accounts, run, start, close, login 
     </div>
     <p>{t("Text chat only. No project files or commands.")} {t("Your provider may charge for usage.")}</p>
     <div className="provider-rows">
-      <div className="provider-row"><strong>GitHub Copilot<small>VS Code</small></strong>
+      {!isJetBrains && <div className="provider-row"><strong>GitHub Copilot<small>VS Code</small></strong>
         <button type="button" className="secondary-btn" onClick={() => void run(async () => {
           const all = await request<Discovered[]>({ type: "vscodeModels" });
           setModels(all.sort((a,b) => Number(b.name === "copilot") - Number(a.name === "copilot")));
         })}>{t("Find VS Code models")}</button>
-      </div>
+      </div>}
       {models && (models.length ? <div className="model-options">{models.map(m =>
         <button key={m.id} type="button" onClick={() => void run(() => start(m.id))}>{m.name} · {m.label}<Icon name="plus" /></button>)}</div>
         : <p>{t("VS Code reported no available models.")}</p>)}

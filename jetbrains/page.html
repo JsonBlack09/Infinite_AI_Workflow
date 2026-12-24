@@ -1,0 +1,64 @@
+<!doctype html>
+<html class="@THEME@" data-host="jetbrains">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-@NONCE@'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Infinite AI Workflow</title>
+  <style>
+    html {
+      --vscode-font-family: "Segoe UI", system-ui, sans-serif;
+      --vscode-foreground: #dfe1e5;
+      --vscode-descriptionForeground: #a8adbd;
+      --vscode-editor-background: #1e1f22;
+      --vscode-sideBar-background: #2b2d30;
+      --vscode-editorWidget-background: #2b2d30;
+      --vscode-input-background: #34363a;
+      --vscode-panel-border: #43454a;
+      --vscode-focusBorder: #8db4ff;
+      --vscode-errorForeground: #f47e80;
+      --vscode-testing-iconPassed: #73c991;
+      --vscode-charts-orange: #e8ab57;
+      --vscode-button-background: #3574f0;
+      --vscode-button-hoverBackground: #2863d6;
+      --vscode-button-foreground: white;
+      --vscode-input-foreground: var(--vscode-foreground);
+      --vscode-input-border: var(--vscode-panel-border);
+      --vscode-textLink-foreground: var(--vscode-focusBorder);
+      --vscode-scrollbarSlider-background: color-mix(in srgb, var(--vscode-foreground) 24%, transparent);
+      --vscode-scrollbarSlider-hoverBackground: color-mix(in srgb, var(--vscode-foreground) 42%, transparent);
+      --vscode-widget-shadow: #0003;
+    }
+    html.light {
+      --vscode-foreground: #2b2d30;
+      --vscode-descriptionForeground: #626773;
+      --vscode-editor-background: #fff;
+      --vscode-sideBar-background: #f7f8fa;
+      --vscode-editorWidget-background: #fff;
+      --vscode-input-background: #fff;
+      --vscode-panel-border: #d3d5db;
+      --vscode-focusBorder: #245cbe;
+      --vscode-errorForeground: #bb3030;
+      --vscode-testing-iconPassed: #20824a;
+      --vscode-charts-orange: #a85b13;
+    }
+    @CSS@
+  </style>
+</head>
+<body>
+  <div id="root" data-view="@VIEW@" data-icon="data:image/png;base64,@ICON@"></div>
+  <script nonce="@NONCE@" type="application/json" id="octoai-locale">@LOCALE@</script>
+  <script nonce="@NONCE@">
+    let state;
+    window.acquireVsCodeApi = () => ({
+      getState: () => state,
+      setState: next => state = next,
+      postMessage(message) {
+        const payload = JSON.stringify(message);
+        @SEND@
+      }
+    });
+  </script>
+  <script nonce="@NONCE@" type="module">@JS@</script>
+</body>
+</html>

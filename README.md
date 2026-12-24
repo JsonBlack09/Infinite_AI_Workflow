@@ -19,6 +19,7 @@ Found a bug? Tell us how to reproduce it.
 [<img src="media/support/suggest-feature.png" width="170" alt="Suggest a feature">][feature]
 
 [Download the latest VSIX](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) ·
+[JetBrains preview](jetbrains/README.md) ·
 [Project guide](docs/README.md) · [API catalog](docs/REFERENCE.md#api-presets) ·
 [Known issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues) ·
 [⭐ Star on GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow)
@@ -30,7 +31,10 @@ and review its changes in VS Code.
 
 ## Install
 
-1. Download the [release](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) for Windows, Linux or macOS and your processor (x64 or ARM64).
+For IntelliJ IDEA, PyCharm and other compatible JetBrains IDEs, follow the
+[JetBrains ZIP installation guide](jetbrains/README.md).
+
+1. Download the [VSIX](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) for Windows, Linux or macOS and your processor (x64 or ARM64).
 2. In VS Code 1.99 or later, choose **Extensions → … → Install from VSIX…**. Select the file and reload the window if prompted.
 3. Open **Infinite AI Workflow: Open Chat** in the Command Palette, then **☰ → Open Settings → Providers**. Select a connection and start a chat.
 

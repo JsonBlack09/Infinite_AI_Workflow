@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import JSZip from "jszip";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -9,6 +10,7 @@ const args = process.argv.slice(2);
 const target = readArg(args, "--target") ?? args.find((arg) => !arg.startsWith("--")) ?? currentTarget();
 targetTriple(target);
 const { displayName, version } = JSON.parse(await readFile("package.json", "utf8"));
+const vsix = `${displayName.replaceAll(" ", "-")}-${target}-${version}.vsix`;
 
 run("node", ["scripts/check-daemon.mjs", `--target=${target}`]);
 
@@ -26,7 +28,7 @@ try {
     "--target",
     target,
     "--out",
-    `${displayName.replaceAll(" ", "-")}-${target}-${version}.vsix`,
+    vsix,
     "--readme-path",
     // VS Code cannot show package-relative images on the extension details page.
     // Local builds have no published screenshots to link to.
@@ -34,6 +36,24 @@ try {
     "--ignoreFile",
     ignoreFile,
   ]);
+  // vsce inherits the build machine's file modes. Windows cannot store the
+  // execute bit for a Linux or macOS binary, so fix it before signing.
+  if (!target.startsWith("win32-")) {
+    const zip = await JSZip.loadAsync(await readFile(vsix), { checkCRC32: true });
+    const daemon = zip.file(`extension/bin/${target}/${binaryName(target)}`);
+    if (!daemon) throw new Error(`Missing daemon for ${target}`);
+    if (daemon.unixPermissions !== 0o100755) {
+      daemon.unixPermissions = 0o100755;
+      const archive = await zip.generateAsync({ type: "nodebuffer", platform: "UNIX", compression: "DEFLATE" });
+      const temp = `${vsix}.${process.pid}.tmp`;
+      try {
+        await writeFile(temp, archive);
+        await rename(temp, vsix);
+      } finally {
+        await rm(temp, { force: true });
+      }
+    }
+  }
 } finally {
   await rm(tempDir, { recursive: true, force: true });
 }

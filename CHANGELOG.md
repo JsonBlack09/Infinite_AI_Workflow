@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.16
+
+- Open the model list directly when no model is selected. Show the reasoning level alongside the selected model.
+- Keep the activity indicator's highlight on its track throughout the turn.
+- Prepare platform packages for Open VSX and a JetBrains tool window preview.
+
 ## 0.9.15
 
 - Individuals can use Infinite AI Workflow for free, including for commercial

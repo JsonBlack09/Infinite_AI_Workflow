@@ -1,4 +1,4 @@
-import { t } from "../../src/i18n";
+import { getLanguage, t } from "../../src/i18n";
 import type { AgentKind, WorkbenchSnapshot } from "./types";
 
 export type ModelSelection = { model: string; reasoning: string };
@@ -31,6 +31,8 @@ export function resolveModelSelection(snapshot: WorkbenchSnapshot | null, agent:
   return {model: effectiveModel, reasoning: effectiveEffort, modelLabel: formatModelLabel(selected?.label || effectiveModel) || t("Choose model"), reasoningLabel: effectiveEffort ? effortLabel(effectiveEffort) : t("No reasoning levels"), efforts, knownModel: !!selected, unavailable: selected?.available === false};
 }
 export function effortLabel(value: string) {
+  // The shared Russian translation of "High" describes forecast confidence.
+  if (getLanguage() === "ru" && value.toLowerCase() === "high") return "Высокий";
   if (value.toLowerCase() === "xhigh") return t("Extra high");
   return t(value.replace(/[_-]+/g, " ").replace(/^\w/, (letter) => letter.toUpperCase()));
 }

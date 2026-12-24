@@ -42,14 +42,16 @@ export function InfinityLoader() {
     <svg className="ai-infinity" viewBox="0 0 240 240" width="21" height="21"
       fill="none" stroke="currentColor" strokeWidth="17" strokeLinecap="round"
       strokeLinejoin="round" aria-hidden="true">
-      <g className="ai-infinity-track" opacity=".42">
-        <path d={infinityPath} />
-        <path d={infinityPath} transform="rotate(90 120 120)" />
-      </g>
-      <g className="ai-infinity-glint">
-        <path d={glintPath} pathLength="300" strokeDasharray="22 300" opacity=".23" />
-        <path d={glintPath} pathLength="300" strokeDasharray="14 300" opacity=".45" />
-        <path d={glintPath} pathLength="300" strokeDasharray="7 300" strokeWidth="20" />
+      <g className="ai-infinity-rotor">
+        <g className="ai-infinity-track" opacity=".42">
+          <path d={infinityPath} />
+          <path d={infinityPath} transform="rotate(90 120 120)" />
+        </g>
+        <g className="ai-infinity-glint">
+          <path d={glintPath} pathLength="300" strokeDasharray="22 300" opacity=".23" />
+          <path d={glintPath} pathLength="300" strokeDasharray="14 300" opacity=".45" />
+          <path d={glintPath} pathLength="300" strokeDasharray="7 300" strokeWidth="20" />
+        </g>
       </g>
     </svg>
   );

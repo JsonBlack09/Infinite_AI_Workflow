@@ -1,0 +1,19 @@
+<idea-plugin>
+  <id>com.darklight.infiniteAIWorkflow</id>
+  <name>Infinite AI Workflow</name>
+  <version>@VERSION@</version>
+  <vendor url="https://github.com/JsonBlack09/Infinite_AI_Workflow">Darklight</vendor>
+  <description><![CDATA[
+    Chat with AI models and coding agents inside the IDE. Keep a project history,
+    review changes and switch providers when a limit is reached.
+    Free for individuals. Organizations require a separate paid license.
+    Local preview for @TARGET@.
+  ]]></description>
+  <idea-version since-build="243"/>
+  <depends>com.intellij.modules.platform</depends>
+  <depends>org.jetbrains.plugins.terminal</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow id="Infinite AI Workflow" anchor="right" icon="/activity.svg"
+                canCloseContents="true" factoryClass="com.darklight.workflow.WorkflowWindow"/>
+  </extensions>
+</idea-plugin>

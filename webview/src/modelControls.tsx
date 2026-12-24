@@ -21,7 +21,7 @@ type SummaryProps = {
 
 export function ModelControls(props: Props) {
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<View>("effort");
+  const [requestedView, setView] = useState<View>("models");
   const [query, setQuery] = useState("");
   const providerReturn = useRef<View>("effort");
   const modelButton = useRef<HTMLButtonElement>(null);
@@ -29,11 +29,15 @@ export function ModelControls(props: Props) {
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const selection = resolveModelSelection(props.snapshot, props.agent, props.model, props.reasoning);
+  // A provider can supply a default effort before it knows the model.
+  const rootView = selection.model ? "effort" : "models";
+  const view = requestedView === "effort" ? rootView : requestedView;
+  const showReasoning = !!selection.model && !!selection.reasoning;
   const catalog = props.snapshot?.modelCatalog?.find((item) => item.agent === props.agent);
   const state = resourceState(props.snapshot ? { ...props.snapshot, modelCatalog: catalog ? [catalog] : [] } : null, "models");
   const options = props.options.filter((option) => option.source !== "Built-in fallback" && (!/ alias$/.test(option.source) || option.value === selection.model));
   const matches = options.filter((option) => `${option.label} ${option.value}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const searchable = options.length > 6;
+  const searchable = state === "ready" && options.length > 6;
   const defaultEffort = resolveModelSelection(props.snapshot, props.agent, props.model).reasoning;
   const providerName = props.agent === "codex" ? "Codex" : "Claude Code";
 
@@ -45,12 +49,22 @@ export function ModelControls(props: Props) {
       else (modelButton.current ?? content.current?.querySelector<HTMLButtonElement>('button'))?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, view, props.agent, searchable]);
+  }, [open, view, props.agent, searchable, state]);
 
-  const back = () => { setView("effort"); setQuery(""); };
+  const changeOpen = (next: boolean) => {
+    if (next) {
+      setView(rootView);
+      setQuery("");
+    }
+    setOpen(next);
+  };
+  const back = () => {
+    if (view === "providers") setView(providerReturn.current);
+    else { setView(rootView); setQuery(""); }
+  };
   const showProviders = () => { providerReturn.current = view; setView("providers"); };
   const switchProvider = (agent: AgentKind) => { props.onAgent(agent); setQuery(""); setView(providerReturn.current); };
-  const choose = (model: string) => { if (model !== props.model) props.onModel(model); back(); };
+  const choose = (model: string) => { if (model !== props.model) props.onModel(model); setOpen(false); };
   const moveFocus = (key: string) => {
     const buttons = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
     if (!buttons.length) return;
@@ -60,23 +74,31 @@ export function ModelControls(props: Props) {
   };
   const summary: SummaryProps = { agent: props.agent, model: selection.modelLabel, modelRef: modelButton, onModel: () => setView("models"), onProvider: showProviders };
 
-  return <Popover.Root open={open} onOpenChange={(next) => { setOpen(next); if (!next) back(); }}>
+  return <Popover.Root open={open} onOpenChange={changeOpen}>
     <Popover.Trigger asChild>
-      <button type="button" className="chip-btn model-choice-trigger" aria-label={t("Choose model and reasoning")} title={`${selection.modelLabel}${selection.reasoning ? `, ${selection.reasoningLabel}` : ""}`}>
+      <button type="button" className="chip-btn model-choice-trigger"
+        aria-label={selection.model ? t("Choose model and reasoning") : t("Choose model")}
+        title={showReasoning ? `${selection.modelLabel} · ${selection.reasoningLabel}` : selection.modelLabel}>
         <span className="model-choice-label">{state === "loading" && !selection.model ? t("Loading models") : selection.modelLabel.replace(/^Claude\s+/, "")}</span>
-        {selection.reasoning && <small>{selection.reasoningLabel}</small>}<Icon name="caret" />
+        {showReasoning && <small>· {selection.reasoningLabel}</small>}<Icon name="caret" />
       </button>
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content ref={content} className={`model-studio model-studio-${view}`} aria-label={t("Model and reasoning")} side="top" align="start" sideOffset={8} collisionPadding={12}
-        onOpenAutoFocus={(event) => event.preventDefault()} onEscapeKeyDown={(event) => { if (view !== "effort") { event.preventDefault(); if (view === "providers") setView(providerReturn.current); else back(); } }}>
+        onOpenAutoFocus={(event) => event.preventDefault()} onEscapeKeyDown={(event) => { if (view !== rootView) { event.preventDefault(); back(); } }}>
         {view === "effort" ? <>
           {state !== "ready" ? <><div className="model-studio-pending-header"><ProviderButton agent={props.agent} onClick={showProviders} /></div><ResourceState state={state} label={t("models")} /></> : selection.efforts.length ?
             <EffortControl key={`${props.agent}:${selection.model}`} {...summary} efforts={selection.efforts} value={selection.reasoning} defaultValue={defaultEffort} onChange={props.onReasoning} /> :
             <ModelSummary {...summary} title={selection.modelLabel} subtitle={selection.knownModel ? t("Reasoning not adjustable") : t("Reasoning unavailable")} />}
           {selection.unavailable && <p className="inline-error">{t("Choose an available model.")}</p>}
         </> : <>
-          <div className="model-studio-heading"><button type="button" className="quiet-icon model-studio-back" aria-label={t("Back to reasoning")} onClick={() => view === "providers" ? setView(providerReturn.current) : back()}><Icon name="caret" /></button><span>{view === "providers" ? t("Run with") : t("{0} models", providerName)}</span>{view === "models" && <ProviderButton agent={props.agent} onClick={showProviders} />}</div>
+          <div className="model-studio-heading">
+            {view !== rootView && <button type="button" className="quiet-icon model-studio-back"
+              aria-label={view === "providers" && providerReturn.current === "models" ? t("Choose model") : t("Back to reasoning")}
+              onClick={back}><Icon name="caret" /></button>}
+            <span>{view === "providers" ? t("Run with") : t("{0} models", providerName)}</span>
+            {view === "models" && <ProviderButton agent={props.agent} onClick={showProviders} />}
+          </div>
           {view === "models" && searchable && <div className="model-studio-search"><Icon name="search" /><input ref={search} aria-label={t("Search models")} placeholder={t("Search models")} value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); moveFocus(event.key); } }} /></div>}
           <div ref={list} className="model-studio-list" role="menu" aria-label={view === "providers" ? t("Providers") : t("Models")} onKeyDown={(event) => { if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) { event.preventDefault(); moveFocus(event.key); } }}>
             {view === "providers" ? (["codex", "claude_code"] as const).map((agent) => <button type="button" key={agent} role="menuitemradio" aria-checked={agent === props.agent} tabIndex={agent === props.agent ? 0 : -1} onClick={() => switchProvider(agent)}><ProviderLogo agent={agent} /><span>{agent === "codex" ? "Codex" : "Claude Code"}</span>{agent === props.agent && <Icon name="check" />}</button>) : state !== "ready" ? <ResourceState state={state} label={t("models")} /> : matches.map((option, index) => <button type="button" key={option.value} tabIndex={option.value === selection.model || (index === 0 && !matches.some((item) => item.value === selection.model)) ? 0 : -1} role="menuitemradio" aria-checked={option.value === selection.model} disabled={catalog?.models.find((model) => model.id === option.value)?.available === false} onClick={() => choose(option.value)}><span>{formatModelLabel(option.label)}</span>{option.value === selection.model && <Icon name="check" />}</button>)}

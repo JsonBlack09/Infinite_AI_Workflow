@@ -1,22 +1,28 @@
 /* Desktop agent primitives, adapted from Beautiful UI (MIT; see licenses). */
+/* A single sampled phase keeps the SVG paint and its orientation together,
+   including the frame that wraps from the rotated top lobe to the right. */
+@property --infinity-phase {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 .ai-infinity {
   --infinity-cycle: 3s;
   flex: none;
   display: block;
   color: var(--vscode-foreground);
-  transform-origin: center;
-  animation: infinity-turn var(--infinity-cycle) ease-in-out infinite;
+  animation: infinity-cycle var(--infinity-cycle) linear infinite;
 }
-.ai-infinity-glint { animation: infinity-lap var(--infinity-cycle) linear infinite; }
-/* Each lobe spans 50 units. Start turning as the glint enters the fifth lobe. */
-@keyframes infinity-lap {
-  from { stroke-dashoffset: -250; }
-  to { stroke-dashoffset: 0; }
+.ai-infinity-rotor {
+  /* Ease through a quarter turn between 80% and 94% of the lap. */
+  --turn: clamp(0, (var(--infinity-phase) - .8) / .14, 1);
+  transform-origin: 120px 120px;
+  transform: rotate(calc(90deg * var(--turn) * var(--turn) * (3 - 2 * var(--turn))));
 }
-@keyframes infinity-turn {
-  0%, 80% { transform: rotate(0deg); }
-  94%, 100% { transform: rotate(90deg); }
+.ai-infinity-glint {
+  stroke-dashoffset: calc(250px * (var(--infinity-phase) - 1));
 }
+@keyframes infinity-cycle { from { --infinity-phase: 0; } to { --infinity-phase: 1; } }
 .vscode-reduce-motion .ai-infinity { animation: none; }
 .vscode-reduce-motion .ai-infinity-glint { animation: none; display: none; }
 .vscode-reduce-motion .ai-infinity-track { opacity: .85; }

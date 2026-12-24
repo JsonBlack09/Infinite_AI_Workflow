@@ -40,6 +40,7 @@ Infinite-AI-Workflow-settings-*.json
 OctoAI-Infinite-settings-*.json
 
 # Runtime data and private development files
+__pycache__/
 .codex/
 .claude/
 .agents/
