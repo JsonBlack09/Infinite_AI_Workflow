@@ -141,7 +141,7 @@ test("live and completed command lists start collapsed with a visible status", a
     assert.doesNotMatch(html, /ai-tool-tree|npm test/);
   }
   assert.match(live, /Running a command/);
-  assert.match(completed, /Ran 1 tool/);
+  assert.match(completed, /Tool calls: 1/);
   assert.match(completed, /Some steps failed/);
 });
 
@@ -243,6 +243,13 @@ test("older pages tell whether anything precedes them", async () => {
 const PROVIDER_STUB = `
   const calls = [];
   module.exports = {
+    workspace: { isTrusted: true },
+    lm: { selectChatModels: async () => [{
+      vendor: "Example", id: "demo", name: "Demo",
+      sendRequest: async messages => ({ text: ["Reply to ", messages[0].text] }),
+    }] },
+    LanguageModelChatMessage: { User: text => ({ text }), Assistant: text => ({ text }) },
+    CancellationTokenSource: class { dispose() {} },
     Uri: { joinPath: (base, ...parts) => ({ fsPath: [base.fsPath, ...parts].join("/"), with() { return this; } }) },
     ViewColumn: { Active: -1, Beside: -2 }, calls,
     commands: { executeCommand: async (...args) => { calls.push(args); } },
@@ -260,7 +267,7 @@ async function providerWithCache() {
   const cache = new TranscriptCache(5);
   await cache.ensure("thread", async () => range(0, 3));
   const snapshot = { trusted: true, loadState: "ready", selectedThreadId: "thread", threads: [
-    { id: "thread", title: "OctoAI-Infinite" }, { id: "other", title: "Another chat" },
+    { id: "thread", title: "Infinite AI Workflow" }, { id: "other", title: "Another chat" },
   ], details: null };
   const controller = {
     currentSnapshot: snapshot, handled: [] as any[],
@@ -483,7 +490,7 @@ test("a dead editor tab is replaced in place, and a window that keeps dying asks
   assert.equal(panels.length, 2);
   assert.equal(panels[0].disposed, true);
   assert.match(panels[1].iconPath.fsPath, /media\/icon\.png$/);
-  assert.deepEqual(calls.at(-1), ["createWebviewPanel", "multiagent.chat", "OctoAI-Infinite", { viewColumn: 2, preserveFocus: true }]);
+  assert.deepEqual(calls.at(-1), ["createWebviewPanel", "multiagent.chat", "Infinite AI Workflow", { viewColumn: 2, preserveFocus: true }]);
   await die(); await die();
   assert.equal(panels.length, 4);
   (globalThis as any).nextAnswer = undefined;
@@ -564,6 +571,43 @@ test("session groups persist in this workspace and invalid edits keep the previo
     await reopened.receive[0]({ type: "ready" });
     assert.deepEqual(reopened.messages.at(-1).snapshot.sessionGroups, groups);
   } finally { provider.dispose(); }
+});
+
+test("a model chat sends and reopens inside Infinite AI Workflow without sending the transcript to the sidebar or daemon", async () => {
+  const { provider, controller } = await providerWithCache();
+  const sidebar = fakeView(), first = fakeView(), reopened = fakeView();
+  const panel = makePanel(first);
+  const panels = [panel, makePanel(reopened)];
+  (globalThis as any).nextPanel = () => panels.shift();
+  const ask = async (target: typeof sidebar, action: { type: string; [key: string]: unknown }) => {
+    const requestId = action.type;
+    await target.receive[0]({ ...action, requestId });
+    const reply = target.messages.find(m => m.requestId === requestId);
+    assert.equal(reply?.type, "operationResult");
+    assert.equal(reply.error, undefined);
+    return reply.value;
+  };
+  const latest = (target: typeof sidebar) => target.messages.filter(m => m.type === "snapshot").at(-1).snapshot;
+  const transcript = (target: typeof sidebar) => latest(target).details.events.map((e: AgentThreadEvent) => e.text);
+  try {
+    provider.resolveWebviewView(sidebar.view);
+    await sidebar.receive[0]({ type: "ready" });
+    const [model] = await ask(sidebar, { type: "vscodeModels" });
+    await ask(sidebar, { type: "newModelChat", id: model.id });
+    await first.receive[0]({ type: "ready" });
+    const threadId = latest(first).selectedThreadId;
+    assert.match(threadId, /^model:/);
+    await ask(first, { type: "sendModelChat", threadId, text: "hello" });
+    await settle();
+    assert.deepEqual(transcript(first), ["hello", "Reply to hello"]);
+    assert.equal(latest(sidebar).details, null);
+    assert.equal(latest(sidebar).threads.find((t: { id: string }) => t.id === threadId).modelChat.location, "cloud");
+    panel.dispose();
+    await sidebar.receive[0]({ type: "selectThread", threadId });
+    await reopened.receive[0]({ type: "ready" });
+    assert.deepEqual(transcript(reopened), ["hello", "Reply to hello"]);
+    assert.deepEqual(controller.handled, ["ready", "ready", "ready"]);
+  } finally { provider.dispose(); delete (globalThis as any).nextPanel; }
 });
 
 test("selecting a project in the sidebar scopes it to one new tab", async () => {

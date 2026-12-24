@@ -1,6 +1,10 @@
 import type { SVGProps } from "react";
 
 type IconName =
+  | "globe"
+  | "menu"
+  | "upload"
+  | "accounts"
   | "inbox"
   | "file"
   | "more"
@@ -13,6 +17,7 @@ type IconName =
   | "settings"
   | "close"
   | "stop"
+  | "play"
   | "trash"
   | "caret"
   | "check"
@@ -45,6 +50,10 @@ type IconName =
   | "devices";
 
 const PATHS: Record<IconName, string> = {
+  globe: "M14.4 8a6.4 6.4 0 1 1-12.8 0 6.4 6.4 0 1 1 12.8 0ZM1.6 8h12.8M8 1.6C4.5 4.7 4.5 11.3 8 14.4 11.5 11.3 11.5 4.7 8 1.6Z",
+  menu: "M2 3.5h12M2 8h12M2 12.5h12",
+  upload: "M8 10V2.5M5.2 5.3 8 2.5l2.8 2.8M3 11v2h10v-2",
+  accounts: "M10.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM3 13.5v-1a5.5 3.5 0 0 1 10 0v1Z",
   file: "M4 2h5l3 3v9H4zM9 2v3h3",
   inbox: "M2.5 3.5h11v9h-11zM2.5 9h3l1 1.5h3l1-1.5h3",
   more: "M3.5 8h.01M8 8h.01M12.5 8h.01",
@@ -60,6 +69,7 @@ const PATHS: Record<IconName, string> = {
     "M13.91 6.96L13.91 9.04L12.44 8.98L11.84 10.44L12.91 11.44L11.44 12.91L10.44 11.84L8.98 12.44L9.04 13.91L6.96 13.91L7.02 12.44L5.56 11.84L4.56 12.91L3.09 11.44L4.16 10.44L3.56 8.98L2.09 9.04L2.09 6.96L3.56 7.02L4.16 5.56L3.09 4.56L4.56 3.09L5.56 4.16L7.02 3.56L6.96 2.09L9.04 2.09L8.98 3.56L10.44 4.16L11.44 3.09L12.91 4.56L11.84 5.56L12.44 7.02ZM6 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
   close: "M3.5 3.5l9 9M12.5 3.5l-9 9",
   stop: "M4 4h8v8H4z",
+  play: "M4 2.5 13 8 4 13.5Z",
   trash: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5",
   caret: "M3.5 6l4.5 4.5L12.5 6",
   check: "M3 8.5l3.2 3.2L13 5",
@@ -95,6 +105,7 @@ const PATHS: Record<IconName, string> = {
 const FILLED: Partial<Record<IconName, boolean>> = {
   filter: true,
   stop: true,
+  play: true,
   bolt: true,
 };
 

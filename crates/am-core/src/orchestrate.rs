@@ -1171,7 +1171,7 @@ impl AppCore {
         let mut committed = !settings.auto_commit; // treat "no commit requested" as already satisfied for the push gate
         if settings.auto_commit {
             let wt = worktree.clone();
-            let msg = format!("OctoAI-Infinite: {title}");
+            let msg = format!("Infinite AI Workflow: {title}");
             // Exclude the orchestrator-rendered context files from the commit.
             match tokio::task::spawn_blocking(move || {
                 am_vcs::commit_all_with_excludes(
@@ -1389,6 +1389,7 @@ impl AppCore {
             );
             if session.agent_kind == agent && target_matches {
                 session.agent_session_id.map(|agent_session_id| SessionRef {
+                    require_resume: false,
                     agent_session_id,
                     fallback_context: None,
                 })
@@ -1590,14 +1591,14 @@ fn build_prompt(task: &Task) -> String {
         }
     }
     prompt.push_str(
-        "\n\nBefore making changes, read TASK_CONTEXT.md and the agent-specific context file in this worktree for the current objective, progress, and next actions. These OctoAI-Infinite context files are routine session setup, so there is no need to announce that you are checking them. Share any findings, blockers, or decisions from them when relevant to the user.",
+        "\n\nBefore making changes, read TASK_CONTEXT.md and the agent-specific context file in this worktree for the current objective, progress, and next actions. These Infinite AI Workflow context files are routine session setup, so there is no need to announce that you are checking them. Share any findings, blockers, or decisions from them when relevant to the user.",
     );
     prompt
 }
 
 fn build_resume_prompt(task: &Task) -> String {
     format!(
-        "Continue the OctoAI-Infinite task \"{}\" in this worktree. Read TASK_CONTEXT.md and the agent-specific context file first, then proceed from the recorded progress and next actions. Checking these OctoAI-Infinite context files is routine session setup; focus user-facing updates on relevant progress, findings, and blockers.",
+        "Continue the Infinite AI Workflow task \"{}\" in this worktree. Read TASK_CONTEXT.md and the agent-specific context file first, then proceed from the recorded progress and next actions. Checking these Infinite AI Workflow context files is routine session setup; focus user-facing updates on relevant progress, findings, and blockers.",
         task.title
     )
 }
@@ -2123,7 +2124,7 @@ fn codex_app_server_models(
         request(
             Some(1),
             "initialize",
-            json!({ "clientInfo": { "name": "OctoAI-Infinite", "version": env!("CARGO_PKG_VERSION") } }),
+            json!({ "clientInfo": { "name": "Infinite-AI-Workflow", "version": env!("CARGO_PKG_VERSION") } }),
         ),
         request(None, "initialized", json!({})),
         request(Some(2), "model/list", json!({ "includeHidden": false })),

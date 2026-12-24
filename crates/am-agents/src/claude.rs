@@ -81,6 +81,9 @@ impl ClaudeAdapter {
             stderr,
             stdin,
             streaming.then(|| spec.prompt.clone()),
+            resume
+                .filter(|r| r.require_resume)
+                .map(|r| (r.agent_session_id, spec.permission)),
             spec.approver,
             spec.worktree,
             steer_rx,
@@ -354,7 +357,7 @@ fn handle_control_request(
             } else {
                 json!({
                     "behavior": "deny",
-                    "message": "Denied in OctoAI-Infinite",
+                    "message": "Denied in Infinite AI Workflow",
                     "interrupt": decision == ApprovalDecision::Abort,
                 })
             }
@@ -459,6 +462,17 @@ fn is_openai_reasoning_model(value: &str) -> bool {
     chars.next() == Some('o') && chars.next().is_some_and(|c| c.is_ascii_digit())
 }
 
+fn confirms_resume(init: &Value, id: &str, permission: PermissionPolicy) -> bool {
+    let mode = init["permissionMode"].as_str();
+    init["session_id"] == id
+        && match permission {
+            PermissionPolicy::ReadOnly => mode == Some("plan"),
+            PermissionPolicy::WorkspaceWrite => mode == Some("acceptEdits"),
+            PermissionPolicy::Ask => matches!(mode, Some("default" | "manual")),
+            PermissionPolicy::Autonomous => mode == Some("bypassPermissions"),
+        }
+}
+
 /// The driver task: owns the child, streams parsed events, and is the sole
 /// emitter of the terminal [`NormalizedEvent::SessionEnded`].
 #[allow(clippy::too_many_arguments)]
@@ -468,6 +482,7 @@ async fn drive(
     stderr: Option<tokio::process::ChildStderr>,
     stdin: Option<ChildStdin>,
     initial_prompt: Option<String>,
+    expected_resume: Option<(String, PermissionPolicy)>,
     approver: Option<ApprovalResponder>,
     worktree: std::path::PathBuf,
     mut steer_rx: mpsc::UnboundedReceiver<String>,
@@ -536,6 +551,11 @@ async fn drive(
                     match serde_json::from_str::<Value>(trimmed) {
                         Ok(value) => {
                             saw_structured_output = true;
+                            if value["type"] == "system" && value["subtype"] == "init" &&
+                                expected_resume.as_ref().is_some_and(|(id, mode)| !confirms_resume(&value, id, *mode)) {
+                                cancelled = true;
+                                break;
+                            }
                             idle_timeout.as_mut().reset(tokio::time::Instant::now() + limits.idle_timeout);
                             if value.get("type").and_then(Value::as_str) == Some("control_request") {
                                 if let Some(sender) = input_tx.as_ref() {
@@ -1104,6 +1124,31 @@ mod tests {
     }
 
     #[test]
+    fn permission_change_requires_the_same_session_and_the_requested_mode() {
+        let init = json!({"session_id":"native", "permissionMode":"acceptEdits"});
+        assert!(confirms_resume(
+            &init,
+            "native",
+            PermissionPolicy::WorkspaceWrite
+        ));
+        assert!(!confirms_resume(
+            &init,
+            "different",
+            PermissionPolicy::WorkspaceWrite
+        ));
+        assert!(!confirms_resume(
+            &init,
+            "native",
+            PermissionPolicy::Autonomous
+        ));
+        assert!(!confirms_resume(
+            &json!({"session_id":"native"}),
+            "native",
+            PermissionPolicy::Autonomous
+        ));
+    }
+
+    #[test]
     fn full_access_disables_inherited_sandbox_for_start_and_resume() {
         let spec = SessionSpec {
             worktree: "/tmp/worktree".into(),
@@ -1120,6 +1165,7 @@ mod tests {
             approver: None,
         };
         let prior = SessionRef {
+            require_resume: false,
             agent_session_id: "existing".into(),
             fallback_context: None,
         };

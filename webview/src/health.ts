@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { hasPendingRequests, post } from "./bridge";
 import type { ComposerDrafts } from "./composerDrafts";
 
@@ -20,7 +21,7 @@ export function answerHealthChecks(drafts: ComposerDrafts): void {
     const { memory } = performance as Performance & { memory?: { usedJSHeapSize: number } };
     const used = memory?.usedJSHeapSize ?? 0;
     if (used > MEMORY_LIMIT_BYTES && canReload(drafts)) {
-      post({ type: "reload", reason: `${Math.round(used / 1024 ** 2)} MB of memory in use` });
+      post({ type: "reload", reason: t("{0} MB of memory in use", Math.round(used / 1024 ** 2)) });
     } else {
       post({ type: "pong" });
     }

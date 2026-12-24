@@ -177,6 +177,33 @@ pub async fn set_agent_session_id(
     Ok(())
 }
 
+/// Publish both settings together only for the same, still running provider session.
+pub async fn change_permission(
+    pool: &SqlitePool,
+    thread_id: &str,
+    turn_id: &str,
+    session_id: &str,
+    permission: &str,
+) -> Result<(), DbError> {
+    let mut tx = pool.begin().await?;
+    let turn = sqlx::query("UPDATE agent_turns SET permission = ? WHERE id = ? AND thread_id = ? AND agent_session_id = ? AND status = 'running' AND ended_at IS NULL")
+        .bind(permission).bind(turn_id).bind(thread_id).bind(session_id)
+        .execute(&mut *tx).await?;
+    if turn.rows_affected() != 1 {
+        return Err(sqlx::Error::RowNotFound.into());
+    }
+    let thread = sqlx::query("UPDATE agent_threads SET permission = ? WHERE id = ?")
+        .bind(permission)
+        .bind(thread_id)
+        .execute(&mut *tx)
+        .await?;
+    if thread.rows_affected() != 1 {
+        return Err(sqlx::Error::RowNotFound.into());
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 pub async fn finish(pool: &SqlitePool, id: &str, state: SessionState) -> Result<(), DbError> {
     sqlx::query("UPDATE agent_turns SET status = ?, ended_at = ? WHERE id = ?")
         .bind(state.as_str())

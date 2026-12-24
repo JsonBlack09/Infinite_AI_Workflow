@@ -1,6 +1,6 @@
-# Packaging OctoAI-Infinite
+# Packaging Infinite AI Workflow
 
-OctoAI-Infinite ships as a **platform-specific extension**: the daemon is a compiled
+Infinite AI Workflow ships as a **platform-specific extension**: the daemon is a compiled
 Rust binary, so each of the six targets gets its own VSIX containing exactly one
 `am-daemon`. The Marketplace serves each user the build for their platform.
 
@@ -51,7 +51,7 @@ npm run copy-daemon -- --target=win32-x64
 npm run package:win32-x64
 
 $env:VSCE_PAT = "<paste locally; never commit or send this value>"
-npx @vscode/vsce publish --packagePath OctoAI-Infinite-win32-x64-<version>.vsix
+npx @vscode/vsce publish --packagePath Infinite-AI-Workflow-win32-x64-<version>.vsix
 Remove-Item Env:VSCE_PAT
 ```
 
@@ -62,7 +62,7 @@ appropriate target. This selects `README.local.md` so the Details page works
 offline. The release build uses `README.marketplace.md` with hosted screenshots.
 
 ```sh
-unzip -l OctoAI-Infinite-win32-x64-<version>.vsix
+unzip -l Infinite-AI-Workflow-win32-x64-<version>.vsix
 ```
 
 It must contain `dist/extension.js`, the webview bundle, `media/`, and exactly
@@ -80,7 +80,7 @@ raw `src/`, `webview/src/`, `crates/`, `target/`, or any local data or tokens.
 - Badges, if added, must come from a trusted provider.
 - At most 30 keywords.
 
-## OctoAI-Infinite icon
+## Infinite AI Workflow icon
 
 The extension listing, editor tab, and workbench share the transparent
 256 × 256 PNG in `media/icon.png`. The Activity Bar uses a simplified,

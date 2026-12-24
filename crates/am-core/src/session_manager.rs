@@ -30,6 +30,12 @@ pub struct SessionManager {
 struct ActiveSession {
     control: SessionControl,
     cancelled: bool,
+    change: Option<PermissionChange>,
+}
+
+struct PermissionChange {
+    permission: am_agents::PermissionPolicy,
+    confirmed: tokio::sync::oneshot::Sender<()>,
 }
 
 impl SessionManager {
@@ -105,8 +111,59 @@ impl SessionManager {
             ActiveSession {
                 control,
                 cancelled: false,
+                change: None,
             },
         );
+    }
+
+    // The caller pins the turn under lock_start. Interrupt only its provider
+    // process. Keep the task, capacity permit and queue until the next process
+    // has either confirmed its start or failed.
+    pub(crate) async fn change_permission(
+        &self,
+        id: &str,
+        permission: am_agents::PermissionPolicy,
+    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        let mut active = self.active.lock().await;
+        let session = active.get_mut(id)?;
+        if session.cancelled || session.change.is_some() {
+            return None;
+        }
+        let (confirmed, result) = tokio::sync::oneshot::channel();
+        session.change = Some(PermissionChange {
+            permission,
+            confirmed,
+        });
+        session.control.cancel();
+        Some(result)
+    }
+
+    pub(crate) async fn pending_permission(&self, id: &str) -> Option<am_agents::PermissionPolicy> {
+        let active = self.active.lock().await;
+        let change = active.get(id)?.change.as_ref()?;
+        (!change.confirmed.is_closed()).then_some(change.permission)
+    }
+
+    pub(crate) async fn replace_control(&self, id: &str, mut control: SessionControl) {
+        if let Some(session) = self.active.lock().await.get_mut(id) {
+            if !session.cancelled && session.change.is_some() {
+                session.control = control;
+                return;
+            }
+        }
+        control.cancel();
+    }
+
+    pub(crate) async fn confirm_permission(&self, id: &str) {
+        if let Some(change) = self
+            .active
+            .lock()
+            .await
+            .get_mut(id)
+            .and_then(|s| s.change.take())
+        {
+            let _ = change.confirmed.send(());
+        }
     }
 
     /// Request cancellation of a running session. The entry remains active
@@ -116,6 +173,7 @@ impl SessionManager {
     pub async fn cancel(&self, task_id: &str) -> bool {
         if let Some(session) = self.active.lock().await.get_mut(task_id) {
             session.cancelled = true;
+            session.change = None;
             session.control.cancel();
             true
         } else {
@@ -143,7 +201,7 @@ impl SessionManager {
             .lock()
             .await
             .get(task_id)
-            .filter(|session| !session.cancelled)
+            .filter(|session| !session.cancelled && session.change.is_none())
             .and_then(|session| session.control.steer_user(message));
         let Some(reply) = reply else {
             return SteerResult::Rejected;
@@ -206,6 +264,29 @@ impl SessionManager {
 mod tests {
     use super::*;
     use tokio::sync::oneshot;
+
+    #[tokio::test]
+    async fn manual_stop_wins_during_permission_change() {
+        let mgr = SessionManager::new(1);
+        let (cancel, stopped) = oneshot::channel();
+        mgr.register("chat", SessionControl::new(cancel)).await;
+        let reply = mgr
+            .change_permission("chat", am_agents::PermissionPolicy::Autonomous)
+            .await
+            .unwrap();
+        assert!(mgr
+            .change_permission("chat", am_agents::PermissionPolicy::ReadOnly)
+            .await
+            .is_none());
+        stopped.await.unwrap();
+        assert!(mgr.cancel("chat").await);
+        let (cancel, replacement_stopped) = oneshot::channel();
+        mgr.replace_control("chat", SessionControl::new(cancel))
+            .await;
+        replacement_stopped.await.unwrap();
+        assert!(reply.await.is_err());
+        assert!(mgr.finish("chat").await);
+    }
 
     #[tokio::test]
     async fn caps_concurrency_and_frees_on_drop() {

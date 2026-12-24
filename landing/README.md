@@ -1,6 +1,6 @@
-# OctoAI-Infinite Landing Page
+# Infinite AI Workflow Landing Page
 
-Standalone Vite React landing site for OctoAI-Infinite. It lives in `landing/` so the
+Standalone Vite React landing site for Infinite AI Workflow. It lives in `landing/` so the
 marketing site can be deployed independently of the extension and Rust workspace.
 
 ## Commands

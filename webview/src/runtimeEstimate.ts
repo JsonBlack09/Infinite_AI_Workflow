@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import type { ProviderAccountStatus, RotationStrategy, UsageForecast } from "./types";
 import { preparePool, WEEK, type Workload } from "./runtimeRates";
 
@@ -125,10 +126,10 @@ export function estimateRuntime(...args: Parameters<typeof runtimeForecast>) {
 }
 
 export function formatRuntime(hours: number): string {
-  if (hours >= WEEK - EPS) return "168h+";
-  if (hours <= 0) return "0h";
+  if (hours >= WEEK - EPS) return t("168h+");
+  if (hours <= 0) return t("0h");
   const total = Math.round(hours * 60);
-  if (total < 1) return "<1m";
+  if (total < 1) return t("<1m");
   const h = Math.floor(total / 60), m = total % 60;
-  return "≈ " + [h ? h + "h" : "", m ? m + "m" : ""].filter(Boolean).join(" ");
+  return "≈ " + [h ? h + t("h") : "", m ? m + t("m") : ""].filter(Boolean).join(" ");
 }

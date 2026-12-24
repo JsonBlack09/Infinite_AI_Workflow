@@ -1,3 +1,5 @@
+import { getLanguage, t } from "../../src/i18n";
+import { assistantMessageText } from "../../src/chatMessage";
 import type {
   ActivityEvent,
   AgentKind,
@@ -31,7 +33,7 @@ export type TranscriptItem =
   | FailureItem
   | { type: "pending"; id: string; text: string; firstTurn?: boolean };
 
-/** Why a run stopped, in the words of the provider or of OctoAI-Infinite. */
+/** Why a run stopped, in the words of the provider or of Infinite AI Workflow. */
 export type FailureItem = {
   type: "failure";
   id: string;
@@ -183,10 +185,15 @@ export function buildTranscriptItems(input: {
       const text = publicUserMessage(event.text ?? "").trim();
       if (text && noAssistantUserTexts.has(text)) continue;
       if (text) noAssistantUserTexts.add(text);
-      items.push({ type: "event", event: displayedUserEvent(event, text) });
+      items.push({ type: "event", event: displayedEvent(event, text) });
       continue;
     } else if (event.role === "assistant" || event.role === "tool") {
       noAssistantUserTexts.clear();
+    }
+    if (event.role === "assistant" && (event.kind === "assistant_text" || event.kind === "message")) {
+      const text = assistantMessageText(event);
+      if (text) items.push({ type: "event", event: displayedEvent(event, text) });
+      continue;
     }
     items.push({ type: "event", event });
   }
@@ -211,15 +218,15 @@ export function buildTranscriptItems(input: {
   const fallback = waiting || input.thread?.fallback_agent === original ? null : input.thread?.fallback_agent;
   if (suppressedUsageLimit && !limitTransitionAdded && input.thread && (waiting || fallback)) {
     const text = fallback
-      ? `${labelAgent(original)} rate-limited, switching to ${labelAgent(fallback)}`
-      : `${labelAgent(original)} rate-limited, waiting for the reset`;
+      ? t("{0} rate-limited, switching to {1}", labelAgent(original), labelAgent(fallback))
+      : t("{0} rate-limited, waiting for the reset", labelAgent(original));
     items.push({
       type: "transition",
       id: `usage-limit-${input.thread.id}`,
       tone: fallback ? "warning" : "danger",
       text,
       detail: input.thread.limit_reset_at
-        ? `Resets at ${formatReset(input.thread.limit_reset_at)}`
+        ? t("Resets at {0}", formatReset(input.thread.limit_reset_at))
         : null,
       icon: fallback ? "refresh" : "clock",
     });
@@ -233,7 +240,7 @@ export function buildTranscriptItems(input: {
       type: "transition",
       id,
       tone: run.status === "stalled" ? "warning" : "info",
-      text: `Continuing in ${labelAgent(run.agent_kind)} Cloud`,
+      text: t("Continuing in {0} Cloud", labelAgent(run.agent_kind)),
       detail: run.url ?? run.branch,
       icon: "cloud",
     });
@@ -303,15 +310,15 @@ function withoutRepeatedFailures(items: TranscriptItem[], retries: Set<string>):
   return kept.reverse();
 }
 
-const displayedUserEvents = new WeakMap<AgentThreadEvent, AgentThreadEvent>();
+const displayedEvents = new WeakMap<AgentThreadEvent, AgentThreadEvent>();
 
-/** The user's message as it is shown. The same event always gives the same object. */
-function displayedUserEvent(event: AgentThreadEvent, text: string): AgentThreadEvent {
+/** Keep the same object for the rendered message across snapshot updates. */
+function displayedEvent(event: AgentThreadEvent, text: string): AgentThreadEvent {
   if (text === event.text) return event;
-  const known = displayedUserEvents.get(event);
+  const known = displayedEvents.get(event);
   if (known) return known;
   const displayed = { ...event, text };
-  displayedUserEvents.set(event, displayed);
+  displayedEvents.set(event, displayed);
   return displayed;
 }
 
@@ -474,15 +481,15 @@ function transitionFromActivity(activity: ActivityEvent): TransitionItem | null 
   const from = parseAgent(payload.from);
   const to = parseAgent(payload.to);
   const reset = typeof payload.reset_at === "string" ? payload.reset_at : null;
-  const detail = reset ? `Resets at ${formatReset(reset)}` : detailText(payload);
+  const detail = reset ? t("Resets at {0}", formatReset(reset)) : detailText(payload);
   switch (activity.kind) {
     case "thread.agent_limited":
-      return transition(activity, "warning", `${labelAgent(agent)} rate-limited`, detail, "clock");
+      return transition(activity, "warning", t("{0} rate-limited", labelAgent(agent)), detail, "clock");
     case "thread.fallback_started":
       return transition(
         activity,
         "warning",
-        `${labelAgent(from)} rate-limited, switching to ${labelAgent(to)}`,
+        t("{0} rate-limited, switching to {1}", labelAgent(from), labelAgent(to)),
         detail,
         "refresh",
       );
@@ -490,7 +497,7 @@ function transitionFromActivity(activity: ActivityEvent): TransitionItem | null 
       return transition(
         activity,
         "danger",
-        `${labelAgent(agent)} rate-limited, waiting for the reset`,
+        t("{0} rate-limited, waiting for the reset", labelAgent(agent)),
         detail,
         "clock",
       );
@@ -498,7 +505,7 @@ function transitionFromActivity(activity: ActivityEvent): TransitionItem | null 
       return transition(
         activity,
         "danger",
-        `${labelAgent(agent)} rate-limited, auto-switch is off`,
+        t("{0} rate-limited, auto-switch is off", labelAgent(agent)),
         detail,
         "clock",
       );
@@ -506,8 +513,8 @@ function transitionFromActivity(activity: ActivityEvent): TransitionItem | null 
       const remaining = payload.weekly_remaining;
       const detail = payload.rotation_strategy === "weekly_balance"
         ? typeof remaining === "number" && Number.isFinite(remaining)
-          ? `Balance limits · ${Math.round(remaining)}% of weekly quota left`
-          : "Weekly limits unavailable · followed account order"
+          ? t("Balance limits · {0}% of weekly quota left", Math.round(remaining))
+          : t("Weekly limits unavailable · followed account order")
         : null;
       return transition(activity, "warning", accountSwitchText(payload), detail, "refresh");
     }
@@ -518,8 +525,8 @@ function transitionFromActivity(activity: ActivityEvent): TransitionItem | null 
         activity,
         "danger",
         payload.reason === "blocked"
-          ? `${accountLabel(payload.name, agent)} was refused by the provider, waiting for another account`
-          : `${accountLabel(payload.name, agent)} needs a new sign-in, waiting for it`,
+          ? t("{0} was refused by the provider, waiting for another account", accountLabel(payload.name, agent))
+          : t("{0} needs a new sign-in, waiting for it", accountLabel(payload.name, agent)),
         typeof payload.message === "string" ? payload.message : null,
         "alert",
       );
@@ -527,17 +534,17 @@ function transitionFromActivity(activity: ActivityEvent): TransitionItem | null 
       return transition(
         activity,
         "info",
-        `${labelAgent(to)} is available again, switching back`,
+        t("{0} is available again, switching back", labelAgent(to)),
         null,
         "refresh",
       );
     case "thread.switchback_completed":
-      return transition(activity, "info", `Back on ${labelAgent(agent)}`, null, "refresh");
+      return transition(activity, "info", t("Back on {0}", labelAgent(agent)), null, "refresh");
     case "thread.capacity_queued":
       return transition(
         activity,
         "info",
-        `Waiting for a free ${labelAgent(agent)} slot`,
+        t("Waiting for a free {0} slot", labelAgent(agent)),
         null,
         "queue",
       );
@@ -548,45 +555,45 @@ function transitionFromActivity(activity: ActivityEvent): TransitionItem | null 
       return transition(
         activity,
         "warning",
-        `${labelAgent(agent)} lost its network connection`,
+        t("{0} lost its network connection", labelAgent(agent)),
         detailText(payload),
         "alert",
       );
     case "thread.network_waiting":
-      return transition(activity, "warning", "Waiting for the network to come back", null, "clock");
+      return transition(activity, "warning", t("Waiting for the network to come back"), null, "clock");
     case "thread.retry_scheduled":
-      return transition(activity, "info", `Trying again at ${formatReset(String(payload.retry_at))}`, null, "clock");
+      return transition(activity, "info", t("Trying again at {0}", formatReset(String(payload.retry_at))), null, "clock");
     case "thread.local_fallback_started":
       return transition(
         activity,
         "warning",
-        `Cloud unavailable, switching to local ${labelAgent(to)}`,
+        t("Cloud unavailable, switching to local {0}", labelAgent(to)),
         localProviderLabel(payload) ?? detail,
         "terminal",
       );
     case "thread.local_fallback_failed":
-      return transition(activity, "danger", "Local fallback failed", detail, "alert");
+      return transition(activity, "danger", t("Local fallback failed"), detail, "alert");
     case "thread.local_switchback_started":
       return transition(
         activity,
         "info",
-        `Network is back, resuming ${labelAgent(agent)}`,
+        t("Network is back, resuming {0}", labelAgent(agent)),
         null,
         "refresh",
       );
     case "thread.cloud_handoff_started":
-      return transition(activity, "info", `Continuing in ${labelAgent(agent)} Cloud`, detailText(payload), "cloud");
+      return transition(activity, "info", t("Continuing in {0} Cloud", labelAgent(agent)), detailText(payload), "cloud");
     case "thread.cloud_handoff_failed":
-      return transition(activity, "danger", "Cloud handoff failed", detailText(payload), "alert");
+      return transition(activity, "danger", t("Cloud handoff failed"), detailText(payload), "alert");
     case "thread.cloud_reclaimed":
-      return transition(activity, "info", "Cloud run reclaimed", detailText(payload), "cloud");
+      return transition(activity, "info", t("Cloud run reclaimed"), detailText(payload), "cloud");
     default:
       return null;
   }
 }
 
 function accountLabel(name: unknown, agent: AgentKind | null): string {
-  return typeof name === "string" && name ? name : `The ${labelAgent(agent)} account`;
+  return typeof name === "string" && name ? name : t("The {0} account", labelAgent(agent));
 }
 
 /** Why the chat left its account, and which one goes on with it. */
@@ -595,16 +602,16 @@ function accountSwitchText(payload: Record<string, unknown>): string {
   const to = parseAgent(payload.to_agent);
   const cause =
     payload.from_name === null
-      ? `No ${labelAgent(from)} account is ready`
+      ? t("No {0} account is ready", labelAgent(from))
       : payload.reason === "sign_in"
-        ? `${accountLabel(payload.from_name, from)} needs a new sign-in`
+        ? t("{0} needs a new sign-in", accountLabel(payload.from_name, from))
         : payload.reason === "blocked"
-          ? `${accountLabel(payload.from_name, from)} was refused by the provider`
+          ? t("{0} was refused by the provider", accountLabel(payload.from_name, from))
           : payload.reason === "error" || payload.reason === "network" || payload.reason === "reset"
-            ? `${accountLabel(payload.from_name, from)} was unavailable`
-            : `${accountLabel(payload.from_name, from)} reached its usage limit`;
-  const next = typeof payload.to_name === "string" ? payload.to_name : "another account";
-  return `${cause}, continuing ${from === to ? "" : `in ${labelAgent(to)} `}with ${next}`;
+            ? t("{0} was unavailable", accountLabel(payload.from_name, from))
+            : t("{0} reached its usage limit", accountLabel(payload.from_name, from));
+  const next = typeof payload.to_name === "string" ? payload.to_name : t("another account");
+  return t("{0}, continuing {1}with {2}", cause, from === to ? "" : t("in {0} ", labelAgent(to)), next);
 }
 
 function localProviderLabel(payload: Record<string, unknown>): string | null {
@@ -686,13 +693,13 @@ function parseAgent(value: unknown): AgentKind | null {
 function labelAgent(agent: AgentKind | null | undefined): string {
   if (agent === "codex") return "Codex";
   if (agent === "claude_code") return "Claude";
-  return "Agent";
+  return t("Agent");
 }
 
 function formatReset(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleTimeString(getLanguage(), { hour: "numeric", minute: "2-digit" });
 }
 
 function isActiveCloudRun(status: CloudRun["status"]): boolean {

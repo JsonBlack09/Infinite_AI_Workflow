@@ -1,3 +1,5 @@
+import { useLanguage } from "./language";
+import { t } from "../../src/i18n";
 import MarkdownIt from "markdown-it";
 import type Token from "markdown-it/lib/token.mjs";
 import { createElement, memo, type ReactNode } from "react";
@@ -109,7 +111,7 @@ function render(tokens: Token[], streaming: boolean, source?: string): ReactNode
         }
         case "image": {
           const src = token.attrGet("src") ?? "";
-          const alt = parser.renderer.renderInlineAsText(token.children ?? [], parser.options, {}) || "Image";
+          const alt = parser.renderer.renderInlineAsText(token.children ?? [], parser.options, {}) || t("Image");
           const title = token.attrGet("title") ?? undefined;
           if (/^data:image\/(?:png|gif|jpeg|webp);base64,/i.test(src)) {
             nodes.push(<img key={key} src={src} alt={alt} title={title} className="md-image" />);
@@ -132,5 +134,6 @@ function render(tokens: Token[], streaming: boolean, source?: string): ReactNode
 
 // Unchanged messages keep their parsed tree during unrelated snapshot updates.
 export const Markdown = memo(function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+  useLanguage();
   return <div className="md">{render(parser.parse(text, {}), streaming, text)}</div>;
 });

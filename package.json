@@ -1,34 +1,39 @@
 {
   "name": "octoai-infinite",
-  "displayName": "OctoAI-Infinite",
-  "description": "Run Codex and Claude Code in VS Code. Organize local sessions, review changes and switch accounts automatically when you reach a usage limit.",
-  "version": "0.9.0",
+  "displayName": "Infinite AI Workflow",
+  "description": "%description%",
+  "version": "0.9.12",
   "publisher": "Darklight",
   "license": "MIT",
   "author": {
     "name": "JsonBlack Oleg Y."
   },
-  "homepage": "https://github.com/JsonBlack09/OctoAI-Infinite#readme",
+  "homepage": "https://github.com/JsonBlack09/Infinite_AI_Workflow#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/JsonBlack09/OctoAI-Infinite.git"
+    "url": "https://github.com/JsonBlack09/Infinite_AI_Workflow.git"
   },
   "bugs": {
-    "url": "https://github.com/JsonBlack09/OctoAI-Infinite/issues"
+    "url": "https://github.com/JsonBlack09/Infinite_AI_Workflow/issues"
+  },
+  "sponsor": {
+    "url": "https://web.tribute.tg/d/Xmp"
   },
   "categories": [
     "Machine Learning",
     "Other"
   ],
   "keywords": [
-    "agent",
-    "codex",
-    "claude",
-    "claude code",
     "ai",
-    "session manager",
-    "handoff",
-    "account rotation"
+    "coding agents",
+    "codex",
+    "claude code",
+    "local models",
+    "ollama",
+    "openrouter",
+    "acp",
+    "account rotation",
+    "chat"
   ],
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -50,12 +55,11 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "OctoAI-Infinite can open in Restricted Mode. Repository access and local agent execution require a trusted workspace.",
+      "description": "%trust%",
       "restrictedConfigurations": [
-        "multiagent.defaultAgent",
-        "multiagent.defaultPermission",
-        "multiagent.defaultExecutionBackend",
-        "multiagent.daemonPath"
+        "octoaiInfinite.defaultAgent",
+        "octoaiInfinite.defaultPermission",
+        "octoaiInfinite.daemonPath"
       ]
     }
   },
@@ -64,7 +68,7 @@
       "activitybar": [
         {
           "id": "multiagent",
-          "title": "OctoAI-Infinite",
+          "title": "Infinite AI Workflow",
           "icon": "media/activity.svg"
         }
       ]
@@ -73,78 +77,195 @@
       "multiagent": [
         {
           "id": "multiagent.workbench",
-          "name": "OctoAI-Infinite",
+          "name": "Infinite AI Workflow",
           "when": "!multiagent.workbench.reopening",
           "icon": "media/activity.svg",
-          "contextualTitle": "OctoAI-Infinite",
+          "contextualTitle": "Infinite AI Workflow",
           "type": "webview"
         }
       ]
     },
     "commands": [
       {
-        "command": "multiagent.openWorkbench",
-        "title": "Open Chat",
-        "category": "OctoAI-Infinite",
+        "command": "octoaiInfinite.openWorkbench",
+        "title": "%command.openWorkbench%",
+        "category": "Infinite AI Workflow",
         "icon": "$(comment-discussion)"
       },
       {
-        "command": "multiagent.newSession",
-        "title": "New Chat",
-        "category": "OctoAI-Infinite",
+        "command": "octoaiInfinite.newSession",
+        "title": "%command.newSession%",
+        "category": "Infinite AI Workflow",
         "icon": "$(add)"
       },
       {
-        "command": "multiagent.refresh",
-        "title": "Refresh",
-        "category": "OctoAI-Infinite",
+        "command": "octoaiInfinite.refresh",
+        "title": "%command.refresh%",
+        "category": "Infinite AI Workflow",
         "icon": "$(refresh)"
       },
       {
-        "command": "multiagent.connectLocalRepo",
-        "title": "Select Working Folder",
-        "category": "OctoAI-Infinite",
+        "command": "octoaiInfinite.connectLocalRepo",
+        "title": "%command.connectLocalRepo%",
+        "category": "Infinite AI Workflow",
         "icon": "$(new-folder)"
       },
       {
-        "command": "multiagent.openSettings",
-        "title": "Open Settings",
-        "category": "OctoAI-Infinite",
+        "command": "octoaiInfinite.openSettings",
+        "title": "%command.openSettings%",
+        "category": "Infinite AI Workflow",
         "icon": "$(settings-gear)"
+      },
+      {
+        "command": "octoaiInfinite.openAccounts",
+        "title": "%command.openAccounts%",
+        "category": "Infinite AI Workflow",
+        "icon": "$(account)"
+      },
+      {
+        "command": "octoaiInfinite.exportAccountSettings",
+        "title": "%command.exportAccountSettings%",
+        "category": "Infinite AI Workflow",
+        "icon": "$(export)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "octoaiInfinite.importAccountSettings",
+        "title": "%command.importAccountSettings%",
+        "category": "Infinite AI Workflow",
+        "icon": "$(import)",
+        "enablement": "isWorkspaceTrusted"
       }
     ],
     "menus": {
       "commandPalette": [
         {
-          "command": "multiagent.openWorkbench"
+          "command": "octoaiInfinite.openWorkbench"
         },
         {
-          "command": "multiagent.newSession"
+          "command": "octoaiInfinite.newSession"
         },
         {
-          "command": "multiagent.refresh"
+          "command": "octoaiInfinite.refresh"
         },
         {
-          "command": "multiagent.connectLocalRepo"
+          "command": "octoaiInfinite.connectLocalRepo"
         },
         {
-          "command": "multiagent.openSettings"
+          "command": "octoaiInfinite.openSettings"
+        },
+        {
+          "command": "octoaiInfinite.openAccounts"
+        },
+        {
+          "command": "octoaiInfinite.exportAccountSettings"
+        },
+        {
+          "command": "octoaiInfinite.importAccountSettings"
         }
       ]
     },
     "configuration": {
-      "title": "OctoAI-Infinite",
+      "title": "Infinite AI Workflow",
       "properties": {
-        "multiagent.defaultAgent": {
+        "octoaiInfinite.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "ar",
+            "bn",
+            "zh-cn",
+            "zh-tw",
+            "cs",
+            "nl",
+            "en",
+            "fil",
+            "fr",
+            "de",
+            "gu",
+            "he",
+            "hi",
+            "id",
+            "it",
+            "ja",
+            "kn",
+            "ko",
+            "ms",
+            "ml",
+            "mr",
+            "fa",
+            "pl",
+            "pt",
+            "pa",
+            "ro",
+            "ru",
+            "es",
+            "sw",
+            "ta",
+            "te",
+            "th",
+            "tr",
+            "uk",
+            "ur",
+            "vi"
+          ],
+          "default": "en",
+          "scope": "application",
+          "enumItemLabels": [
+            "%language.auto%",
+            "العربية",
+            "বাংলা",
+            "简体中文",
+            "繁體中文",
+            "Čeština",
+            "Nederlands",
+            "English",
+            "Filipino",
+            "Français",
+            "Deutsch",
+            "ગુજરાતી",
+            "עברית",
+            "हिन्दी",
+            "Bahasa Indonesia",
+            "Italiano",
+            "日本語",
+            "ಕನ್ನಡ",
+            "한국어",
+            "Bahasa Melayu",
+            "മലയാളം",
+            "मराठी",
+            "فارسی",
+            "Polski",
+            "Português",
+            "ਪੰਜਾਬੀ",
+            "Română",
+            "Русский",
+            "Español",
+            "Kiswahili",
+            "தமிழ்",
+            "తెలుగు",
+            "ไทย",
+            "Türkçe",
+            "Українська",
+            "اردو",
+            "Tiếng Việt"
+          ],
+          "description": "%setting.language%"
+        },
+        "octoaiInfinite.defaultAgent": {
           "type": "string",
           "enum": [
             "claude_code",
             "codex"
           ],
           "default": "claude_code",
-          "description": "Default agent for new OctoAI-Infinite sessions."
+          "enumItemLabels": [
+            "Claude Code",
+            "Codex"
+          ],
+          "description": "%setting.defaultAgent%"
         },
-        "multiagent.defaultPermission": {
+        "octoaiInfinite.defaultPermission": {
           "type": "string",
           "enum": [
             "read_only",
@@ -152,80 +273,44 @@
             "autonomous"
           ],
           "default": "workspace_write",
-          "description": "Default permission mode for new turns.",
+          "description": "%setting.defaultPermission%",
           "enumItemLabels": [
-            "Read only",
-            "Workspace",
-            "Full access"
+            "%permission.0%",
+            "%permission.1%",
+            "%permission.2%"
           ]
         },
-        "multiagent.defaultExecutionBackend": {
-          "type": "string",
-          "enum": [
-            "host",
-            "docker_sandbox"
-          ],
-          "default": "host",
-          "description": "Default execution backend. Docker Sandbox currently supports Codex only."
-        },
-        "multiagent.defaultModel": {
+        "octoaiInfinite.claude.model": {
           "type": "string",
           "default": "",
-          "description": "Legacy shared model override. Prefer the Claude and Codex profile settings.",
-          "markdownDeprecationMessage": "Use `multiagent.claude.model` and `multiagent.codex.model` so provider switches keep deterministic defaults."
+          "description": "%setting.claude.model%"
         },
-        "multiagent.defaultReasoning": {
-          "type": "string",
-          "default": "medium",
-          "description": "Legacy shared reasoning override. Prefer the Claude and Codex profile settings.",
-          "markdownDeprecationMessage": "Use `multiagent.claude.reasoning` and `multiagent.codex.reasoning`."
-        },
-        "multiagent.claude.model": {
+        "octoaiInfinite.claude.reasoning": {
           "type": "string",
           "default": "",
-          "description": "Claude model or latest-tracking alias used for new Claude runs and automatic switches. Empty uses the Claude Code default."
+          "description": "%setting.claude.reasoning%"
         },
-        "multiagent.claude.reasoning": {
+        "octoaiInfinite.codex.model": {
           "type": "string",
           "default": "",
-          "description": "Claude effort used for new Claude runs and automatic switches. Empty uses the model default."
+          "description": "%setting.codex.model%"
         },
-        "multiagent.codex.model": {
+        "octoaiInfinite.codex.reasoning": {
           "type": "string",
           "default": "",
-          "description": "Codex model used for new Codex runs and automatic switches. Empty uses the Codex default."
+          "description": "%setting.codex.reasoning%"
         },
-        "multiagent.codex.reasoning": {
-          "type": "string",
-          "default": "",
-          "description": "Codex reasoning effort used for new Codex runs and automatic switches. Empty uses the model default."
-        },
-        "multiagent.defaultLocalProvider": {
-          "type": "string",
-          "enum": [
-            "",
-            "ollama",
-            "lm_studio"
-          ],
-          "default": "",
-          "description": "Optional local model provider for new Codex sessions. Empty uses cloud/default agent behavior."
-        },
-        "multiagent.defaultLocalBaseUrl": {
-          "type": "string",
-          "default": "",
-          "description": "Optional base URL for the local model provider. Empty uses http://127.0.0.1:11434 for Ollama or http://127.0.0.1:1234 for LM Studio."
-        },
-        "multiagent.autoSwitchOnLimit": {
+        "octoaiInfinite.autoSwitchOnLimit": {
           "type": "boolean",
           "default": true,
-          "description": "When the current agent hits a usage limit, continue the task on the other ready agent."
+          "description": "%setting.autoSwitchOnLimit%"
         },
-        "multiagent.switchBackOnRecovery": {
+        "octoaiInfinite.switchBackOnRecovery": {
           "type": "boolean",
           "default": true,
-          "description": "After an automatic agent switch, return to the original agent once it recovers."
+          "description": "%setting.switchBackOnRecovery%"
         },
-        "multiagent.fallbackPriority": {
+        "octoaiInfinite.fallbackPriority": {
           "type": "array",
           "default": [
             "claude_code",
@@ -238,84 +323,30 @@
               "codex"
             ]
           },
-          "description": "Advanced: provider order used only when more than one fallback agent is available. With Claude/Codex, OctoAI-Infinite skips the limited current agent and uses the other one."
+          "description": "%setting.fallbackPriority%"
         },
-        "multiagent.autoResumeOnLimitReset": {
+        "octoaiInfinite.autoResumeOnLimitReset": {
           "type": "boolean",
           "default": true,
-          "description": "Automatically resume paused limit-waiting tasks as soon as the relevant rate limit resets."
+          "description": "%setting.autoResumeOnLimitReset%"
         },
-        "multiagent.resumeWithEarliestAgent": {
-          "type": "boolean",
-          "default": true,
-          "description": "Legacy name for autoResumeOnLimitReset. Kept for existing installations."
-        },
-        "multiagent.unknownLimitRetrySeconds": {
+        "octoaiInfinite.unknownLimitRetrySeconds": {
           "type": "number",
           "default": 600,
           "minimum": 0,
-          "description": "Retry interval when an agent reports a usage limit without a reset time. Set 0 to wait indefinitely."
+          "description": "%setting.unknownLimitRetrySeconds%"
         },
-        "multiagent.local.useFallback": {
-          "type": "boolean",
-          "default": true,
-          "description": "Use selected local models when cloud agents are unavailable."
-        },
-        "multiagent.local.probeIntervalSeconds": {
-          "type": "number",
-          "default": 30,
-          "minimum": 5,
-          "description": "How often to probe cloud/local recovery while waiting."
-        },
-        "multiagent.local.ollamaBaseUrl": {
+        "octoaiInfinite.daemonPath": {
           "type": "string",
           "default": "",
-          "description": "Ollama base URL for detection and local fallback. Empty uses http://127.0.0.1:11434."
-        },
-        "multiagent.local.lmStudioBaseUrl": {
-          "type": "string",
-          "default": "",
-          "description": "LM Studio base URL for detection and local fallback. Empty uses http://127.0.0.1:1234."
-        },
-        "multiagent.sandbox.maxConcurrent": {
-          "type": "number",
-          "default": 2,
-          "minimum": 1,
-          "maximum": 8,
-          "description": "Maximum concurrent Docker Sandbox sessions."
-        },
-        "multiagent.sandbox.cpus": {
-          "type": "number",
-          "default": 2,
-          "minimum": 1,
-          "maximum": 16,
-          "description": "CPU limit for each Docker Sandbox run."
-        },
-        "multiagent.sandbox.memory": {
-          "type": "string",
-          "default": "4g",
-          "description": "Memory limit for each Docker Sandbox run."
-        },
-        "multiagent.sandbox.networkPreset": {
-          "type": "string",
-          "enum": [
-            "balanced",
-            "open",
-            "locked_down"
-          ],
-          "default": "balanced",
-          "description": "Network policy preset for Docker Sandbox runs."
-        },
-        "multiagent.daemonPath": {
-          "type": "string",
-          "default": "",
-          "description": "Optional path to an am-daemon binary. Empty uses the binary bundled with this extension."
+          "description": "%setting.daemonPath%",
+          "scope": "machine"
         }
       }
     },
     "keybindings": [
       {
-        "command": "multiagent.newSession",
+        "command": "octoaiInfinite.newSession",
         "key": "ctrl+alt+n",
         "mac": "cmd+alt+n",
         "when": "activeWebviewPanelId == multiagent.chat || focusedView == multiagent.workbench"
@@ -352,6 +383,7 @@
     "preview:webview": "vite --config webview/vite.config.ts --host 127.0.0.1 --port 5178 --open /preview.html"
   },
   "devDependencies": {
+    "@agentclientprotocol/sdk": "^2.16.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^22.15.3",
@@ -368,7 +400,8 @@
     "react-dom": "^18.3.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.6.3",
-    "vite": "^7.3.6"
+    "vite": "^7.3.6",
+    "zod": "^4.0.0"
   },
   "overrides": {
     "diff": "^9.0.0",

@@ -1,3 +1,4 @@
+import { getLanguage, t } from "../../src/i18n";
 import type { ProviderAccountStatus, ProviderUsage } from "./types";
 
 const HOUR = 60;
@@ -5,10 +6,10 @@ const DAY = 24 * HOUR;
 
 /** A window is called by its length: plans differ, and so do the windows. */
 function windowNames(minutes: number): { short: string; label: string } {
-  if (minutes === 7 * DAY) return { short: "week", label: "Weekly limit" };
-  if (minutes >= 28 * DAY && minutes <= 31 * DAY) return { short: "month", label: "Monthly limit" };
+  if (minutes === 7 * DAY) return { short: t("week"), label: t("Weekly limit") };
+  if (minutes >= 28 * DAY && minutes <= 31 * DAY) return { short: t("month"), label: t("Monthly limit") };
   const [count, unit] = minutes < DAY ? [Math.max(1, Math.round(minutes / HOUR)), "hour"] : [Math.round(minutes / DAY), "day"];
-  return { short: `${count}${unit[0]}`, label: `${count}-${unit} limit` };
+  return { short: `${count}${t(unit[0])}`, label: t("{0}-{1} limit", count, t(unit)) };
 }
 
 export function usageWindows(usage?: ProviderUsage | null, now = Date.now()) {
@@ -42,11 +43,11 @@ export function shortTime(date: Date, now = new Date()): string {
     date.toDateString() === now.toDateString() ? {}
       : Math.abs(date.getTime() - now.getTime()) < 6 * 86_400_000 ? { weekday: "short" }
         : { month: "short", day: "numeric" };
-  return date.toLocaleString([], { ...day, hour: "numeric", minute: "2-digit" });
+  return date.toLocaleString(getLanguage(), { ...day, hour: "numeric", minute: "2-digit" });
 }
 
 /** Everything a report says, for a tooltip or a card. */
 export function usageText(usage?: ProviderUsage | null, now = Date.now()): string[] {
   return usageWindows(usage, now).map(({ label, remaining, reset }) =>
-    `${label}: ${Math.round(remaining)}% left${reset ? `, resets ${shortTime(reset, new Date(now))}` : ""}`);
+    t("{0}: {1}% left{2}", label, Math.round(remaining), reset ? t(", resets {0}", shortTime(reset, new Date(now))) : ""));
 }

@@ -534,7 +534,7 @@ test("settings stay legible and compact at narrow panel widths", () => {
     "utf8",
   );
   assert.doesNotMatch(app, /Private by design/);
-  assert.doesNotMatch(app, /Configure how OctoAI-Infinite runs and hands off work/);
+  assert.doesNotMatch(app, /Configure how Infinite AI Workflow runs and hands off work/);
   assert.match(styles, /\.sheet footer button \{[\s\S]*color: var\(--vscode-button-secondaryForeground/);
   assert.doesNotMatch(app, /className="settings-section-picker"/);
   assert.doesNotMatch(styles, /\.settings-nav button span \{ display: none; \}/);

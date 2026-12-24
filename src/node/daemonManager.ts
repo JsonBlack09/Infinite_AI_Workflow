@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { preferences } from "./preferences";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -83,7 +85,7 @@ export class DaemonManager implements vscode.Disposable {
   }
 
   async getLocalClient(): Promise<DaemonClient> {
-    if (this.disposed) throw new Error("OctoAI-Infinite daemon manager is disposed");
+    if (this.disposed) throw new Error(t("Infinite AI Workflow daemon manager is disposed"));
     if (this.client) return this.client;
     if (this.startPromise) return this.startPromise;
 
@@ -101,7 +103,7 @@ export class DaemonManager implements vscode.Disposable {
 
   async createCollaborationInvite(): Promise<string> {
     if (!LAN_COLLABORATION_ENABLED) {
-      throw new Error("Shared workspaces are temporarily unavailable.");
+      throw new Error(t("Shared workspaces are temporarily unavailable."));
     }
     const local = await this.getLocalClient();
     if (this.coordinatorClient) {
@@ -146,7 +148,7 @@ export class DaemonManager implements vscode.Disposable {
 
   async joinCollaboration(inviteText: string): Promise<void> {
     if (!LAN_COLLABORATION_ENABLED) {
-      throw new Error("Shared workspaces are temporarily unavailable.");
+      throw new Error(t("Shared workspaces are temporarily unavailable."));
     }
     if (this.collaborationHost) {
       throw new Error("Stop hosting the current shared workspace before joining another one.");
@@ -303,7 +305,7 @@ export class DaemonManager implements vscode.Disposable {
    * its own as soon as that one ends.
    */
   private async joinOtherWindow(endpointPath: string): Promise<DaemonClient | null> {
-    if (this.disposed) throw new Error("OctoAI-Infinite daemon manager is disposed");
+    if (this.disposed) throw new Error(t("Infinite AI Workflow daemon manager is disposed"));
     const endpoint = readEndpoint(endpointPath);
     if (!endpoint || endpoint.version !== this.version) return null;
     // The file also outlives a service that was killed.
@@ -327,16 +329,16 @@ export class DaemonManager implements vscode.Disposable {
       const other = readEndpoint(endpointPath);
       if (other && other.version !== this.version) {
         throw new Error(
-          "OctoAI-Infinite already runs in another VS Code window, in a different version. Reload that window, and this one follows by itself.",
+          t("Infinite AI Workflow already runs in another VS Code window, in a different version. Reload that window, and this one follows by itself."),
         );
       }
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
-    throw new Error("Another VS Code window is starting OctoAI-Infinite and does not come to an end. Reload that window.");
+    throw new Error(t("Another VS Code window is starting Infinite AI Workflow and does not come to an end. Reload that window."));
   }
 
   private async startOwnDaemon(dataDir: string, endpointPath: string): Promise<DaemonClient> {
-    if (this.disposed) throw new Error("OctoAI-Infinite daemon manager is disposed");
+    if (this.disposed) throw new Error(t("Infinite AI Workflow daemon manager is disposed"));
     const binary = this.resolveBinary();
     const instance = randomUUID();
     this.daemonErrorTail = [];
@@ -384,14 +386,14 @@ export class DaemonManager implements vscode.Disposable {
 
     try {
       const endpoint = await waitForEndpoint(endpointPath, instance, () => {
-        if (this.disposed) throw new Error("OctoAI-Infinite daemon manager is disposed");
+        if (this.disposed) throw new Error(t("Infinite AI Workflow daemon manager is disposed"));
         if (spawnError) {
-          throw new Error(`OctoAI-Infinite could not start its background service: ${spawnError.message}`);
+          throw new Error(t("Infinite AI Workflow could not start its background service: {0}", spawnError.message));
         }
         if (child.exitCode !== null) {
           const detail = this.daemonErrorTail.at(-1);
           throw new Error(
-            `OctoAI-Infinite could not start its background service (code ${child.exitCode})${detail ? `: ${detail}` : ". Check the OctoAI-Infinite output log for details."}`,
+            t("Infinite AI Workflow could not start its background service (code {0}){1}", child.exitCode, detail ? `: ${detail}` : ". " + t("Check the Infinite AI Workflow output log for details.")),
           );
         }
       });
@@ -416,7 +418,7 @@ export class DaemonManager implements vscode.Disposable {
   private async useClient(client: DaemonClient, ended: () => void, hangs: () => void): Promise<DaemonClient> {
     if (this.disposed) {
       client.dispose();
-      throw new Error("OctoAI-Infinite daemon manager is disposed");
+      throw new Error(t("Infinite AI Workflow daemon manager is disposed"));
     }
     client.on("event", (event: AppEvent) => {
       if (!this.coordinatorClient) this.events.fire(event);
@@ -438,7 +440,7 @@ export class DaemonManager implements vscode.Disposable {
     this.initializing = client;
     try {
       await withTimeout(this.configureClient(client), START_TIMEOUT_MS);
-      if (this.disposed) throw new Error("OctoAI-Infinite daemon manager is disposed");
+      if (this.disposed) throw new Error(t("Infinite AI Workflow daemon manager is disposed"));
       this.client = client;
       this.watchHealth(client, hangs);
       return client;
@@ -562,13 +564,12 @@ export class DaemonManager implements vscode.Disposable {
   }
 
   private resolveBinary(): string {
-    const configured = vscode.workspace
-      .getConfiguration("multiagent")
+    const configured = preferences()
       .get<string>("daemonPath", "")
       .trim();
     if (configured) {
       if (!fs.existsSync(configured)) {
-        throw new Error(`Configured OctoAI-Infinite daemon does not exist: ${configured}`);
+        throw new Error(t("Configured Infinite AI Workflow daemon does not exist: {0}", configured));
       }
       return configured;
     }
@@ -582,7 +583,7 @@ export class DaemonManager implements vscode.Disposable {
     }
 
     throw new Error(
-      `No bundled am-daemon binary found for ${target}. Run npm run build:daemon -- --target=${target} && npm run copy-daemon -- --target=${target}, or set multiagent.daemonPath.`
+      `No bundled am-daemon binary found for ${target}. Run npm run build:daemon -- --target=${target} && npm run copy-daemon -- --target=${target}, or set octoaiInfinite.daemonPath.`
     );
   }
 
@@ -715,8 +716,7 @@ export class DaemonManager implements vscode.Disposable {
       id = randomUUID();
       await this.context.globalState.update(DEVICE_ID_KEY, id);
     }
-    const configured = vscode.workspace
-      .getConfiguration("multiagent")
+    const configured = preferences()
       .get<string>("collaboration.deviceName", "")
       .trim();
     return { id, name: configured || friendlyDeviceName() };
@@ -752,7 +752,7 @@ function formatError(value: unknown): string {
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("timed out")), timeoutMs);
+    const timer = setTimeout(() => reject(new Error(t("timed out"))), timeoutMs);
     promise.then(
       (value) => {
         clearTimeout(timer);
@@ -834,5 +834,5 @@ async function waitForEndpoint(endpointPath: string, instance: string, checkChil
     if (endpoint?.instance === instance) return endpoint;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error(`The background service of OctoAI-Infinite did not get ready. Its address was expected in ${endpointPath}.`);
+  throw new Error(t("The background service of Infinite AI Workflow did not get ready. Its address was expected in {0}.", endpointPath));
 }

@@ -3307,6 +3307,7 @@ textarea {
 }
 .approval-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
 }
@@ -4147,3 +4148,18 @@ textarea {
 .sent-attachment { display: flex; flex-direction: column; gap: 4px; max-width: 220px; font-size: 12px; }
 .sent-attachment img { max-height: 160px; max-width: 220px; border-radius: 8px; object-fit: contain; }
 .sent-attachment > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Keep source code, commands and file paths readable in right-to-left locales. */
+:root[dir=rtl] :is(pre, code, kbd, .diff-body, .diff-code, .file-path, .pilot-track,
+  input[type=url], input[type=number], input[type=email], input[type=password]) {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+:root[dir=rtl] :is(textarea, .md p, .md li, .md td, .md th) {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+:root[dir=rtl] :is(.settings-nav button, .menu-item, .action-menu-item, .field) {
+  text-align: start;
+}

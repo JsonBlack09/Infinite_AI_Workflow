@@ -374,6 +374,11 @@ pub enum DaemonRequest {
         #[serde(default)]
         client_message_id: Option<String>,
     },
+    ChangeTurnPermission {
+        thread_id: String,
+        turn_id: String,
+        permission: PermissionPolicy,
+    },
     StopAgentThread {
         thread_id: String,
     },

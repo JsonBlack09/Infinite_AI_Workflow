@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useEffect } from "react";
 
 /** Keep keyboard navigation inside open sheets and restore the invoking control. */
@@ -12,11 +13,11 @@ export function useSheetAccessibility(open: boolean, surface?: string) {
     (sheet.querySelector<HTMLElement>('[data-initial-focus="true"]') ?? controls()[0])?.focus();
     const key = (event: KeyboardEvent) => {
       // Nested menus own their keyboard handling, including menus portaled outside the sheet.
-      if (event.defaultPrevented || (event.target instanceof Element && event.target.closest('[role="menu"], [role="listbox"], .popover'))) return;
+      if (event.defaultPrevented || (event.target instanceof Element && event.target.closest('dialog, [role="menu"], [role="listbox"], .popover'))) return;
       if (event.key === "Escape") {
         if (sheet.getAttribute("aria-busy") === "true") return;
         event.preventDefault(); event.stopPropagation();
-        sheet.querySelector<HTMLButtonElement>('button[title="Close"]')?.click();
+        sheet.querySelector<HTMLButtonElement>(`button[title="${t("Close")}"]`)?.click();
       }
       if (event.key !== "Tab") return;
       const items = controls();

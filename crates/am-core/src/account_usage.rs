@@ -2,7 +2,7 @@
 //!
 //! A run reports the limits of its own account with every answer. Apart from
 //! that they only change by a reset, whose time is known, and by work outside
-//! of OctoAI-Infinite. So an idle account is asked rarely, and only while somebody
+//! of Infinite AI Workflow. So an idle account is asked rarely, and only while somebody
 //! looks. The last report outlives the daemon as a row of the settings table.
 
 use std::collections::{HashMap, HashSet};

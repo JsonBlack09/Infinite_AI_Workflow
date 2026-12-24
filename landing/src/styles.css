@@ -363,7 +363,7 @@ h3 {
 
 .log-row {
   display: grid;
-  grid-template-columns: 8ch 17ch minmax(0, 1fr);
+  grid-template-columns: 8ch 20ch minmax(0, 1fr);
   gap: 14px;
   align-items: baseline;
   font-family: var(--mono);
@@ -381,7 +381,7 @@ h3 {
   white-space: nowrap;
 }
 
-.log-row[data-actor="OctoAI-Infinite"] .log-actor {
+.log-row[data-actor="Infinite AI Workflow"] .log-actor {
   color: var(--accent);
 }
 
@@ -790,8 +790,12 @@ h3 {
     width: min(100% - 36px, var(--max));
   }
 
-  .hero-break {
-    display: none;
+  .hero h1 {
+    font-size: clamp(2rem, 11vw, 2.9rem);
+  }
+
+  .hero h1 span {
+    white-space: nowrap;
   }
 
   .cta-row {
@@ -846,6 +850,10 @@ h3 {
 }
 
 @media (max-width: 420px) {
+  .nav-cta-prefix {
+    display: none;
+  }
+
   .topbar.is-scrolled .topbar-inner {
     padding: 0 6px 0 10px;
   }

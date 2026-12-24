@@ -1,4 +1,4 @@
-//! Orchestrator core — the UI-agnostic heart of OctoAI-Infinite.
+//! Orchestrator core — the UI-agnostic heart of Infinite AI Workflow.
 //!
 //! Holds the database, the event bus, the agent registry, and the session
 //! manager, plus the service methods the Tauri shell (today) or a headless
@@ -38,7 +38,9 @@ pub use agent_thread::queue::{ChatQueue, QueueAction};
 mod agents;
 mod approvals;
 mod autopilot;
-pub use autopilot::{Autopilot, AutopilotConfig, Strategy as AutopilotStrategy};
+pub use autopilot::{
+    ApprovalMode, Autopilot, AutopilotConfig, HelpAction, Strategy as AutopilotStrategy,
+};
 mod availability;
 mod budget;
 mod bus;

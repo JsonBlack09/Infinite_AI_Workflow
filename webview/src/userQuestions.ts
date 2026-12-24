@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import type { AgentThreadEvent } from "./types";
 
 export type UserQuestionOption = { label: string; description: string };
@@ -31,7 +32,7 @@ export function questionsFromEvent(event: AgentThreadEvent): UserQuestion[] {
       : [];
     return [{
       id: string(question?.id) || `${event.id}-${index}`,
-      header: string(question?.header) || `Question ${index + 1}`,
+      header: string(question?.header) || t("Question {0}", index + 1),
       question: text,
       options,
       multiSelect: question?.multiSelect === true || question?.multi_select === true,

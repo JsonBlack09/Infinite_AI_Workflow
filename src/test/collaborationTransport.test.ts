@@ -54,7 +54,7 @@ test("collaboration invites round-trip without exposing raw JSON", () => {
   assert.match(encoded, /^octoai-infinite:\/\/join\//);
   assert.equal(encoded.includes(original.secret), false);
   assert.deepEqual(decodeCollaborationInvite(encoded), original);
-  assert.throws(() => decodeCollaborationInvite("not-an-invite"), /valid OctoAI-Infinite device invite/);
+  assert.throws(() => decodeCollaborationInvite("not-an-invite"), /valid Infinite AI Workflow device invite/);
 });
 
 test("encrypted collaboration proxy supports RPC and per-device reconnect credentials", async () => {

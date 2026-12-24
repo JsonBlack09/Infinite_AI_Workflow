@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { attachmentBytes, MAX_BYTES, readAttachments, unpackMessage, type Attachment } from "./attachments";
 
 type ThreadId = string | null;
@@ -83,7 +84,7 @@ export class ComposerDrafts {
     if (!files.length || draft.reading) return;
     if (draft.attachments.length + files.length > 10 ||
         attachmentBytes(draft.attachments) + files.reduce((total, file) => total + file.size, 0) > MAX_BYTES) {
-      throw new Error(FILE_LIMIT);
+      throw new Error(t(FILE_LIMIT));
     }
     const read = { id };
     this.reads.set(id, read);
@@ -149,7 +150,7 @@ export class ComposerDrafts {
     const [message, ...failed] = draft.failed;
     if (!message || draft.reading || draft.edit) return;
     const attachments = [...draft.attachments, ...message.attachments];
-    if (attachments.length > 10 || attachmentBytes(attachments) > MAX_BYTES) throw new Error(FILE_LIMIT);
+    if (attachments.length > 10 || attachmentBytes(attachments) > MAX_BYTES) throw new Error(t(FILE_LIMIT));
     const text = [draft.text, message.text].filter(Boolean).join("\n\n");
     this.save(id, { ...draft, text, attachments, failed });
   }

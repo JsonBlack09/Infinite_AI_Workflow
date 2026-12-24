@@ -205,7 +205,7 @@ pub fn initialize_repo(path: &str) -> Result<(), VcsError> {
     } else {
         &[
             "-c",
-            "user.name=OctoAI-Infinite",
+            "user.name=Infinite AI Workflow",
             "-c",
             "user.email=octoai-infinite@localhost",
         ]
@@ -336,7 +336,7 @@ pub fn commit_all(repo: &Path, message: &str) -> Result<Option<String>, VcsError
 }
 
 /// Stage and commit all pending worktree changes except the given root-relative
-/// pathspecs. This is used to keep OctoAI-Infinite-generated context files out of
+/// pathspecs. This is used to keep Infinite AI Workflow-generated context files out of
 /// pull-request commits.
 pub fn commit_all_with_excludes(
     repo: &Path,
@@ -399,7 +399,7 @@ fn commit_all_with_excludes_impl(
     }
     let output = command
         .arg("-c")
-        .arg("user.name=OctoAI-Infinite")
+        .arg("user.name=Infinite AI Workflow")
         .arg("-c")
         .arg("user.email=octoai-infinite@local")
         .arg("commit")

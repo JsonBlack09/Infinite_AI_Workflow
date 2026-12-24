@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 type Action = { type: string; [key: string]: unknown };
 let send: (message: unknown) => void;
 let sequence = 0;
@@ -32,8 +33,8 @@ export function request<T = void>(message: Action): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => {
       pending.delete(requestId);
-      reject(new Error("This action is taking longer than expected. Refresh to check whether it completed."));
-    }, 90_000);
+      reject(new Error(t("This action is taking longer than expected. Refresh to check whether it completed.")));
+    }, message.type === "browserSignIn" ? 240_000 : 90_000);
     pending.set(requestId, {
       resolve: value => { clearTimeout(timer); resolve(value as T); },
       reject: (error) => { clearTimeout(timer); reject(error); },

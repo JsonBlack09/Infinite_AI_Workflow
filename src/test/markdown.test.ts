@@ -186,7 +186,7 @@ test("preview checks real roots, format and size before returning local image da
   }
 });
 
-test("a screenshot in an OctoAI temp directory works with the full or short Windows path", async t => {
+test("a screenshot in an Infinite AI Workflow temp directory works with the full or short Windows path", async t => {
   const root = await mkdtemp(path.join(tmpdir(), "octoai-preview-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const file = path.join(root, "screenshot.png");

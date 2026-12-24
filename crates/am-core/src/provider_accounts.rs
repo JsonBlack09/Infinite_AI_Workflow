@@ -347,15 +347,15 @@ impl AppCore {
         let (args, instructions): (Vec<String>, String) = match (account.agent, account.auth_mode) {
             (AgentKind::Codex, _) => (
                 vec!["login".into()],
-                "Finish signing in in your browser, then return to OctoAI-Infinite.".into(),
+                "Finish signing in in your browser, then return to Infinite AI Workflow.".into(),
             ),
             (AgentKind::ClaudeCode, ProviderAccountAuthMode::OauthToken) => (
                 vec!["setup-token".into()],
-                "Finish signing in, then paste the printed token into OctoAI-Infinite.".into(),
+                "Finish signing in, then paste the printed token into Infinite AI Workflow.".into(),
             ),
             (AgentKind::ClaudeCode, _) => (
                 vec!["auth".into(), "login".into()],
-                "Finish signing in in your browser, then return to OctoAI-Infinite.".into(),
+                "Finish signing in in your browser, then return to Infinite AI Workflow.".into(),
             ),
             _ => {
                 return Err(CoreError::Other(
@@ -383,7 +383,7 @@ impl AppCore {
 
     /// Opens the provider-owned interactive CLI for one account profile.
     /// The CLI remains responsible for plugin and MCP discovery, authentication,
-    /// permissions, and persistence; OctoAI-Infinite only selects the account profile.
+    /// permissions, and persistence; Infinite AI Workflow only selects the account profile.
     pub async fn provider_account_tooling_launch(
         &self,
         id: &str,
@@ -406,7 +406,9 @@ impl AppCore {
             binary: binary.to_string_lossy().into_owned(),
             args: Vec::new(),
             env,
-            instructions: format!("Using {label}. Changes apply to new OctoAI-Infinite sessions."),
+            instructions: format!(
+                "Using {label}. Changes apply to new Infinite AI Workflow sessions."
+            ),
         })
     }
 
@@ -598,7 +600,7 @@ impl AppCore {
 
     /// Redeem one earned Codex rate-limit reset only when the user explicitly
     /// opted this account in. Purchased flexible-usage balances are never
-    /// toggled or bought by OctoAI-Infinite.
+    /// toggled or bought by Infinite AI Workflow.
     pub(crate) async fn try_consume_provider_credit(&self, id: &str) -> Result<bool, CoreError> {
         let account = self.account_by_id(id).await?;
         if !account.use_credits || account.agent != AgentKind::Codex {

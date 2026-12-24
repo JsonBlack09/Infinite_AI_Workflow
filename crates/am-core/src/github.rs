@@ -20,7 +20,7 @@ const GITHUB_ACCESS_TOKEN_URL: &str = "https://github.com/login/oauth/access_tok
 const GITHUB_API_BASE: &str = "https://api.github.com";
 const KEYRING_SERVICE: &str = "Darklight.multiagent";
 const KEYRING_GITHUB_TOKEN: &str = "github-oauth-token";
-const USER_AGENT_VALUE: &str = "OctoAI-Infinite/0.1";
+const USER_AGENT_VALUE: &str = "Infinite-AI-Workflow/0.1";
 
 impl AppCore {
     pub async fn github_auth_status(&self) -> Result<GithubAuthStatus, CoreError> {
@@ -341,7 +341,7 @@ impl AppCore {
             .ok_or_else(|| CoreError::Other("task has no base commit yet".into()))?;
         let (owner, repo_name) = github_repo_slug(&repo)?;
         let auth_header = github_basic_auth_header(&token);
-        let commit_title = format!("OctoAI-Infinite: {}", task.title);
+        let commit_title = format!("Infinite AI Workflow: {}", task.title);
         let branch_for_git = branch.clone();
         let head_sha = tokio::task::spawn_blocking(move || {
             am_vcs::commit_all_with_excludes(
@@ -443,7 +443,7 @@ impl AppCore {
         let http = github_http()?;
         let head = format!("{owner}:{branch}");
         let body = format!(
-            "Opened by OctoAI-Infinite for task `{}`.\n\n{}",
+            "Opened by Infinite AI Workflow for task `{}`.\n\n{}",
             task.id,
             task.description.clone().unwrap_or_default()
         );

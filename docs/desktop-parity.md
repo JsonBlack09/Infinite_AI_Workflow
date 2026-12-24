@@ -90,7 +90,7 @@ reports no vulnerabilities.
 
 ## User acceptance checks
 
-1. Open **OctoAI-Infinite: Open OctoAI-Infinite Panel** in VS Code and check both panel and sidebar sizes.
+1. Open **Infinite AI Workflow: Open Infinite AI Workflow Panel** in VS Code and check both panel and sidebar sizes.
 2. Verify existing system sign-ins, then add a second isolated account. Complete
    the real browser login and check identity, plan, active state and CLI launch.
 3. Switch accounts/providers and run a task. Check follow-up session affinity,

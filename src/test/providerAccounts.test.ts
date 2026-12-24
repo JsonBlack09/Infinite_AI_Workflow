@@ -25,7 +25,7 @@ test("a refused account is announced once, with what happens to the chat", () =>
   assert.equal(text({ next: null }), "The Codex sign-in of work@example.test was revoked. The chat waits until you sign in again.");
   const idle = { next: null, thread_id: null };
   assert.equal(text(idle), "The Codex sign-in of work@example.test was revoked. Sign in again to use the account.");
-  assert.equal(text({ ...idle, reason: "blocked", message: "Not served." }), "Codex refused work@example.test: Not served. OctoAI-Infinite uses other accounts for now.");
+  assert.equal(text({ ...idle, reason: "blocked", message: "Not served." }), "Codex refused work@example.test: Not served. Infinite AI Workflow uses other accounts for now.");
   assert.equal(
     text({ agent: "claude_code", reason: "blocked", message: "This organization can't receive replies\n from Claude right now", next: { name: "next@example.test", agent: "codex" } }),
     "Claude Code refused work@example.test: This organization can't receive replies from Claude right now. The chat continues in Codex with next@example.test.",
@@ -346,6 +346,34 @@ const HOST_STUB = `
   };
 `;
 
+test("permission changes address only the open turn and wait for provider confirmation", async () => {
+  const { WorkbenchController } = await bundle("src/node/workbenchController.ts", HOST_STUB);
+  const calls: unknown[][] = [], replies: any[] = [];
+  let accept!: () => void;
+  const ack = new Promise<void>(resolve => { accept = resolve; });
+  const api = { changeTurnPermission: (...args: unknown[]) => { calls.push(args); return ack; } };
+  const controller = new WorkbenchController({ subscriptions: [] },
+    { onEvent: () => ({ dispose() {} }), getLocalClient: async () => api }, { appendLine() {} });
+  controller.refresh = async () => undefined;
+  const send = (editor: string, permission: string) => controller.handleMessage({
+    type: "changeTurnPermission", threadId: "chat", turnId: "run", permission, requestId: "change",
+  }, (reply: any) => replies.push(reply), { threadId: editor });
+  try {
+    await send("other", "autonomous");
+    await send("chat", "invalid");
+    assert.equal(calls.length, 0);
+    assert.ok(replies.length === 2 && replies.every(r => r.error));
+    replies.length = 0;
+    const pending = send("chat", "autonomous");
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, [["chat", "run", "autonomous"]]);
+    assert.equal(replies.length, 0);
+    accept();
+    await pending;
+    assert.deepEqual(replies, [{ type: "operationResult", requestId: "change", error: null }]);
+  } finally { controller.dispose(); }
+});
+
 test("the notification of a revoked sign-in starts the new one", async () => {
   const { WorkbenchController, vscodeCalls } = await bundle("src/node/workbenchController.ts", HOST_STUB);
   let onEvent!: (event: AppEvent) => void;
@@ -435,11 +463,63 @@ test("an account the provider blocked can be tried again by hand, a limited one 
 const VIEW_STUB = `
   const calls = [];
   module.exports = {
-    calls, ViewColumn: { Beside: -2 },
+    calls, ViewColumn: { Beside: -2 }, workspace: { get isTrusted() { return !calls.restricted; }, getConfiguration: () => ({ get: () => "ru" }) },
     Uri: { joinPath: (base, ...parts) => ({ fsPath: [base.fsPath, ...parts].join("/"), with() { return this; } }) },
     commands: { executeCommand: async (...args) => { calls.push(args); globalThis.onCommand?.(...args); } },
   };
 `;
+
+test("settings and transfer dialogs open in a ready view and answer only the active request", async () => {
+  const { WorkbenchWebviewProvider } = await bundle("src/node/webviewProvider.ts", VIEW_STUB);
+  const subscribe = () => ({ dispose() {} });
+  const controller = { onSnapshot: subscribe, onDetectionUpdate: subscribe, onThreadEvent: subscribe,
+    onShowAccounts: subscribe, handleMessage() {} };
+  const provider = new WorkbenchWebviewProvider({ extensionUri: { fsPath: "/ext" } }, controller, { appendLine() {} });
+  try {
+    const first = fakeView(), second = fakeView();
+    provider.resolveWebviewView(first.view);
+    provider.resolveWebviewView(second.view);
+    await provider.showSettings();
+    await first.receive[0]({type: "ready"});
+    assert.equal(first.messages.at(-1).type, "showSettings");
+    provider.changeLanguage("ru");
+    for (const view of [first, second]) assert.deepEqual(view.messages.at(-1), { type: "language", language: "ru", auto: false, messages: undefined });
+    const answer = provider.askDialog({kind: "parts", count: 2, title: "Test"});
+    const dialog = first.messages.at(-1);
+    assert.equal(dialog.type, "dialog");
+    const wrong = { type: "dialogAnswer", id: dialog.id, answer: {kind: "parts", all: false} };
+    await second.receive[0](wrong);
+    await first.receive[0]({...wrong, id: "ignored"});
+    await first.receive[0]({...wrong, answer: { kind: "parts", all: true }});
+    assert.deepEqual(await answer, {kind: "parts", all: true});
+    const pending = provider.askDialog({kind: "unlock"});
+    first.disposal[0]();
+    assert.equal(await pending, undefined);
+  } finally { provider.dispose(); }
+});
+
+test("the chat menu can only run this extension's palette commands without arguments", async () => {
+  const { WorkbenchWebviewProvider, vscodeCalls } = await bundle("src/node/webviewProvider.ts", VIEW_STUB);
+  const { contributes } = require("../../package.json");
+  const subscribe = () => ({ dispose() {} });
+  const controller = { onSnapshot: subscribe, onDetectionUpdate: subscribe, onThreadEvent: subscribe, onShowAccounts: subscribe };
+  const context = { extensionUri: { fsPath: "/ext" }, extension: { packageJSON: { contributes } } };
+  const provider = new WorkbenchWebviewProvider(context, controller, { appendLine() {} });
+  try {
+    const window = fakeView();
+    provider.resolveWebviewView(window.view);
+    const run = (command: string) => window.receive[0]({ type: "paletteCommand", command, args: ["ignored"] });
+    await run("workbench.action.reloadWindow");
+    await run("octoaiInfinite.unknown");
+    vscodeCalls.restricted = true;
+    await run("octoaiInfinite.exportAccountSettings");
+    await run("octoaiInfinite.importAccountSettings");
+    delete vscodeCalls.restricted;
+    assert.deepEqual(vscodeCalls, []);
+    for (const { command } of contributes.menus.commandPalette) await run(command);
+    assert.deepEqual(vscodeCalls, contributes.menus.commandPalette.map(({ command }: { command: string }) => [command]));
+  } finally { provider.dispose(); }
+});
 
 test("the icon and the accounts page follow the refused accounts, even in a window that opens later", async () => {
   const { WorkbenchWebviewProvider, vscodeCalls } = await bundle("src/node/webviewProvider.ts", VIEW_STUB);

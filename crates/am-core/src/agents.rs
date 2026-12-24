@@ -57,6 +57,7 @@ pub(crate) mod testing {
 
     #[derive(Clone, Debug)]
     pub(crate) struct StartedRun {
+        pub permission: PermissionPolicy,
         pub account_id: Option<String>,
         pub model: Option<String>,
         pub prompt: String,
@@ -106,6 +107,15 @@ pub(crate) mod testing {
             self.next_run(events, SessionStatus::Completed);
         }
 
+        pub(crate) fn next_run_waits(&self, session_id: &str) {
+            self.script
+                .lock()
+                .unwrap()
+                .push_back(vec![NormalizedEvent::SessionStarted {
+                    session_id: session_id.into(),
+                }]);
+        }
+
         /// What the provider says when it is asked for the limits of an account.
         pub(crate) fn answers_limits(&self, account_id: &str, answer: LimitsAnswer) {
             let mut limits = self.limits.lock().unwrap();
@@ -143,6 +153,7 @@ pub(crate) mod testing {
                 return Err(AgentError::Other(message));
             }
             self.started.lock().unwrap().push(StartedRun {
+                permission: spec.permission,
                 account_id: spec.policy.and_then(|policy| policy.provider_account_id),
                 model: spec.model,
                 prompt: spec.prompt,
@@ -152,11 +163,22 @@ pub(crate) mod testing {
                     status: SessionStatus::Completed,
                 }]
             });
+            let waits = !matches!(events.last(), Some(NormalizedEvent::SessionEnded { .. }));
             let (sender, receiver) = tokio::sync::mpsc::channel(events.len());
             for event in events {
                 sender.try_send(event).unwrap();
             }
-            let (cancel, _) = tokio::sync::oneshot::channel();
+            let (cancel, stopped) = tokio::sync::oneshot::channel();
+            if waits {
+                tokio::spawn(async move {
+                    let _ = stopped.await;
+                    let _ = sender
+                        .send(NormalizedEvent::SessionEnded {
+                            status: SessionStatus::Interrupted,
+                        })
+                        .await;
+                });
+            }
             Ok(SessionHandle {
                 events: receiver,
                 control: SessionControl::new(cancel),

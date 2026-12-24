@@ -6,7 +6,7 @@ body:
     id: problem
     attributes:
       label: The problem
-      description: What are you trying to do that OctoAI-Infinite makes hard today?
+      description: What are you trying to do that Infinite AI Workflow makes hard today?
     validations:
       required: true
 

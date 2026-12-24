@@ -22,12 +22,40 @@ pub enum Strategy {
     UntilDone,
 }
 
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum HelpAction {
+    #[default]
+    Continue,
+    Wait,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalMode {
+    #[default]
+    Ask,
+    Deny,
+    Read,
+    Edit,
+    ReadEdit,
+}
+
+// Existing chats can continue before a webview has supplied localized defaults.
+const DEFAULT_HELP_PROMPT: &str = "Try another approach within the current permissions. Complete any steps that do not need my input. Do not invent missing information or assume my approval. If nothing else can be done, explain exactly what you need from me.";
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AutopilotConfig {
     pub enabled: bool,
     pub skip_questions: bool,
+    #[serde(default)]
+    pub approval_mode: ApprovalMode,
     pub follow_up: bool,
     pub strategy: Strategy,
+    #[serde(default)]
+    pub on_blocked: HelpAction,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub help_prompt: Option<String>,
     pub skip_prompt: String,
     pub continue_prompt: String,
     pub change_prompt: String,
@@ -43,14 +71,16 @@ pub struct AutopilotConfig {
 
 impl AutopilotConfig {
     fn validate(&self) -> Result<(), CoreError> {
-        if self.enabled && !(self.skip_questions || self.follow_up)
+        if self.enabled
+            && !(self.skip_questions || self.follow_up || self.approval_mode != ApprovalMode::Ask)
             || self.delay_secs > 86400
             || self.max_runs == Some(0)
             || self.guard && (self.change_after == 0 || self.change_after >= self.stop_after)
             || self.enabled && self.until.is_some_and(|at| at <= now())
             || self.profile.len() > 256
             || [
-                &self.skip_prompt,
+                self.skip_prompt.as_str(),
+                self.help_prompt.as_deref().unwrap_or(DEFAULT_HELP_PROMPT),
                 &self.continue_prompt,
                 &self.change_prompt,
             ]
@@ -75,6 +105,9 @@ impl AutopilotConfig {
 
     pub(crate) fn guidance(&self) -> String {
         let mut text = String::new();
+        if self.approval_mode == ApprovalMode::Deny {
+            text.push_str("\n\n[Autopilot · permissions]\nRequests for approval will be denied. Respect denials and do not retry the same action. Try an alternative within existing permissions, then work on independent steps.");
+        }
         if self.skip_questions {
             text.push_str("\n\n[Autopilot · clarifications]\nAvoid asking the user questions. Resolve routine choices independently. If a necessary input is missing, work on independent steps first. Never infer consent or provide secrets. This does not grant tool permissions.");
         }
@@ -138,6 +171,27 @@ impl Autopilot {
         self.instruction.as_deref()
     }
 
+    pub(crate) fn waiting_for_help(&self) -> bool {
+        self.phase == "help_wait"
+    }
+
+    fn handle_help(&mut self) {
+        self.due_at = None;
+        self.editing_until = None;
+        if !self.config.follow_up {
+            self.phase = "ready".into();
+        } else if self.config.on_blocked == HelpAction::Wait
+            || (self.config.guard && self.stalls >= self.config.stop_after)
+        {
+            // Preserve the request and keep Autopilot enabled for the user's reply.
+            self.phase = "help_wait".into();
+        } else if self.config.guard && self.stalls == self.config.change_after {
+            self.schedule("help_change");
+        } else {
+            self.schedule("help");
+        }
+    }
+
     fn schedule(&mut self, reason: &str) {
         self.instruction = None;
         self.editing_until = None;
@@ -166,15 +220,20 @@ impl Autopilot {
             self.fingerprints.clear();
         }
         let result = self.due_at.take().map(|_| {
-            let prompt = match self.phase.as_str() {
+            let prompt: &str = match self.phase.as_str() {
                 "question" => &self.config.skip_prompt,
-                "change" => &self.config.change_prompt,
+                "change" | "help_change" => &self.config.change_prompt,
+                "help" => self
+                    .config
+                    .help_prompt
+                    .as_deref()
+                    .unwrap_or(DEFAULT_HELP_PROMPT),
                 _ => &self.config.continue_prompt,
             };
             self.runs = self.runs.saturating_add(1);
             self.automatic = true;
-            self.instruction = Some(prompt.clone());
-            (self.phase.clone(), prompt.clone())
+            self.instruction = Some(prompt.to_owned());
+            (self.phase.clone(), prompt.to_owned())
         });
         self.phase = "working".into();
         result
@@ -197,21 +256,20 @@ impl Autopilot {
             self.automatic = false;
             return;
         }
-        if marker == Some("BLOCKED") {
-            self.stop("blocked");
-            return;
-        }
         if marker == Some("DONE") && config.strategy != Strategy::Always {
             self.stop("completed");
             return;
         }
-        let (progress, unfinished) = progress(events, &mut self.fingerprints);
+        let needs_help = config.follow_up && marker == Some("BLOCKED");
+        let (progress, unfinished) = progress(events, &mut self.fingerprints, !needs_help);
         self.stalls = if self.automatic && !progress {
             self.stalls.saturating_add(1)
         } else {
             0
         };
-        if config.guard && self.stalls >= config.stop_after {
+        if needs_help {
+            self.handle_help();
+        } else if config.guard && self.stalls >= config.stop_after {
             self.stop("stalled");
         } else if config.guard && self.stalls == config.change_after {
             self.schedule("change");
@@ -250,7 +308,7 @@ pub(crate) fn strip_status(text: &mut String) -> Option<&'static str> {
 
 // Compare observable results, never tool call IDs, timestamps or the fact
 // that another prompt ran. Retain only bounded local fingerprints.
-fn progress(events: &[AgentThreadEvent], history: &mut Vec<u64>) -> (bool, bool) {
+fn progress(events: &[AgentThreadEvent], history: &mut Vec<u64>, count_text: bool) -> (bool, bool) {
     let mut fresh = false;
     let mut evidence = false;
     let mut unfinished = false;
@@ -298,7 +356,8 @@ fn progress(events: &[AgentThreadEvent], history: &mut Vec<u64>) -> (bool, bool)
             }
         }
     }
-    if !evidence {
+    // Rewording a request for help isn't evidence of progress.
+    if !evidence && count_text {
         if let Some(text) = events
             .iter()
             .rev()
@@ -397,11 +456,13 @@ impl AppCore {
             }
             _ => Autopilot::new(config),
         };
-        let had_timer = pilot.due_at.is_some();
+        let was_pending = pilot.due_at.is_some() || pilot.waiting_for_help();
         if !pilot.config.enabled {
             pilot.stop("off");
         } else {
-            if pilot.due_at.is_some() {
+            if matches!(pilot.phase.as_str(), "help" | "help_change" | "help_wait") {
+                pilot.handle_help();
+            } else if pilot.due_at.is_some() {
                 if (pilot.phase == "question" && !pilot.config.skip_questions)
                     || (pilot.phase != "question" && !pilot.config.follow_up)
                 {
@@ -429,6 +490,9 @@ impl AppCore {
             }
         }
         self.save_pilot(id, &pilot).await?;
+        if pilot.config.active() && pilot.config.approval_mode != ApprovalMode::Ask {
+            self.apply_pilot_approvals(id, &pilot.config).await;
+        }
         if pilot.config.active() && pilot.config.skip_questions {
             if let Some(turn) = self.skip_pending_questions(id, &pilot.config.skip_prompt) {
                 if thread.status == TaskStatus::Review && !self.sessions.is_active(id).await {
@@ -440,7 +504,11 @@ impl AppCore {
                 }
             }
         }
-        if had_timer && pilot.due_at.is_none() && !self.sessions.is_active(id).await {
+        if was_pending
+            && pilot.due_at.is_none()
+            && !pilot.waiting_for_help()
+            && !self.sessions.is_active(id).await
+        {
             self.hold_queue(id, "Automatic continuation cancelled")
                 .await?;
         }
@@ -530,6 +598,6 @@ impl AppCore {
         self.save_pilot(id, &pilot).await?;
         self.events
             .publish(AppEvent::AgentThreadUpdated(thread.clone()));
-        Ok(pilot.due_at.is_some() || pilot.phase == "answer")
+        Ok(pilot.due_at.is_some() || pilot.phase == "answer" || pilot.waiting_for_help())
     }
 }

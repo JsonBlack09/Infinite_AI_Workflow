@@ -39,7 +39,7 @@ ${ignoredTargetFolders}
     "--target",
     target,
     "--out",
-    `${displayName}-${target}-${version}.vsix`,
+    `${displayName.replaceAll(" ", "-")}-${target}-${version}.vsix`,
     "--readme-path",
     // VS Code cannot show package-relative images on the extension details page.
     // Local builds have no published screenshots to link to.

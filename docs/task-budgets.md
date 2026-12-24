@@ -1,6 +1,6 @@
 # Graceful session task budgets
 
-OctoAI-Infinite task budgets are response-boundary targets for one session. They are
+Infinite AI Workflow task budgets are response-boundary targets for one session. They are
 designed to help an agent finish the highest-value work and leave a useful
 handoff, not to stop a provider at an exact token. The provider can finish one
 in-flight response after the target is crossed.
@@ -26,7 +26,7 @@ Codex's provider-owned five-hour limits are not selectable in this mode.
 
 Claude Code's official statusline can expose subscription windows for eligible
 Claude.ai subscribers after a response, but that data is a separate optional
-statusline channel rather than a dependable headless host contract. OctoAI-Infinite
+statusline channel rather than a dependable headless host contract. Infinite AI Workflow
 therefore does not offer Claude percentage budgets; Claude token targets remain
 available.
 
@@ -38,14 +38,14 @@ account reaches five percent.” The account window is provider-level, so other
 Codex activity on the same account can make a session stop early.
 
 Codex must report a usable 7-day quota window before a weekly-budgeted prompt
-is sent. If that telemetry is missing or malformed, OctoAI-Infinite fails closed and
+is sent. If that telemetry is missing or malformed, Infinite AI Workflow fails closed and
 pauses the session. A rolling window can decrease as older usage expires; that
 does not restore budget already consumed by the session.
 
 ## Graceful closeout
 
 Budgeted runs receive private launch guidance to prioritize valuable work and
-reserve capacity for validation and a concise status summary. OctoAI-Infinite sends
+reserve capacity for validation and a concise status summary. Infinite AI Workflow sends
 one private progress reminder at 50% and begins closeout with 15% remaining.
 For token targets, the closeout reserve is clamped to 4,000–20,000 tokens.
 For Codex weekly targets, it is 15% of the selected allocation.
@@ -53,7 +53,7 @@ For Codex weekly targets, it is 15% of the selected allocation.
 Closeout asks the agent to stop starting substantive work, safely finish the
 operation already in flight, run only the highest-value validation that fits,
 and report completed work, remaining work, blockers, and workspace state. When
-the target is reached, OctoAI-Infinite pauses the session, suppresses automatic
+the target is reached, Infinite AI Workflow pauses the session, suppresses automatic
 fallback and queued-turn draining, and does not spend a separate summary turn.
 The final response may therefore overshoot the configured target by one
 provider response.

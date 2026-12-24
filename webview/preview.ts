@@ -1,5 +1,16 @@
 /** Local fixture for visual QA. Never imported by the extension entry point. */
 import icon from "../media/icon.png";
+import { resolveLanguage } from "../src/languages";
+
+// The standalone Marketplace screenshot fixture also bundles this file without Vite.
+const catalogs = import.meta.env?.DEV
+  ? import.meta.glob<Record<string, string>>("../locales/*.json", { import: "default" })
+  : {};
+async function previewLanguage(preference: string) {
+  const language = resolveLanguage(preference, navigator.language);
+  const messages = await catalogs[`../locales/${language}.json`]?.();
+  emit({ type: "language", language, messages, auto: preference === "auto" });
+}
 import type { WorkbenchSnapshot, ProviderAccountStatus, AgentThread, AgentThreadEvent, ExtensionMessage } from "./src/types";
 document.getElementById("root")!.dataset.icon ??= icon;
 const params = new URLSearchParams(location.search);
@@ -34,7 +45,7 @@ let snapshot: WorkbenchSnapshot = {
   loadState: "ready",
   trusted: true, defaults: { agent: "codex", permission: "workspace_write", execution_backend: "host", model: null, reasoning: null, local_provider: null, local_base_url: null }, project: null,
   selectedThreadId: null, threads: [thread("session-one", "Improve the dashboard", "review"), thread("session-two", "Investigate authentication", "waiting_for_limit"), thread("session-three", "Add keyboard navigation", "running")],
-  repos: [{ id: "repo-one", name: "OctoAI-Infinite", project_id: "project-one", kind: "local", local_path: "C:/Development/OctoAI-Infinite", default_branch: "dev", remote_url: null, created_at: now, updated_at: now }], defaultRepoIds: ["repo-one"],
+  repos: [{ id: "repo-one", name: "Infinite AI Workflow", project_id: "project-one", kind: "local", local_path: "C:/Development/Infinite AI Workflow", default_branch: "dev", remote_url: null, created_at: now, updated_at: now }], defaultRepoIds: ["repo-one"],
   agents: ["codex", "claude_code"].map((kind) => ({ kind, installed: true, authenticated: true, version: "1.0", availability: "available", binary_path: null, reset_at: null, last_checked: now, usage: {
     five_hour: { used_percent: 36, percent_per_hour: 32, reset_at: new Date(Date.now() + 3 * 3600000).toISOString() },
     weekly: { used_percent: 24, percent_per_hour: 6, reset_at: new Date(Date.now() + 86400000 * 3).toISOString() },
@@ -100,6 +111,8 @@ const messages: any[] = [];
 let state: unknown = {};
 window.acquireVsCodeApi = () => ({ getState: () => state, setState: (next) => { state = next; }, postMessage: (raw) => {
   const message = raw as any; messages.push(message);
+  if (message.type === "setLanguage") return void previewLanguage(message.language);
+  if (message.type === "ready" && params.has("lang")) void previewLanguage(params.get("lang")!);
   if (message.type === "draftState" || message.type === "refreshAccountLimits") return;
   window.setTimeout(() => {
     if (message.type === "setModelSelection" && params.has("model-save-error")) {
@@ -119,7 +132,7 @@ window.acquireVsCodeApi = () => ({ getState: () => state, setState: (next) => { 
       snapshot.details = message.threadId ? { events: [ { id: "user-one", thread_id: message.threadId, turn_id: "turn-one", role: "user", kind: "message", text: "Can you improve the dashboard and make the account state clearer?", data: {}, ts: now }, { id: "assistant-one", thread_id: message.threadId, turn_id: "turn-one", role: "assistant", kind: "message", text: "I updated the dashboard with a quieter layout and clear account states.\n\n### What changed\n\n- Added an account switcher near the composer.\n- Kept account identity visible throughout the session.\n- Improved spacing, keyboard focus, and narrow panel layouts.\n\nYou can review the changes and choose which account to use for your next run.", data: {}, ts: now } ], activities: [], repos: [], turns: [], queued: [], cloudRuns: [], diff: null, approvals: [] } : null;
     }
     if (message.type === 'selectThread' && snapshot.details) {
-      snapshot.details.repos = [{ repo_id: "repo-one", repo_name: "OctoAI-Infinite", worktree_path: "C:/Development/OctoAI-Infinite", branch: "am/thread-preview", workspace_backend: "host" }] as any;
+      snapshot.details.repos = [{ repo_id: "repo-one", repo_name: "Infinite AI Workflow", worktree_path: "C:/Development/Infinite AI Workflow", branch: "am/thread-preview", workspace_backend: "host" }] as any;
       if (params.has("managed-review")) snapshot.details.repos[0].worktree_path = "C:/Development/.am/worktrees/preview";
       const toolEvents = [
         { id: 'call-read', thread_id: message.threadId, turn_id: 'turn-one', role: 'assistant', kind: 'tool_call', text: 'Read', data: { call_id: 'read', input: { file_path: 'src/accounts.tsx' } }, ts: now },
@@ -157,7 +170,7 @@ window.acquireVsCodeApi = () => ({ getState: () => state, setState: (next) => { 
     }
     if (message.type === "loadDiff" && snapshot.details) {
       snapshot.details.diffState = "ready";
-      snapshot.details.diff = { repos: [{ repo_id: "repo-one", repo_name: "OctoAI-Infinite", remote_url: null, branch: "am/thread-preview", base_ref: "dev", head_ref: "HEAD", worktree_path: "C:/Development/OctoAI-Infinite", files: [{ path: "src/accounts.tsx", status: "modified", additions: 2, deletions: 1 }], patch: "diff --git a/src/accounts.tsx b/src/accounts.tsx\n--- a/src/accounts.tsx\n+++ b/src/accounts.tsx\n@@ -1,2 +1,3 @@\n export function accounts() {\n-  return profiles;\n+  const identities = uniqueAccountChoices(profiles);\n+  return identities;\n" }] };
+      snapshot.details.diff = { repos: [{ repo_id: "repo-one", repo_name: "Infinite AI Workflow", remote_url: null, branch: "am/thread-preview", base_ref: "dev", head_ref: "HEAD", worktree_path: "C:/Development/Infinite AI Workflow", files: [{ path: "src/accounts.tsx", status: "modified", additions: 2, deletions: 1 }], patch: "diff --git a/src/accounts.tsx b/src/accounts.tsx\n--- a/src/accounts.tsx\n+++ b/src/accounts.tsx\n@@ -1,2 +1,3 @@\n export function accounts() {\n-  return profiles;\n+  const identities = uniqueAccountChoices(profiles);\n+  return identities;\n" }] };
     }
     if (message.type === "loadDiff" && snapshot.details?.diff && params.has("managed-review")) snapshot.details.diff.repos[0].worktree_path = "C:/Development/.am/worktrees/preview";
     if (message.type === "loadDiff" && snapshot.details?.diff && params.has("empty-review")) { snapshot.details.diff.repos[0].files = []; snapshot.details.diff.repos[0].patch = ""; }

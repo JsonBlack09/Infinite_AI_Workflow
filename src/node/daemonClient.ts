@@ -445,6 +445,12 @@ export class DaemonClient extends EventEmitter implements DaemonApi {
     );
   }
 
+  async changeTurnPermission(threadId: string, turnId: string, permission: Parameters<DaemonApi["changeTurnPermission"]>[2]) {
+    expectUnit(await this.requestRaw(variant("change_turn_permission", {
+      thread_id: threadId, turn_id: turnId, permission,
+    })));
+  }
+
   async sendThreadMessage(
     threadId: string,
     agent: Parameters<DaemonApi["sendThreadMessage"]>[1],

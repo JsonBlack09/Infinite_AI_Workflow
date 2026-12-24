@@ -1,3 +1,5 @@
+import { getLanguage, t } from "../../src/i18n";
+import { direction } from "../../src/languages";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as Context from "@radix-ui/react-context-menu";
 import { Fragment, useState } from "react";
@@ -5,11 +7,11 @@ import { Icon } from "./icons";
 import type { ComponentProps, ReactNode } from "react";
 
 /** The desktop's menu primitive: collision-aware placement and native key handling. */
-export function ActionMenu(props: { trigger: ReactNode; children: ReactNode; open?: boolean; onOpenChange?(open: boolean): void; side?: "top" | "bottom" | "left"; align?: "start" | "end"; label: string; className?: string }) {
-  return <Dropdown.Root open={props.open} onOpenChange={props.onOpenChange} modal={false}>
+export function ActionMenu(props: { trigger: ReactNode; children: ReactNode; open?: boolean; onOpenChange?(open: boolean): void; side?: "top" | "bottom" | "left"; align?: "start" | "end"; fixedSide?: boolean; label: string; className?: string }) {
+  return <Dropdown.Root dir={direction(getLanguage())} open={props.open} onOpenChange={props.onOpenChange} modal={false}>
     <Dropdown.Trigger asChild>{props.trigger}</Dropdown.Trigger>
     <Dropdown.Portal>
-      <Dropdown.Content className={`action-menu ${props.className ?? ""}`} aria-label={props.label} side={props.side ?? "bottom"} align={props.align ?? "end"} sideOffset={6} collisionPadding={12}>
+      <Dropdown.Content className={`action-menu ${props.className ?? ""}`} aria-label={props.label} side={props.side ?? "bottom"} align={props.align ?? "end"} sideOffset={6} collisionPadding={12} avoidCollisions={!props.fixedSide}>
         {props.children}
       </Dropdown.Content>
     </Dropdown.Portal>
@@ -28,7 +30,7 @@ export function RowActions({ actions, context = false }: { actions: RowAction[];
   return <>{actions.map((action) => <Fragment key={action.label}>{action.separated && <Separator className="action-menu-separator" />}<Item disabled={action.disabled} onSelect={action.onSelect} className={`action-menu-item${action.danger ? " danger-text" : ""}`}>{action.icon}{action.label}</Item></Fragment>)}</>;
 }
 export function ContextActions({ actions, children, address }: { actions: RowAction[]; children: ReactNode; address?: string }) {
-  return <Context.Root modal={false}>
+  return <Context.Root dir={direction(getLanguage())} modal={false}>
     <Context.Trigger asChild>{children}</Context.Trigger>
     <Context.Portal>
       <Context.Content className="action-menu" collisionPadding={12}>
@@ -50,8 +52,8 @@ export function ChoiceSelect({ label, value, options, onChange, disabled = false
   const selected = options.find((option) => option.value === value);
   const matches = options.filter((option) => option.label.toLowerCase().includes(query.trim().toLowerCase()));
   return <ActionMenu label={label} open={open} onOpenChange={(next) => { setOpen(next); if (!next) setQuery(""); }} align="start" className="choice-menu" trigger={<button type="button" className="choice-select" aria-label={label} disabled={disabled}><span>{selected?.label ?? value}</span><Icon name="caret" /></button>}>
-    {searchable && <div className="choice-search"><Icon name="search" /><input aria-label={`Search ${label.toLowerCase()}`} placeholder="Search models" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key !== "Escape" && event.key !== "Tab" && event.key !== "ArrowDown" && event.key !== "ArrowUp") event.stopPropagation(); }} /></div>}
+    {searchable && <div className="choice-search"><Icon name="search" /><input aria-label={t("Search {0}", label.toLowerCase())} placeholder={t("Search models")} value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key !== "Escape" && event.key !== "Tab" && event.key !== "ArrowDown" && event.key !== "ArrowUp") event.stopPropagation(); }} /></div>}
     {matches.map((option) => <MenuItem role="menuitemradio" aria-checked={option.value === value} key={option.value} onSelect={() => onChange(option.value)}><span>{option.label}</span>{option.value === value && <Icon name="check" />}</MenuItem>)}
-    {!matches.length && <p className="menu-empty">No matching models</p>}
+    {!matches.length && <p className="menu-empty">{t("No matching models")}</p>}
   </ActionMenu>;
 }

@@ -1,49 +1,71 @@
-# OctoAI-Infinite
+# Infinite AI Workflow
 
-Run **Codex** and **Claude Code** in VS Code. Give each task its own editor
-tab, organize local sessions by project and review file changes alongside the
-conversation. If an account reaches a limit, OctoAI-Infinite can continue the task
-in the same tab with another account.
+**Any AI. Hit a limit? Auto-switch.**
 
-By **JsonBlack Oleg Y.** · [Installation](#install) · [Build a VSIX](#development) ·
-[Русский](README.ru.md) · [MIT license](LICENSE)
+Chat with local and cloud models in VS Code. Turn on **Auto-switch accounts**
+for Codex or Claude Code. When one account reaches its limit, Infinite AI
+Workflow can switch to another available account and continue the task in
+the same tab. If all accounts are at their limits, the task can wait for
+the next reset. Provider limits and charges still apply.
 
-![OctoAI-Infinite workbench with a task continuing from Codex to Claude](media/marketplace-workbench.png)
+Open a tab for each task, search your conversations and review changes
+alongside the code. Choose a connection in **Settings → Providers**.
+
+By **JsonBlack Oleg Y.** · [GitHub repository](https://github.com/JsonBlack09/Infinite_AI_Workflow) ·
+[Installation](#install) · [Build a VSIX](#development) ·
+[MIT license](LICENSE) · [Donate via Tribute](https://web.tribute.tg/d/Xmp)
+
+**Help us find bugs.** Try Infinite AI Workflow in your day-to-day work.
+If something goes wrong, [report it in GitHub Issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues).
+Include the steps to reproduce it, what you expected and what happened instead.
+Remove private code and credentials before posting.
+
+## Choose a connection
+
+| What you want to do | What to connect | How it works |
+| --- | --- | --- |
+| Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
+| Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
+| Run a coding task with a queue and account switching | Codex CLI or Claude Code | Choose a folder, model and access level. Review diffs, set a budget and optionally continue with another account when you reach a limit. |
+
+Text chats work without Codex or Claude Code. For a custom API, choose
+OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.
+Check the endpoint before entering a key. Provider charges may apply.
+
+![Infinite AI Workflow workbench with a task continuing from Codex to Claude](media/marketplace-workbench.png)
 
 *Example project in VS Code. Codex reaches its limit while adding CSV export.
 Claude Code continues on the same files and reports the test results.*
 
-## Keep your work moving
+## Continue a Codex or Claude Code task
 
-Start with one signed-in provider. To enable automatic switching, add another
-account under **Settings → Accounts** and turn on **Auto-switch accounts**
-in the chat's agent menu.
+Start with one signed-in account. For automatic switching, add another
+under **Settings → Accounts** and enable **Auto-switch accounts**
+in the chat’s agent menu.
 
 - **Continue in the same tab.** The next agent works on the same files with
   a summary of the task. Earlier conversations remain in history.
 - **Choose how accounts rotate.** Follow your account order or prefer the
   available account with the highest percentage of weekly quota left.
 - **Wait for recovery and resume automatically.** If no fallback agent is
-  ready, OctoAI-Infinite can wait for the provider's reset, resume the task when it is
+  ready, Infinite AI Workflow can wait for the provider's reset, resume the task when it is
   available again, and switch back to the original provider when configured.
-- **Keep every transition reviewable.** Durable transcripts, queued turns,
-  checkpoints, managed worktrees, diffs, and approval state stay attached to
-  the same task as it moves between agents and execution environments.
+- Review earlier parts of the conversation in the sidebar. Your draft,
+  queued requests and working files stay with the task.
 
-## What OctoAI-Infinite provides
+## What Infinite AI Workflow provides
 
-### One workbench for Claude Code and Codex
+### Codex and Claude Code sessions
 
-OctoAI-Infinite puts both supported agent CLIs behind one VS Code workbench. Choose
-the preferred agent for each new session, keep separate session history, and
-switch between sessions without losing their transcripts or repository state.
+Choose a preferred agent for each new session and switch between sessions
+without losing their transcripts or repository state.
 
 - **Claude Code** runs through its headless CLI adapter, including its plan-style
   read-only workflow.
 - **Codex** runs through its app-server adapter, including live in-workbench
   approval cards for commands, file changes, and other tool actions.
 
-OctoAI-Infinite also passes through provider-owned skills, plugins, MCP servers, and
+Infinite AI Workflow also passes through provider-owned skills, plugins, MCP servers, and
 Codex apps/connectors when they are available in the selected provider profile.
 Open the menu of a signed-in account and choose **Open terminal** to manage that profile with
 the provider's own plugin or MCP commands.
@@ -53,10 +75,11 @@ matrix, account-isolation behavior, and safety invariants.
 - Agent events are normalized into the same transcript so status changes,
   rate limits, handoffs, approvals, and results remain readable.
 
-### Persistent sessions and task history
+### Chat history and navigation
 
-Open **Session Manager** in the sidebar. Select **Local** to choose a project,
-**New session** to start a chat, or **New group** to organize related chats.
+Open **Session Manager** in the sidebar. **Local** and **Cloud** switch
+the list of chats. The folder button beside **New session** opens a chat
+in a different folder. **New group** organizes related chats.
 Search by title or request, or use **Active** to find running and waiting tasks.
 The extension names each new chat locally from your first meaningful request.
 If you start with a greeting, it waits for a description of the task.
@@ -73,7 +96,7 @@ latest reply.
 Chat renders Markdown in live replies and saved sessions. Wide tables
 scroll horizontally. Use the top-right button to copy one code block or
 table. **Copy** below the message preserves the full Markdown source.
-Local file links open in VS Code. Trusted chat folders and OctoAI screenshot folders
+Local file links open in VS Code. Trusted chat folders and Infinite AI Workflow screenshot folders
 support inline PNG, JPEG, GIF and WebP previews up to 5 MiB. Remote images
 appear as links so opening a chat does not contact external image hosts.
 Right-click a link to see its address and choose **Copy link** or **Copy link text**.
@@ -84,16 +107,17 @@ Sessions are stored locally and can be resumed later. Each session keeps its
 objective, selected agent, model settings, permission posture, repository
 assignment, progress, provider session identifiers, and transcript.
 
-You can:
-
 - Open independent chats in separate editor tabs from the sidebar.
 - Switch chats without losing unsent text, attachments, or edits. Use **Drafts**
-  to find chats with unfinished messages. Each OctoAI-Infinite view keeps its
+  to find chats with unfinished messages. Each Infinite AI Workflow view keeps its
   drafts in memory until you close or reload it.
 - If sending fails, return to the original chat to recover the message. If
   you already started another message, **Restore message** appends the unsent
   text and files to your current draft.
-- Use **Queue** below the composer to defer new requests while a local agent
+
+### Working with Codex and Claude Code
+
+- Use **Queue** below the composer to defer new requests while the agent
   works. Enter and Alt+Enter swap between live input and queueing. With an
   empty, idle chat both send immediately. If live input is unavailable, choose
   **Queue** or **Stop and send**. Check uncertain delivery before resending.
@@ -106,8 +130,17 @@ You can:
   **Continue**. For questions attached to Codex messages, the reply steers
   the running turn or continues the same chat after completion. The sidebar
   marks chats waiting for your answer with a **?** and keeps them in **Active**.
-- **Autopilot** below the composer can handle questions, continue after
-  replies, or do both. Open the gear to edit the prompts and limits or save
+- **Autopilot** follows built-in rules and your settings to send messages
+  to the model you selected. It uses no additional AI models. It can answer
+  question forms with your instructions, request another step after replies,
+  or do both. Hover over **Autopilot** to see how it handles the **CONTINUE**,
+  **DONE** and **BLOCKED** signals at the end of a reply. The tooltip also
+  explains how question forms and permission requests work during a task.
+  For **BLOCKED**, choose **Continue without me**
+  (the default) or **Wait for my reply**. Both keep Autopilot enabled.
+  Open the gear below the composer and hover
+  over a **?** or focus it with Tab for an example. Click to keep the hint
+  open and press Escape to dismiss it. Edit the messages and limits or save
   a profile for this workspace. **Night** uses the next 08:00 local time
   and can prevent idle sleep on Windows. Automatic turns use provider quota.
   **Stop** cancels the countdown and turns off Autopilot for this chat.
@@ -116,12 +149,51 @@ You can:
 - Edit and resend a previous message. The corrected request replaces that
   message and the conversation that followed it. Canceling the edit restores
   your earlier draft.
-- Organize longer tasks with plans, work nodes, handoffs, and durable progress
-  markers.
 
-### Working folders
+### Additional providers
 
-Choose **Local** to start a chat in any folder, including an empty one.
+Open **Settings → Providers** or **Cloud → New session**.
+
+- **Sign in with an account** includes Codex, Claude Code and three ACP
+  agents. Install Google Antigravity, Mistral Vibe or Kimi Code, choose
+  **Sign in** and follow the instructions in the VS Code terminal.
+  Select **New chat** to work in a trusted local folder inside Infinite AI Workflow.
+  The agent controls file and command access. Infinite AI Workflow handles permission
+  requests, question forms and Autopilot. Restarting VS Code pauses ACP
+  automation. Account rotation is available for Codex and Claude Code.
+- For text chats, sign in to OpenRouter or Hugging Face in a local VS Code
+  window using your browser. If automatic registration fails, enter a public
+  Hugging Face client ID under **Advanced**. **Find VS Code models** lists
+  accessible models including GitHub Copilot.
+- **Local models** checks Ollama and LM Studio on ports 11434 and 1234.
+  Choose **Other local server** to enter a different URL.
+
+Under **API**, pick a preset,
+check the API domain, enter the key for that service and select or type a
+model ID. **Save and start chat** opens a new Infinite AI Workflow tab. **Custom API**
+supports OpenAI Chat Completions, Responses and Anthropic Messages.
+
+Text chats send the conversation to the chosen model and may use a separate
+API quota. They have no file or command tools. API keys and browser tokens go in
+VS Code SecretStorage. Connections and keys are excluded from settings exports.
+Localhost API chats appear in **Local**. Other API and VS Code model chats
+appear in **Cloud**. Their history is saved locally per workspace.
+
+In agent chats, **Autopilot → Permission requests** defaults to **Ask me**. You can decline
+requests automatically or approve verified reads and edits of existing
+project files. New and pending requests follow the saved rule while
+Autopilot is on. The rule only applies when the agent asks for permission. With ACP, Autopilot
+can answer a single free-text field. You answer forms with several fields or
+fixed choices.
+
+With the Claude Code extension installed and signed in, **Refresh Claude Code
+chats** requests the cloud session list. Open a row to read its text inside
+Infinite AI Workflow. This depends on the installed Claude CLI version and account access.
+Switching lists never uploads a project or starts a cloud task.
+
+### Working folders for Codex and Claude Code
+
+Use the folder button beside **New session** to start in any folder, including an empty one.
 In a new chat, click the folder icon and select a recent folder or **Browse…**.
 Once the agent has started, selecting another folder opens a separate chat.
 The original tab keeps its working directory, task and draft. Selecting a
@@ -159,7 +231,7 @@ active providers. Codex is queried through its live app-server catalog; Claude
 Code aliases, CLI help, user allowlists, environment overrides, and settings are
 merged with a current fallback catalog. Latest-tracking Claude aliases remain
 available alongside exact versioned IDs. If a selected model does not support
-the current reasoning choice, OctoAI-Infinite repairs the choice to a supported value.
+the current reasoning choice, Infinite AI Workflow repairs the choice to a supported value.
 
 ### Automatic account switching
 
@@ -174,7 +246,7 @@ and strategy changes. Select **Auto** again to choose afresh on the next message
   it takes the next available account and wraps around to the beginning.
 - **Balance limits** (default for new chats) compares the percentage of weekly
   quota left on each available account. For example, 75% wins over 40%. Ties follow
-  circular order. OctoAI-Infinite uses the latest available readings and falls back
+  circular order. Infinite AI Workflow uses the latest available readings and falls back
   to circular order if no candidate reports a weekly quota.
 
 Unavailable accounts are skipped even when they have weekly quota left.
@@ -187,14 +259,14 @@ An automatic switch starts a fresh conversation in the same editor tab.
 The new agent uses the same working files. Once work has started, the
 original request and its attachments serve as background requirements.
 The agent continues from the first unfinished step. Queued requests wait
-for the current task to finish. If the provider stopped before work began, OctoAI-Infinite
+for the current task to finish. If the provider stopped before work began, Infinite AI Workflow
 retries the full request. Your unsent
 draft stays in the composer. The sidebar shows earlier parts under the
 current chat, newest first. Click the chevron to fold the list.
 Sidebar search also finds folded parts. Click
 **Open current chat** at the bottom of any earlier part to return.
 
-OctoAI-Infinite resumes a compatible provider session when possible. A fresh
+Infinite AI Workflow resumes a compatible provider session when possible. A fresh
 session receives a bounded summary that can include the objective, recent
 user instructions, decisions, open questions, plan steps, recent replies,
 changed files, public answers to clarification forms and check results.
@@ -204,14 +276,13 @@ marked secret on question forms are excluded.
 
 ### Multiple subscription accounts
 
-In **Account & Usage**, the bars below **Email** show the remaining five-hour
+In **Account & usage**, the bars below the account name show the remaining five-hour
 and weekly quotas for the selected chat's account. Each bar includes the reset
-time when available. Choose **View details** to compare accounts.
+time when available. Choose **All accounts** to compare accounts.
 
-**Continuous work** estimates the time until the first unavoidable pause at
-the current pace. **Pause** shows how long you'll wait and **Work** shows
-how much uninterrupted time follows. Expand the confidence row for local
-times, active chats, quota consumption and forecast checks. The estimate
+**Until a quota pause** estimates how much work remains at the current pace.
+**Expected pause** shows how long you'll wait. Expand the forecast for local
+times, the next stretch of work, confidence and calculation details. The estimate
 updates as newly connected accounts report their quotas and limits reset.
 With automatic switching enabled, it follows the rotation
 strategy across distinct signed-in accounts of the same provider. A pinned
@@ -228,7 +299,7 @@ changes and prediction errors. It contains no messages. A weighted trend
 and exponential smoothing estimate each window separately. The extension
 compares predictions with later usage to adjust the rate. **High** requires
 at least an hour of active measurements and consistent accuracy. After
-eight checks for each relevant rate, **Range** shows how past errors
+eight checks for each relevant rate, **Time before pause** shows how past errors
 would affect the estimate when the difference exceeds a minute. It is
 an indication of variability. The forecast stops at one week and excludes
 paid credits.
@@ -236,21 +307,21 @@ paid credits.
 Add Codex and Claude subscription accounts in **Settings → Accounts**.
 In the chat's account menu, expand **At limit** for the accounts waiting
 on quota, sorted by when they can work again.
-OctoAI-Infinite tracks limits separately. If every account is exhausted, it can
+Infinite AI Workflow tracks limits separately. If every account is exhausted, it can
 wait for the earliest known reset and resume when access returns.
 
 ![Example accounts with short-term and weekly limits in VS Code](media/marketplace-accounts.png)
 
 Each Codex account uses its own `CODEX_HOME`; each Claude account uses its own
 `CLAUDE_CONFIG_DIR`. Claude setup tokens are stored in the operating system's
-credential vault, never in OctoAI-Infinite's policy, database, repository, or
+credential vault, never in Infinite AI Workflow's policy, database, repository, or
 transcript.
 
 Earned Codex usage-reset credits are disabled for every account by default.
 Enabling them requires a per-account confirmation, uses Codex's supported
 app-server redemption method with an idempotency key, and does not purchase
-credits. OctoAI-Infinite disables Claude fast mode for pooled runs; Claude extra usage
-remains an account-level provider setting and is not enabled by OctoAI-Infinite.
+credits. Infinite AI Workflow disables Claude fast mode for pooled runs; Claude extra usage
+remains an account-level provider setting and is not enabled by Infinite AI Workflow.
 
 Account pools are intended only for accounts the user owns and is authorized
 to use. Provider plan eligibility, concurrent-use rules, and subscription terms
@@ -259,7 +330,7 @@ remain controlled by the provider.
 ### Graceful session task budgets
 
 Set a budget for each task or session from the composer gauge. You can choose no
-limit, a token target, or a percentage of your provider's weekly limit. Pick a
+limit, a token target, or a percentage of a Codex account’s weekly limit. Pick a
 preset such as 1%, 2%, 5%, or 10%, or type your own value.
 
 Budgets count follow-up turns, wrap up near the target, and pause cleanly
@@ -270,13 +341,14 @@ for the provider matrix and percentage-window semantics.
 
 ### Execution availability
 
-This build runs the agent CLIs on the host. Cloud continuity, LAN
-collaboration, Docker Sandbox, and Ollama or LM Studio model targets are
-disabled. Their saved settings are retained.
+Agent programs run on the host. Ollama and LM Studio are available for
+text chats. Automatic fallback to a local model, cloud handoff, LAN
+collaboration and Docker Sandbox are disabled in this build. Saved settings
+for those features are retained.
 
 ### Slash commands
 
-Type `/` in the composer to search OctoAI-Infinite's built-in command picker. These
+In a Codex or Claude Code chat, type `/` in the composer to search Infinite AI Workflow's built-in command picker. These
 commands become structured agent actions with the appropriate permission and
 review behavior:
 
@@ -293,50 +365,77 @@ review behavior:
 | `/simplify <scope>` | Simplify changed code and verify the result. |
 | `/run <request>` | Build, launch, and observe the app. |
 | `/verify <request>` | Verify behavior with tests, builds, or runtime checks. |
-| `/diff` | Open the current OctoAI-Infinite changes view. |
+| `/diff` | Open the current Infinite AI Workflow changes view. |
 | `/status` | Show the active run configuration. |
 | `/new` | Start a fresh session. |
 | `/resume` | Open session history. |
 | `/stop` | Stop the active run. |
-| `/settings` | Open OctoAI-Infinite settings. |
-| `/help` | List supported OctoAI-Infinite commands. |
+| `/settings` | Open Infinite AI Workflow settings. |
+| `/help` | List supported Infinite AI Workflow commands. |
 
 Aliases include `/code-review`, `/permission`, `/reasoning`, `/clear`,
 `/reset`, `/history`, and `/config`.
 
 ## Requirements
 
-For users:
-
-- VS Code 1.99 or newer.
-- At least one supported provider CLI, installed and authenticated:
-  - [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview)
-  - [Codex CLI](https://github.com/openai/codex)
-- A trusted VS Code workspace for repository access and local agent execution.
+- VS Code 1.99 or newer and a trusted workspace.
+- For text chat, a running local model server, an accessible VS Code model
+  or a supported API connection.
+- For project work, install and sign in to the chosen agent. Options include
+  [Claude Code](https://code.claude.com/docs/en/setup),
+  [Codex CLI](https://github.com/openai/codex) and the ACP programs above.
 
 Node.js 20 or newer is required for development and packaging, but is not a
 runtime requirement for users installing a published extension.
 
 ## Install
 
-Install the OctoAI-Infinite package for your platform. VS Code registers it as
-`Darklight.octoai-infinite`. When upgrading from 0.7.x, finish active tasks,
-disable or uninstall the old extension and restart all VS Code windows after
-installation. Both versions use the same commands and `multiagent.*` settings.
+Download the [latest Infinite AI Workflow release](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest)
+for your platform. In VS Code, choose **Extensions → … → Install from VSIX…**
+and select the downloaded file. Reload the window if prompted.
+VS Code keeps the extension ID `Darklight.octoai-infinite`.
+When upgrading from 0.7.x, finish active tasks,
+disable the old extension and restart all VS Code windows after installation.
+Keep the old extension installed while its data directory is in use.
 Keep the previous data directory in place for existing chats and account profiles.
 
 ```sh
-code --install-extension ./OctoAI-Infinite-<target>-<version>.vsix
+code --install-extension ./Infinite-AI-Workflow-<target>-<version>.vsix
 ```
 
-After installation, open the OctoAI-Infinite icon in the Activity Bar or run
-**OctoAI-Infinite: Open Chat** from the Command Palette. Select an agent,
-choose the permission level and working folder,
-and start a session.
+After installation, open the Infinite AI Workflow icon in the Activity Bar or run
+**Infinite AI Workflow: Open Chat** from the Command Palette. In **☰ → Open
+Settings → Providers**, connect a model or sign in to a project agent.
+For Codex and Claude Code, choose a working folder and access level before
+sending the first request.
+
+### Transfer accounts and settings
+
+Open **☰** beside **Autopilot** or use the Command Palette in a trusted
+workspace. Choose **Export Accounts and Settings…**. In the dialog, select
+individual accounts, provider and model defaults, switching rules and saved
+Autopilot profiles. Choose a password-protected `.octoai`
+file or readable JSON. Account labels may contain email addresses. Autopilot
+profiles include saved prompts. Keep the password separately.
+
+**Import Accounts and Settings…** previews new accounts and changes to
+user settings. Existing accounts keep their order and preferences. New
+accounts retain their relative order, provider, sign-in method, enabled
+state and reset credit preference. New Autopilot profiles start disabled
+in the current workspace. JSON exports from 0.9.1 still work. Sign in
+through **Manage Accounts** on the destination device. Credentials and
+chats are excluded.
+
+### Export a chat
+
+Choose **⋯ → Export Chat…** on the conversation row. For a chat with
+multiple parts, select the entire conversation or just that part. Markdown
+and JSON exports include saved messages, answers, timestamps and attachment
+names. They omit attachment contents and tool logs.
 
 ## Permissions and safety
 
-OctoAI-Infinite keeps its daemon on a loopback-only authenticated socket. The bundled
+Infinite AI Workflow keeps its daemon on a loopback-only authenticated socket. The bundled
 `am-daemon` process owns the SQLite database, agent subprocesses, worktrees,
 and local JSON-RPC transport.
 
@@ -347,6 +446,12 @@ Permission choices are explicit:
   safeguards.
 - **Full access** opts into the provider's full-automation mode.
 
+Changing the access selector or using `/permissions` during a local Codex
+or Claude Code task interrupts the current step. Infinite AI Workflow resumes the same
+provider session with the selected permissions. The queue stays in place.
+Continuation may consume quota. Earlier actions are not undone. If the
+provider cannot resume the session, check the chat before continuing.
+
 Codex can show live approval cards for individual actions in the workbench.
 Claude Code's headless CLI uses non-interactive permissions. Review the
 provider's permissions before enabling **Full access**.
@@ -356,8 +461,8 @@ provider's permissions before enabling **Full access**.
 Clone the repository and install the locked dependency set:
 
 ```sh
-git clone https://github.com/JsonBlack09/OctoAI-Infinite.git
-cd OctoAI-Infinite
+git clone https://github.com/JsonBlack09/Infinite_AI_Workflow.git
+cd Infinite_AI_Workflow
 npm ci
 ```
 
@@ -399,7 +504,8 @@ cargo test -p am-daemon --test live_approval -- --ignored --nocapture --test-thr
 ## Architecture
 
 ```text
-VS Code extension
+VS Code extension ---- text chats (VS Code models, local and remote APIs)
+        |         +--- local ACP programs and Claude cloud history reader
         |
         | authenticated local JSON-RPC
         v
@@ -426,7 +532,7 @@ The repository is intentionally split into small Rust crates:
 ```text
 src/                 Extension host and daemon client
 webview/             React workbench UI
-landing/             OctoAI-Infinite project website
+landing/             Infinite AI Workflow project website
 crates/              Rust daemon workspace
 media/               Extension icons and product preview
 scripts/             Build, packaging, and daemon lifecycle helpers
@@ -434,26 +540,34 @@ scripts/             Build, packaging, and daemon lifecycle helpers
 
 ## Configuration
 
-OctoAI-Infinite's settings are available through **OctoAI-Infinite: Open Settings** or VS
-Code settings search. Important groups include:
+Open **☰ → Open Settings** next to Autopilot. The dialog contains General,
+Accounts, Providers, and Models & limits. The Command Palette opens the same
+dialog.
 
-- `multiagent.defaultAgent` plus `multiagent.claude.model` / `.reasoning` and
-  `multiagent.codex.model` / `.reasoning` for provider-specific run and switch
+English is the default. Click the globe beside the composer to open the
+list of 36 language options, or go to **Settings → General → Interface language**.
+Choose **Follow VS Code** to match the editor. Changes apply immediately
+to open chats and the sidebar. The Command Palette and VS Code settings
+always use the editor’s language.
+
+- `octoaiInfinite.language` stores the selected language. Use `auto` to follow VS Code.
+- `octoaiInfinite.defaultAgent` plus `octoaiInfinite.claude.model` / `.reasoning` and
+  `octoaiInfinite.codex.model` / `.reasoning` for provider-specific run and switch
   profiles. The older shared defaults remain compatible with existing installs.
-- `multiagent.defaultPermission` for the default permission level.
-- `multiagent.autoSwitchOnLimit`, `switchBackOnRecovery`, and fallback priority
+- `octoaiInfinite.defaultPermission` for the default permission level.
+- `octoaiInfinite.autoSwitchOnLimit`, `switchBackOnRecovery`, and fallback priority
   for provider fallback behavior.
-- `multiagent.daemonPath` to use a custom daemon binary during development.
+- `octoaiInfinite.daemonPath` to use a custom daemon binary during development.
 
 ## Troubleshooting
 
 - If the extension cannot find a daemon, run the target-specific build and copy
-  commands above, or set `multiagent.daemonPath`.
+  commands above, or set `octoaiInfinite.daemonPath`.
 - If an agent is unavailable, install its CLI and authenticate it in the same
   environment used by VS Code.
 - Repository and local CLI features require a trusted workspace; Restricted Mode
   intentionally limits them.
-- Use the `OctoAI-Infinite` output channel for daemon startup, authentication, and
+- Use the `Infinite AI Workflow` output channel for daemon startup, authentication, and
   subprocess diagnostics.
 - For support questions, see [SUPPORT.md](SUPPORT.md). For security reports,
   see [SECURITY.md](SECURITY.md).
@@ -467,7 +581,7 @@ platform-specific packaging notes.
 ## License
 
 The [MIT license](LICENSE) permits commercial use, modification and redistribution
-of OctoAI-Infinite. Include both copyright notices and the MIT permission notice
+of Infinite AI Workflow. Include both copyright notices and the MIT permission notice
 with copies or substantial portions of the software.
 
 See [NOTICE.md](NOTICE.md) for third-party credits and [PUBLISHING.md](PUBLISHING.md)

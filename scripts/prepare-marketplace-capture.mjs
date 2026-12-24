@@ -12,6 +12,7 @@ await fs.mkdir(target, { recursive: true });
 const manifest = JSON.parse(await fs.readFile(path.join(repo, 'package.json'), 'utf8'));
 manifest.activationEvents = ['onStartupFinished'];
 await fs.writeFile(path.join(target, 'package.json'), JSON.stringify(manifest, null, 2));
+await fs.copyFile(path.join(repo, 'package.nls.json'), path.join(target, 'package.nls.json'));
 await fs.cp(path.join(repo, 'media'), path.join(target, 'media'), { recursive: true });
 await viteBuild({ configFile: path.join(repo, 'webview/vite.config.ts'), build: { outDir: path.join(target, 'dist/webview') } });
 await esbuild({
@@ -39,7 +40,7 @@ await esbuild({
       const provider = new WorkbenchWebviewProvider(context, controller, { appendLine: console.log });
       context.subscriptions.push(provider,
         vscode.window.registerWebviewViewProvider('multiagent.workbench', provider),
-        vscode.commands.registerCommand('multiagent.openWorkbench', () => provider.openPanel()));
+        vscode.commands.registerCommand('octoaiInfinite.openWorkbench', () => provider.openPanel()));
       const project = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.joinPath(context.extensionUri, '..', 'acme-web');
       const source = vscode.Uri.joinPath(project, 'src', 'orders', 'export.ts');
       await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(source), { viewColumn: vscode.ViewColumn.One });

@@ -14,7 +14,7 @@ pub struct CollaborationAgentCapability {
     pub version: Option<String>,
 }
 
-/// An OctoAI-Infinite installation paired with the coordinator.
+/// An Infinite AI Workflow installation paired with the coordinator.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CollaborationDevice {
     pub id: String,

@@ -369,6 +369,7 @@ async fn run_turn(
                 .await
             {
                 Ok(value) => value,
+                Err(error) if prior.require_resume => return Err(error),
                 Err(_) => {
                     fallback_context = prior.fallback_context.as_deref();
                     rpc.request("thread/start", thread_start_params(spec))
@@ -388,11 +389,23 @@ async fn run_turn(
         .and_then(Value::as_str)
         .ok_or_else(|| "codex app-server returned no thread id".to_string())?
         .to_string();
-    let _ = events_tx
-        .send(NormalizedEvent::SessionStarted {
-            session_id: thread_id.clone(),
-        })
-        .await;
+    if let Some(prior) = resume.filter(|prior| prior.require_resume) {
+        if prior.agent_session_id != thread_id {
+            return Err("Codex could not resume the same chat.".into());
+        }
+        let sandbox = &thread_value["sandbox"]["type"];
+        // On Windows a thread can default to readOnly even when turn/start
+        // accepts our explicit workspaceWrite policy. Only allow that narrower
+        // default, and wait for the actual turn to start before confirming.
+        let workspace_override = cfg!(windows)
+            && spec.permission == PermissionPolicy::WorkspaceWrite
+            && sandbox == "readOnly";
+        if (!workspace_override && *sandbox != turn_sandbox_policy(spec)["type"])
+            || thread_value["approvalPolicy"] != approval_policy(spec.permission)
+        {
+            return Err("Codex did not accept the requested permissions.".into());
+        }
+    }
 
     let requires_weekly_quota = matches!(
         spec.policy
@@ -419,6 +432,17 @@ async fn run_turn(
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string();
+    if resume.is_some_and(|prior| prior.require_resume)
+        && (turn_id.is_empty() || turn["turn"]["status"] != "inProgress")
+    {
+        return Err("Codex did not start the turn with the requested permissions.".into());
+    }
+    // An open thread alone doesn't mean Codex accepted the turn policy.
+    let _ = events_tx
+        .send(NormalizedEvent::SessionStarted {
+            session_id: thread_id.clone(),
+        })
+        .await;
     Ok((thread_id, turn_id))
 }
 
@@ -531,7 +555,7 @@ impl Rpc {
         self.request(
             "initialize",
             json!({
-                "clientInfo": { "name": "OctoAI-Infinite", "version": env!("CARGO_PKG_VERSION") }
+                "clientInfo": { "name": "Infinite-AI-Workflow", "version": env!("CARGO_PKG_VERSION") }
             }),
         )
         .await?;
@@ -751,7 +775,7 @@ async fn handle_server_request(
     if method == "item/tool/requestUserInput" {
         if let Some(choices) = approval_question_choices(&params) {
             // Apps use requestUserInput for consequential MCP calls. Route the
-            // provider's Accept/Decline choices through OctoAI-Infinite's existing
+            // provider's Accept/Decline choices through Infinite AI Workflow's existing
             // live approval UI so the original tool call remains pending and
             // the user's decision is returned to that exact request.
             let approver = approver.clone();
@@ -852,12 +876,12 @@ async fn handle_server_request(
         // Fail closed. Returning `{}` used to look like success even for
         // security-sensitive requests such as token refreshes or attestations.
         // A JSON-RPC error lets Codex stop or fall back without pretending that
-        // OctoAI-Infinite performed an operation it does not implement.
+        // Infinite AI Workflow performed an operation it does not implement.
         let reply = json!({
             "id": id,
             "error": {
                 "code": -32601,
-                "message": format!("OctoAI-Infinite does not support app-server request method {method}")
+                "message": format!("Infinite AI Workflow does not support app-server request method {method}")
             }
         });
         let _ = out_tx.send(reply.to_string()).await;
@@ -1677,8 +1701,81 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn permission_switch_waits_for_the_turn_policy_on_the_same_thread() {
+        for (sandbox, approval, status, accepted) in [
+            ("workspaceWrite", "on-request", "inProgress", true),
+            ("readOnly", "on-request", "inProgress", cfg!(windows)),
+            ("workspaceWrite", "on-request", "failed", false),
+            ("workspaceWrite", "never", "inProgress", false),
+            ("dangerFullAccess", "on-request", "inProgress", false),
+        ] {
+            let (out_tx, mut outgoing) = mpsc::channel(8);
+            let rpc = Rpc {
+                out_tx,
+                pending: Arc::default(),
+                next_id: Arc::new(AtomicU64::new(1)),
+            };
+            let (tx, mut rx) = mpsc::channel(8);
+            let spec = SessionSpec {
+                worktree: "/tmp/wt".into(),
+                prompt: "continue".into(),
+                model: None,
+                reasoning: None,
+                local_model: None,
+                permission: PermissionPolicy::WorkspaceWrite,
+                runtime: crate::SessionRuntime::default(),
+                policy: None,
+                approver: None,
+            };
+            let prior = SessionRef {
+                agent_session_id: "native".into(),
+                require_resume: true,
+                fallback_context: None,
+            };
+            let server = async {
+                while let Some(line) = outgoing.recv().await {
+                    let request: Value = serde_json::from_str(&line).unwrap();
+                    let Some(id) = request["id"].as_u64() else {
+                        continue;
+                    };
+                    let finish = rpc.pending.lock().await.waiting.remove(&id).unwrap();
+                    let result = match request["method"].as_str().unwrap() {
+                        "initialize" => json!({}),
+                        "thread/resume" => json!({
+                            "thread": {"id":"native"}, "sandbox":{"type":sandbox},
+                            "approvalPolicy": approval,
+                        }),
+                        "turn/start" => {
+                            assert_eq!(request["params"]["threadId"], "native");
+                            assert_eq!(
+                                request["params"]["sandboxPolicy"],
+                                turn_sandbox_policy(&spec)
+                            );
+                            assert_eq!(request["params"]["approvalPolicy"], "on-request");
+                            assert!(rx.is_empty());
+                            json!({"turn":{"id":"new-turn","status":status}})
+                        }
+                        method => panic!("unexpected {method}"),
+                    };
+                    finish.send(Ok(result)).unwrap();
+                }
+            };
+            let outcome = tokio::select! {
+                result = run_turn(&rpc, &spec, Some(&prior), &tx) => result,
+                _ = server => panic!("server stopped"),
+                _ = tokio::time::sleep(Duration::from_secs(3)) => panic!("no result"),
+            };
+            assert_eq!(outcome.is_ok(), accepted, "{sandbox} {approval} {status}");
+            assert_eq!(
+                matches!(rx.try_recv(), Ok(NormalizedEvent::SessionStarted { .. })),
+                accepted
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn only_a_failed_native_resume_sends_the_recovery_context() {
-        for fail in [false, true] {
+        for (fail, strict) in [(false, false), (true, false), (true, true), (false, true)] {
             let (out_tx, mut outgoing) = mpsc::channel(8);
             let rpc = Rpc {
                 out_tx,
@@ -1699,6 +1796,7 @@ mod tests {
             };
             let prior = SessionRef {
                 agent_session_id: "native".into(),
+                require_resume: strict,
                 fallback_context: Some("checkpoint\n".into()),
             };
             let server = async {
@@ -1710,6 +1808,17 @@ mod tests {
                     let finish = rpc.pending.lock().await.waiting.remove(&id).unwrap();
                     let result = match request["method"].as_str().unwrap() {
                         "initialize" => Ok(json!({})),
+                        "thread/resume" if strict => {
+                            let response = if fail {
+                                Err("gone".into())
+                            } else {
+                                Ok(
+                                    json!({"thread":{"id":"native"},"sandbox":{"type":"dangerFullAccess"}}),
+                                )
+                            };
+                            finish.send(response).unwrap();
+                            return;
+                        }
                         "thread/resume" if fail => Err("gone".into()),
                         "thread/resume" => Ok(json!({"thread":{"id":"native"}})),
                         "thread/start" if fail => Ok(json!({"thread":{"id":"fresh"}})),
@@ -1730,8 +1839,17 @@ mod tests {
                     finish.send(result).unwrap();
                 }
             };
-            let (started, ()) = tokio::join!(run_turn(&rpc, &spec, Some(&prior), &tx), server);
-            assert_eq!(started.unwrap().0, if fail { "fresh" } else { "native" });
+            let (started, ()) = tokio::time::timeout(Duration::from_secs(3), async {
+                tokio::join!(run_turn(&rpc, &spec, Some(&prior), &tx), server)
+            })
+            .await
+            .unwrap();
+            if strict {
+                assert!(started.is_err());
+                assert!(_rx.is_empty());
+            } else {
+                assert_eq!(started.unwrap().0, if fail { "fresh" } else { "native" });
+            }
         }
     }
 

@@ -659,6 +659,16 @@ pub async fn dispatch(core: &AppCore, req: DaemonRequest) -> Result<DaemonRespon
             .await
             .map_err(s)?,
         ),
+        Q::ChangeTurnPermission {
+            thread_id,
+            turn_id,
+            permission,
+        } => {
+            core.change_turn_permission(&thread_id, &turn_id, permission)
+                .await
+                .map_err(s)?;
+            A::Unit
+        }
         Q::StopAgentThread { thread_id } => {
             core.stop_agent_thread(&thread_id).await.map_err(s)?;
             A::Unit

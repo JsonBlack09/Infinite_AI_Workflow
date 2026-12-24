@@ -5,6 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
+import { assistantMessageText } from "../chatMessage";
 
 type BuildTranscriptItems = (input: any) => Array<any>;
 type ReconcilePendingMessages = (input: any) => Array<any>;
@@ -32,6 +33,59 @@ async function loadTranscriptModule(): Promise<TranscriptModule> {
       mod.reconcilePendingMessages as ReconcilePendingMessages,
   };
 }
+
+test("the final task status stays hidden at every stream boundary and after completion", () => {
+  for (const status of ["DONE", "CONTINUE", "BLOCKED"]) {
+    const marker = `[[OCTOAI:${status}]]`;
+    for (let n = 1; n <= marker.length; n++) {
+      const data = { streaming: true };
+      const partial = marker.slice(0, n);
+      assert.equal(assistantMessageText({ text: "Готово\r\n\r\n" + partial, data }), "Готово");
+      assert.equal(assistantMessageText({ text: partial, data }), "");
+    }
+    for (const data of [{ streaming: false }, {}, null]) {
+      assert.equal(assistantMessageText({ text: "Готово\n  " + marker + "  \r\n", data }), "Готово");
+      assert.equal(assistantMessageText({ text: marker, data }), "");
+    }
+  }
+  assert.equal(assistantMessageText({ text: "Answer\n[[OCTOAI:BLO", data: { incomplete: true } }), "Answer");
+  assert.equal(assistantMessageText({ text: "Answer\n[[OCTOAI:DONE]]\n[[OCTOAI:DONE]]", data: {} }), "Answer");
+});
+
+test("status detection leaves Markdown, examples, other tags and unfinished code intact", () => {
+  const marker = "[[OCTOAI:DONE]]";
+  for (const text of [
+    "Example " + marker, marker + "\nmore text", "`" + marker + "`", "[[OCTOAI:OTHER]]",
+    "[[Other link]]", "[link](file.md)\n", "    " + marker, "\t" + marker,
+    "```txt\n" + marker, "~~~\n" + marker, "````\n```\n" + marker,
+    "~~~\n```\n" + marker, "```\n" + marker + "\n```\n",
+  ]) {
+    for (const streaming of [true, false]) assert.equal(assistantMessageText({ text, data: { streaming } }), text);
+  }
+  const example = "```txt\n" + marker + "\n```";
+  assert.equal(assistantMessageText({ text: example + "\n" + marker, data: {} }), example);
+  assert.equal(assistantMessageText({ text: "[[OCTO", data: { streaming: false } }), "[[OCTO");
+});
+
+test("transcript filters only assistant replies, drops empty rows and keeps the original events", async () => {
+  const { buildTranscriptItems } = await loadTranscriptModule();
+  const marker = "[[OCTOAI:DONE]]";
+  const event = (id: string, role: string, kind: string, text: string) =>
+    Object.freeze({ id, role, kind, text, data: {}, ts: "2026-07-09T00:00:00Z" });
+  const events = [
+    event("u", "user", "message", marker),
+    event("a", "assistant", "assistant_text", "Result\n" + marker),
+    event("b", "assistant", "message", marker),
+    event("c", "assistant", "assistant_text", ""),
+    event("d", "assistant", "message", "Another reply\n[[OCTOAI:CONTINUE]]"),
+    event("t", "tool", "tool_result", marker),
+  ];
+  const rows = () => buildTranscriptItems({ events, thread: null, activities: [], queued: [], cloudRuns: [] });
+  const visible = rows();
+  assert.deepEqual(visible.map(row => row.event.text), [marker, "Result", "Another reply", marker]);
+  assert.equal(events[1].text, "Result\n" + marker);
+  assert.equal(rows()[1].event, visible[1].event);
+});
 
 test("transcript builder collapses noisy rate-limit lifecycle rows", async () => {
   const { buildTranscriptItems } = await loadTranscriptModule();
@@ -318,7 +372,7 @@ test("a run that stopped tells why, and an outage takes only two rows", async ()
   assert.match(rows[2][1], /^Trying again at \d{1,2}:23/);
   assert.match(rows[5][1], /^Trying again at \d{1,2}:43/);
 
-  // Once OctoAI-Infinite gives up, nothing promises another try.
+  // Once Infinite AI Workflow gives up, nothing promises another try.
   const end = build([user, busy(1), busy(10), event(12, "error", "The chat waits for you now.", { retryable: true })], [retry(2), retry(11)]);
   assert.deepEqual(end.map(([, text]) => text), ["Fix the bug", "The chat waits for you now."]);
 });

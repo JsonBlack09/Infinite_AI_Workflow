@@ -1,9 +1,25 @@
 /* Desktop agent primitives, adapted from Beautiful UI (MIT; see licenses). */
-.ai-infinity { flex: none; display: block; color: var(--vscode-foreground); }
-.ai-infinity-glint { animation: infinity-lap 2.6s linear infinite; }
+.ai-infinity {
+  --infinity-cycle: 3s;
+  flex: none;
+  display: block;
+  color: var(--vscode-foreground);
+  transform-origin: center;
+  animation: infinity-turn var(--infinity-cycle) ease-in-out infinite;
+}
+.ai-infinity-glint { animation: infinity-lap var(--infinity-cycle) linear infinite; }
+/* Each lobe spans 50 units. Start turning as the glint enters the fifth lobe. */
+@keyframes infinity-lap {
+  from { stroke-dashoffset: -250; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes infinity-turn {
+  0%, 80% { transform: rotate(0deg); }
+  94%, 100% { transform: rotate(90deg); }
+}
+.vscode-reduce-motion .ai-infinity { animation: none; }
 .vscode-reduce-motion .ai-infinity-glint { animation: none; display: none; }
-.vscode-reduce-motion .ai-infinity > path { opacity: .85; }
-@keyframes infinity-lap { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
+.vscode-reduce-motion .ai-infinity-track { opacity: .85; }
 .ai-loading .ai-loading-label { color: var(--am-muted); }
 .ai-shimmer { background-clip: text; -webkit-background-clip: text; color: transparent; white-space: nowrap; }
 .ai-loading { display: flex; align-items: center; gap: 10px; width: fit-content; padding: 6px 0; }
@@ -50,7 +66,8 @@
 @keyframes bui-pop-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .ai-shimmer { background: none !important; color: var(--am-muted); }
+  .ai-infinity { animation: none; }
   .ai-infinity-glint { animation: none; display: none; }
-  .ai-infinity > path { opacity: .85; }
+  .ai-infinity-track { opacity: .85; }
   .ai-collapse { transition: none; }
 }

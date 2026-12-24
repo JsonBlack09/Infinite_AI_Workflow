@@ -175,6 +175,7 @@ export interface DaemonApi {
   ): Promise<string | null>;
   editThreadMessage(threadId: string, eventId: string, agent: AgentKind, permission: PermissionPolicy, message: string, clientMessageId?: string | null): Promise<string | null>;
   stopAgentThread(threadId: string): Promise<void>;
+  changeTurnPermission(threadId: string, turnId: string, permission: PermissionPolicy): Promise<void>;
   listPendingApprovals(): Promise<ApprovalRequest[]>;
   listPendingQuestions(): Promise<QuestionRequest[]>;
   listAutopilots(): Promise<Record<string, import("./types").AutopilotState>>;

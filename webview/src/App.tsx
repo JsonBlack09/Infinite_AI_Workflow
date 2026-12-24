@@ -1,5 +1,8 @@
 import { packMessage, unpackMessage, displayMessage, type Attachment } from "./attachments";
 import { AutopilotBar } from "./AutopilotBar";
+import { applyLanguage, LanguageSwitch, useLanguage } from "./language";
+import { TransferDialog } from "./TransferDialog";
+import { followsEditor, getLanguage, t } from "../../src/i18n";
 import { QueueSwitch, QueueTray, useQueueCommand } from "./QueueTray";
 import { pilotEvents } from "./autopilot";
 import type { AutopilotConfig } from "../../src/node/types";
@@ -46,11 +49,11 @@ import type {
 import { BrandMark, Icon, ProviderLogo as AgentMark } from "./icons";
 import { Accounts, AccountAlert, AccountSwitcher, DEFAULT_ROTATION_STRATEGY, activeAccount, currentUsage, accountName } from "./accounts";
 import { SessionSidebar, threadStatusLabel, WAITING_STATUSES } from "./navigation";
+import { ModelComposer, ModelConnections } from "./ModelChats";
 import { SessionHistory } from "./sessions";
-import { resourceState, ResourceState } from "./loading";
+import { resourceState, ResourceState, Spinner } from "./loading";
 import { ChangeLog } from "./changeLog";
 import { UsageLimits } from "./usage";
-import { usageWindows } from "./usageData";
 import { ActionMenu, MenuItem, ChoiceSelect } from "./controls";
 import { ModelControls } from "./modelControls";
 import { readModelSelections, resolveModelSelection, formatModelLabel, type ModelSelections } from "./modelSelection";
@@ -95,6 +98,7 @@ const sidebar = typeof document !== "undefined" && document.getElementById("root
 type PersistedState = {
   threadId?: string | null;
   foldedChats?: string[];
+  chatLocation?: "local" | "cloud";
   followContinuation?: boolean;
   pinnedAccountId?: string | null;
   rotateAccounts?: boolean;
@@ -145,6 +149,9 @@ function writePersistedState(state: PersistedState): void {
 }
 
 export default function App({ drafts }: { drafts: ComposerDrafts }) {
+  const language = useLanguage();
+  const [dialog, setDialog] = useState<Extract<ExtensionMessage, { type: "dialog" }> | null>(null);
+  const [settingsStart, setSettingsStart] = useState<SettingsSection>("general");
   const persisted = useMemo(() => readPersistedState(), []);
   const modelSelectionsRef = useRef(readModelSelections(persisted));
   const confirmedModelSelectionsRef = useRef(modelSelectionsRef.current);
@@ -181,6 +188,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   activeAgentRef.current = agent;
   const [permission, setPermission] =
     useState<PermissionPolicy>("workspace_write");
+  const [permissionChange, setPermissionChange] = useState<{ id: string; next: PermissionPolicy } | null>(null);
   const [backend, setBackend] = useState<ExecutionBackend>("host");
   const [model, setModel] = useState(modelSelectionsRef.current[agent]?.model ?? "");
   const [reasoning, setReasoning] = useState(
@@ -211,7 +219,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
     window.addEventListener("keydown", search);
     return () => window.removeEventListener("keydown", search);
   }, []);
-  useSheetAccessibility(settingsOpen || monitorOpen || collaborationOpen, settingsOpen ? (snapshot?.limitPolicy ? "settings" : "settings-pending") : monitorOpen ? "status" : "collaboration");
+  useSheetAccessibility(settingsOpen || monitorOpen || collaborationOpen, settingsOpen ? (snapshot ? "settings" : "settings-pending") : monitorOpen ? "status" : "collaboration");
   const [reviewOpen, setReviewOpen] = useState<{
     threadId: string;
     nonce: number;
@@ -282,7 +290,10 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         vscode.postMessage({ type: "loadDiff", threadId: incoming.threadId });
         return;
       }
-      if (incoming.type === "showAccounts") {
+      if (incoming.type === "language") { applyLanguage(incoming); return; }
+      if (incoming.type === "dialog") { setDialog(incoming); return; }
+      if (incoming.type === "showAccounts" || incoming.type === "showSettings") {
+        setSettingsStart(incoming.type === "showSettings" ? "general" : "accounts");
         setSettingsOpen(true);
         return;
       }
@@ -354,7 +365,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           !!previous &&
           previous.selectedThreadId === incoming.snapshot.selectedThreadId;
         if (incoming.snapshot.details) {
-          incoming.snapshot = { ...incoming.snapshot, details: mergeThreadDetails(sameThread ? previous.details : null, incoming.snapshot.details) };
+          incoming.snapshot = { ...incoming.snapshot, details: mergeThreadDetails(sameThread && !selected?.modelChat ? previous.details : null, incoming.snapshot.details) };
         }
         if (!sameThread) {
           animatedMessageIdsRef.current.clear();
@@ -407,7 +418,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         return;
       }
       if (incoming.type === "sandboxLoginPrompt") {
-        setNotice(`Sandbox code: ${incoming.prompt.code}`);
+        setNotice(t("Sandbox code: {0}", incoming.prompt.code));
         return;
       }
       if (incoming.type === "collaborationInvite") {
@@ -416,7 +427,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       }
     };
     window.addEventListener("message", onMessage);
-    vscode.postMessage({ type: "ready" });
+    vscode.postMessage({ type: "ready", language: getLanguage(), auto: followsEditor() });
     return () => { stream.dispose(); window.removeEventListener("message", onMessage); };
   }, []);
 
@@ -438,6 +449,8 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   }, [repoIds]);
 
   const effectiveSelectedId = snapshot?.selectedThreadId ?? null;
+  const selectedChatRef = useRef(effectiveSelectedId);
+  selectedChatRef.current = effectiveSelectedId;
   const selectedThread = useMemo(
     () =>
       snapshot?.threads.find((thread) => thread.id === effectiveSelectedId) ??
@@ -494,7 +507,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       (selectedThread?.pinned_account_id ? selectedThread.preferred_agent : undefined) ??
       selectedThread?.active_agent ??
       selectedThread?.preferred_agent ??
-      persisted.lastAgent ?? snapshot.defaults.agent;
+      snapshot.initialAgent ?? persisted.lastAgent ?? snapshot.defaults.agent;
     const defaults = runDefaults(snapshot, nextAgent);
     const nextPermission =
       selectedThread?.permission ?? snapshot.defaults.permission;
@@ -707,7 +720,34 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   const isRunning = selectedThread?.status === "running";
   const isWaiting = !!selectedThread && (WAITING_STATUSES.has(selectedThread.status) || !!selectedThread.autopilot_due);
   const details = snapshot?.details;
-  const activeTurn = isRunning ? details?.turns.find(t => t.thread_id === selectedThread?.id && t.state === "running" && !t.ended_at)?.id : undefined;
+  const liveTurn = details?.turns.find(t => t.thread_id === selectedThread?.id && t.state === "running" && !t.ended_at);
+  const activeTurn = isRunning ? liveTurn?.id : undefined;
+  const applyingPermission = permissionChange?.id === effectiveSelectedId ? permissionChange.next : undefined;
+  const choosePermission = async (next: PermissionPolicy) => {
+    if (applyingPermission || !snapshot?.trusted) return;
+    if (!selectedThread || (!isRunning && selectedThread.status !== "awaiting_approval" && !liveTurn)) {
+      setPermission(next);
+      setNotice(t("Permission set to {0} for future runs.", permissionComposerLabel(next)));
+      return;
+    }
+    if (!liveTurn || liveTurn.execution_backend !== "host" || activeCollaborationAssignment || archived) {
+      setNotice(t("The running task changed. Permissions were not applied."), true);
+      return;
+    }
+    if (next === liveTurn.permission) { setPermission(next); return; }
+    const id = selectedThread.id;
+    const change = { id, next };
+    setPermissionChange(change);
+    try {
+      await request({ type: "changeTurnPermission", threadId: id, turnId: liveTurn.id, permission: next });
+      if (selectedChatRef.current === id) {
+        setPermission(next);
+        setNotice(t("Current task access changed to {0}.", permissionComposerLabel(next)));
+      }
+    } catch (error) {
+      if (selectedChatRef.current === id) setNotice(error instanceof Error ? error.message : String(error), true);
+    } finally { setPermissionChange(current => current === change ? null : current); }
+  };
   const reposLocked =
     !!selectedThread && !!details?.repos.some((repo) => !!repo.worktree_path);
   const canReviewChanges =
@@ -728,6 +768,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       }),
     [
       selectedThread,
+      language,
       details?.hasEarlierEvents,
       details?.events,
       details?.questions,
@@ -763,9 +804,9 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       switch (command.action) {
         case "help":
           setNotice(
-            `Commands: ${availableSlashCommands(agent)
+            t("Commands: {0}", availableSlashCommands(agent)
               .map((item) => `/${item.name}`)
-              .join(", ")}`,
+              .join(", ")),
           );
           return true;
         case "status": {
@@ -778,22 +819,22 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           setNotice(
             [
               labelAgent(agent),
-              availability ? humanize(availability) : "Status unavailable",
-              model.trim() ? prettyModel(model) : "Default model",
+              availability ? humanize(availability) : t("Status unavailable"),
+              model.trim() ? prettyModel(model) : t("Default model"),
               reasoning.trim()
-                ? `${humanize(reasoning)} effort`
-                : "Default effort",
+                ? t("{0} effort", humanize(reasoning))
+                : t("Default effort"),
               permissionComposerLabel(permission),
-              backend === "docker_sandbox" ? "Docker Sandbox" : "Host",
-              `${selectedRepoCount} folder${selectedRepoCount === 1 ? "" : "s"}`,
-              selectedThread ? threadStatusLabel(selectedThread) : "New session",
+              backend === "docker_sandbox" ? t("Docker Sandbox") : t("Host"),
+              t("Folders: {0}", selectedRepoCount),
+              selectedThread ? threadStatusLabel(selectedThread) : t("New session"),
             ].join(", "),
           );
           return true;
         }
         case "diff":
           if (!selectedThread) {
-            setNotice("Start or resume a session before opening its changes.");
+            setNotice(t("Start or resume a session before opening its changes."));
             return false;
           }
           reviewChanges();
@@ -809,7 +850,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           return true;
         case "stop":
           if (!selectedThread || !(isRunning || isWaiting)) {
-            setNotice("There is no active run to stop.");
+            setNotice(t("There is no active run to stop."));
             return false;
           }
           vscode.postMessage({
@@ -823,27 +864,27 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       if (command.setting === "model") {
         const nextModel = command.argument.trim();
         if (!nextModel) {
-          setNotice("Usage: /model <model-id>, or /model default.");
+          setNotice(t("Usage: /model <model-id>, or /model default."));
           return false;
         }
         if (nextModel.toLowerCase() === "default") {
           saveModelSelection("", "");
-          setNotice(`Using the ${labelAgent(agent)} default model for future runs.`);
+          setNotice(t("Using the {0} default model for future runs.", labelAgent(agent)));
           return true;
         }
         chooseModel(nextModel);
-        setNotice(`Model set to ${prettyModel(nextModel)} for future ${labelAgent(agent)} runs.`);
+        setNotice(t("Model set to {0} for future {1} runs.", prettyModel(nextModel), labelAgent(agent)));
         return true;
       }
       if (command.setting === "reasoning") {
         const requestedEffort = command.argument.trim();
         if (!requestedEffort) {
-          setNotice("Usage: /effort <level>, or /effort default.");
+          setNotice(t("Usage: /effort <level>, or /effort default."));
           return false;
         }
         if (["auto", "default"].includes(requestedEffort.toLowerCase())) {
           chooseReasoning("");
-          setNotice(`Using the ${labelAgent(agent)} default reasoning effort.`);
+          setNotice(t("Using the {0} default reasoning effort.", labelAgent(agent)));
           return false;
         }
         const supportedEffort = reasoningOptions(agent, snapshot, model).find(
@@ -852,34 +893,33 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         );
         if (!supportedEffort?.value) {
           setNotice(
-            `${humanize(requestedEffort)} reasoning is not available for ${labelAgent(agent)}.`,
+            t("{0} reasoning is not available for {1}.", humanize(requestedEffort), labelAgent(agent)),
           );
           return true;
         }
         chooseReasoning(supportedEffort.value);
         setNotice(
-          `Reasoning effort set to ${humanize(supportedEffort.value)} for future ${labelAgent(agent)} runs.`,
+          t("Reasoning effort set to {0} for future {1} runs.", humanize(supportedEffort.value), labelAgent(agent)),
         );
         return true;
       }
 
       const nextPermission = permissionFromCommand(command.argument);
       if (!nextPermission) {
-        setNotice("Usage: /permissions read-only, write, or full-access.");
+        setNotice(t("Usage: /permissions read-only, write, or full-access."));
         return false;
       }
-      setPermission(nextPermission);
-      setNotice(`Permission set to ${permissionComposerLabel(nextPermission)} for future runs.`);
+      void choosePermission(nextPermission);
       return true;
     }
-    if (archived || changingRotation || !snapshot?.trusted || effectiveSelectedId !== snapshot.selectedThreadId) return false;
+    if (archived || changingRotation || applyingPermission || !snapshot?.trusted || effectiveSelectedId !== snapshot.selectedThreadId) return false;
     const localChat = !executionDeviceId && !activeCollaborationAssignment && backend === "host";
     if (localChat && !snapshot.queueAvailable && (queue || interrupt || isRunning || isWaiting)) {
-      setNotice("Restart all VS Code windows to load Queue before sending during a task.", true);
+      setNotice(t("Restart all VS Code windows to load Queue before sending during a task."), true);
       return false;
     }
     if (isRunning && !queue && !activeTurn) {
-      setNotice("Waiting for the current turn. Try again or choose Queue.");
+      setNotice(t("Waiting for the current turn. Try again or choose Queue."));
       return false;
     }
     const validRepoIds = snapshot.repos
@@ -887,14 +927,14 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       .map((repo) => repo.id);
     if (snapshot.repos.length > 0 && validRepoIds.length === 0) {
       setNotice(
-        "Choose a working folder before starting the agent.",
+        t("Choose a working folder before starting the agent."),
       );
       return false;
     }
     const run = command?.kind === "run" ? command : null;
     if (run?.requiresWrite && permission === "read_only") {
       setNotice(
-        `${input.split(/\s/, 1)[0]} requires write access. Use /permissions write first.`,
+        t("{0} requires write access. Use /permissions write first.", input.split(/\s/, 1)[0]),
       );
       return false;
     }
@@ -905,7 +945,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       agent === "codex" ? localProvider || null : null;
     const effectiveSelection = resolveModelSelection(snapshot, agent, model, reasoning);
     if (effectiveSelection.unavailable) {
-      setNotice("This model is unavailable for the current sign-in. Choose another model.", true);
+      setNotice(t("This model is unavailable for the current sign-in. Choose another model."), true);
       return false;
     }
     const submittedModel = sanitizeModelForAgent(
@@ -916,7 +956,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
     if (model.trim() && !submittedModel) {
       setModel("");
       setNotice(
-        `${prettyModel(model)} is not available for ${labelAgent(agent)}. Using the agent default model.`,
+        t("{0} is not available for {1}. Using the agent default model.", prettyModel(model), labelAgent(agent)),
       );
     }
     const clientMessageId = newClientMessageId();
@@ -1098,8 +1138,8 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   const openReview = useStableCallback(reviewChanges);
   const editMessage = useStableCallback((event: AgentThreadEvent) => {
     if (event.thread_id !== effectiveSelectedId || submissionLock.current) return;
-    if (isRunning) { setNotice("Stop the task before editing a message."); return; }
-    if (drafts.get(event.thread_id).reading) { setNotice("Wait for the files to load before editing."); return; }
+    if (isRunning) { setNotice(t("Stop the task before editing a message.")); return; }
+    if (drafts.get(event.thread_id).reading) { setNotice(t("Wait for the files to load before editing.")); return; }
     drafts.beginEdit(event.thread_id, event.id, event.text ?? "");
   });
   const openThread = useStableCallback(selectThread);
@@ -1113,32 +1153,34 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   return (
     <main className={sidebar ? "app-shell chat-list" : "app-shell chat-editor"}>
       {sidebar ? <SessionSidebar snapshot={snapshot} drafts={drafts} remoteDrafts={remoteDrafts}
-        initialFoldedChats={persisted.foldedChats}
+        initialFoldedChats={persisted.foldedChats} initialLocation={persisted.chatLocation}
+        onLocation={chatLocation => writePersistedState({ ...readPersistedState(), chatLocation })}
+        onProviders={() => { setSettingsStart("agents"); setSettingsOpen(true); }}
         onFoldChats={foldedChats => writePersistedState({ ...readPersistedState(), foldedChats })}
         selectedId={effectiveSelectedId} onNew={startSession} onSelect={openThread}
-        onDelete={removeThread} onSettings={() => setSettingsOpen(true)} onReview={reviewThread} /> :
+        onDelete={removeThread} onSettings={() => { setSettingsStart("accounts"); setSettingsOpen(true); }} onReview={reviewThread} /> :
       <div className="workspace-main">
       <header className="topbar">
         <div className="brand">
           <div className="brand-text">
-            <strong>{selectedThread?.title ?? "New chat"}</strong>
+            <strong>{selectedThread?.title ?? t("New chat")}</strong>
 
           </div>
         </div>
         <div className="top-actions">
           <NotificationCenter state={notifications} />
-          <IconButton title="Search conversations" onClick={() => setHistoryOpen(true)}><Icon name="history" /></IconButton>
-          <ActionMenu label="Chat options" trigger={<button type="button" className="icon-btn" title="Chat options" aria-label="Chat options"><Icon name="more" /></button>}>
-            {canReviewChanges && <MenuItem onSelect={reviewChanges}><Icon name="repo" />Review changes</MenuItem>}
-            <MenuItem onSelect={() => setMonitorOpen(true)}><Icon name="clock" />Status monitor</MenuItem>
-            <MenuItem onSelect={() => setSettingsOpen(true)}><Icon name="settings" />Settings</MenuItem>
+          <IconButton title={t("Search conversations")} onClick={() => setHistoryOpen(true)}><Icon name="history" /></IconButton>
+          <ActionMenu label={t("Chat options")} trigger={<button type="button" className="icon-btn" title={t("Chat options")} aria-label={t("Chat options")}><Icon name="more" /></button>}>
+            {canReviewChanges && <MenuItem onSelect={reviewChanges}><Icon name="repo" />{t("Review changes")}</MenuItem>}
+            <MenuItem onSelect={() => setMonitorOpen(true)}><Icon name="clock" />{t("Status monitor")}</MenuItem>
+            <MenuItem onSelect={() => setSettingsOpen(true)}><Icon name="settings" />{t("Settings")}</MenuItem>
           </ActionMenu>
           {LAN_COLLABORATION_ENABLED && (
             <button
               type="button"
               className={`collaboration-trigger${snapshot?.collaboration.connected ? " connected" : ""}${snapshot?.collaboration.change_sets.some((change) => change.status === "pending" || change.status === "conflict") ? " attention" : ""}`}
-              title="Devices and shared workspace"
-              aria-label="Devices and shared workspace"
+              title={t("Devices and shared workspace")}
+              aria-label={t("Devices and shared workspace")}
               onClick={() => setCollaborationOpen(true)}
             >
               <Icon name="devices" />
@@ -1147,7 +1189,8 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
               )}
             </button>
           )}
-          <IconButton title="New chat" onClick={newSession}>
+          <IconButton title={t("New chat")} onClick={selectedThread?.modelChat
+            ? () => { setSettingsStart("agents"); setSettingsOpen(true); } : newSession}>
             <Icon name="plus" />
           </IconButton>
         </div>
@@ -1184,17 +1227,17 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           ref={transcriptRef}
         >
           <div className="transcript-content">
-            {resourceState(snapshot, "threads") !== "ready" && !selectedThread && <ResourceState state={resourceState(snapshot, "threads") as "loading" | "error"} label="workspace" />}
+            {resourceState(snapshot, "threads") !== "ready" && !selectedThread && <ResourceState state={resourceState(snapshot, "threads") as "loading" | "error"} label={t("workspace")} />}
             {resourceState(snapshot, "threads") === "ready" &&
               ((!selectedThread && pending.length === 0) || welcomeLeaving) && (
               <EmptyState
                 exiting={welcomeLeaving}
               />
             )}
-            {details?.transcript === "unchanged" && !details.events.length && <ResourceState state="loading" label="chat" />}
+            {details?.transcript === "unchanged" && !details.events.length && <ResourceState state="loading" label={t("chat")} />}
             {details?.hasEarlierEvents && (
               <button type="button" className="show-earlier" disabled={loadingEarlier} onClick={showEarlier}>
-                {loadingEarlier ? "Loading earlier messages" : "Show earlier messages"}
+                {loadingEarlier ? t("Loading earlier messages") : t("Show earlier messages")}
               </button>
             )}
             {(selectedThread || pending.length > 0) && (
@@ -1204,7 +1247,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
                 animated={animatedMessageIdsRef.current}
                 firstTurn={firstTurnMessageIdsRef.current}
                 onReview={openReview}
-                onEdit={editMessage}
+                onEdit={selectedThread?.modelChat ? undefined : editMessage}
               />
             )}
             {details?.approvals.map((approval) => (
@@ -1231,7 +1274,13 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
               details.events.length === 0 &&
               pending.length === 0 &&
               !isRunning && (
-                <EmptyState compact />
+                selectedThread.modelChat ? <div className="session-empty">
+                  <strong>{selectedThread.modelChat.name} · {selectedThread.modelChat.cloudSession ? t("Cloud") : selectedThread.model}</strong>
+                  <p>{selectedThread.modelChat.cloudSession
+                    ? selectedThread.modelChat.loading ? t("Loading cloud chat…") : selectedThread.modelChat.error ? "" : t("No text messages in this chat.")
+                    : selectedThread.modelChat.coding ? t("Project folder · {0}", selectedThread.modelChat.cwd)
+                    : t("Text chat only. No project files or commands.")}</p>
+                </div> : <EmptyState compact />
               )}
           </div>
         </div>
@@ -1239,17 +1288,19 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           hasEarlier={!!details?.hasEarlierEvents} loadingEarlier={loadingEarlier} onEarlier={showEarlier} />
       </section>
 
-      {!!details?.questions?.length && !archived && <section className="pending-questions" aria-label="Questions" aria-live="polite">
+      {!!details?.questions?.length && !archived && <section className="pending-questions" aria-label={t("Questions")} aria-live="polite">
         {details.questions.map(prompt => prompt.thread_id === effectiveSelectedId &&
           <UserQuestionCard key={prompt.id} prompt={prompt} />)}
       </section>}
-      {archived ? <footer className="archived-chat">
+      {snapshot && selectedThread?.modelChat ? <ModelComposer key={selectedThread.id} thread={selectedThread} snapshot={snapshot} drafts={drafts}
+        open={() => { setSettingsStart("agents"); setSettingsOpen(true); }} />
+      : archived ? <footer className="archived-chat">
         {currentChat ? <button className="continuation-link" onClick={() => openThread(currentChat.id)}>
-          Open current chat · {currentChat.title} →
-        </button> : <span>This chat has ended.</span>}
+          {t("Open current chat ·")} {currentChat.title} →
+        </button> : <span>{t("This chat has ended.")}</span>}
         <ArchivedDraft drafts={drafts} threadId={selectedThread.id} />
       </footer> : <>
-      <AccountAlert snapshot={snapshot} onManage={() => setSettingsOpen(true)} />
+      <AccountAlert snapshot={snapshot} onManage={() => { setSettingsStart("accounts"); setSettingsOpen(true); }} />
       <Composer
         queueDraft={queueDraft}
         setQueueDraft={setQueueDraft}
@@ -1260,7 +1311,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         threadId={effectiveSelectedId}
         drafts={drafts}
         snapshot={snapshot}
-        submitting={submitting || changingRotation}
+        submitting={submitting || changingRotation || !!applyingPermission}
         selectedThread={selectedThread}
         agent={agent}
         setAgent={pickAgent}
@@ -1269,7 +1320,8 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         rotationStrategy={rotationStrategy}
         setRotation={setRotation}
         permission={permission}
-        setPermission={setPermission}
+        applyingPermission={applyingPermission}
+        setPermission={choosePermission}
         backend={backend}
         setBackend={setBackend}
         model={model}
@@ -1307,12 +1359,13 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         onNewSession={newSession}
         onRefresh={() => vscode.postMessage({ type: "refresh" })}
         onReviewChanges={reviewChanges}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => { setSettingsStart("accounts"); setSettingsOpen(true); }}
+        onProviders={() => { setSettingsStart("agents"); setSettingsOpen(true); }}
         onNotice={setNotice}
       />
       </>}
 
-      {selectedThread && details && !archived && (
+      {selectedThread && details && !archived && !selectedThread.modelChat && (
         <ChangesView
           key={selectedThread.id}
           threadId={selectedThread.id}
@@ -1337,13 +1390,18 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       )}
 
       </div>}
+      {dialog && <TransferDialog key={dialog.id} request={dialog.request} finish={answer => {
+        setDialog(null);
+        vscode.postMessage({ type: "dialogAnswer", id: dialog.id, answer });
+      }} />}
       {historyOpen && <SessionHistory snapshot={snapshot} drafts={drafts} selectedId={effectiveSelectedId} onClose={() => setHistoryOpen(false)} onNew={startSession} onSelect={openThread} onDelete={removeThread} onReview={reviewThread} />}
 
-      {settingsOpen && (!snapshot || !snapshot.limitPolicy) && <div className="sheet-backdrop" onClick={() => setSettingsOpen(false)}><section className="sheet settings-sheet settings-pending-sheet" role="dialog" aria-modal="true" aria-label="Settings" onClick={(event) => event.stopPropagation()}><header><strong>Settings</strong><IconButton title="Close" onClick={() => setSettingsOpen(false)}><Icon name="close" /></IconButton></header><ResourceState state={snapshot?.error || snapshot?.detectionState === "error" ? "error" : "loading"} label="settings" /></section></div>}
-      {settingsOpen && snapshot?.limitPolicy && (
+      {settingsOpen && !snapshot && <div className="sheet-backdrop" onClick={() => setSettingsOpen(false)}><section className="sheet settings-sheet settings-pending-sheet" role="dialog" aria-modal="true" aria-label={t("Settings")} onClick={(event) => event.stopPropagation()}><header><strong>{t("Settings")}</strong><IconButton title={t("Close")} onClick={() => setSettingsOpen(false)}><Icon name="close" /></IconButton></header><ResourceState state="loading" label={t("settings")} /></section></div>}
+      {settingsOpen && snapshot && (
         <SettingsSheet
+          start={settingsStart}
           snapshot={snapshot}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => { setSettingsOpen(false); setSettingsStart("general"); }}
           onApply={(
             limitPolicy,
             sandboxPolicy,
@@ -1365,9 +1423,9 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
               setReasoning(nextReasoning);
             }
             setSettingsOpen(false);
+            setSettingsStart("general");
             })();
           }}
-          onOpenSettings={() => vscode.postMessage({ type: "openSettings" })}
           onOpenExternal={(url) =>
             vscode.postMessage({ type: "openExternal", url })
           }
@@ -1403,6 +1461,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           snapshot={snapshot}
           draftAgent={agent}
           draftModel={model}
+          permission={permission}
           selectedThread={selectedThread}
           details={details ?? null}
           onClose={() => setMonitorOpen(false)}
@@ -1484,8 +1543,9 @@ const TranscriptRows = memo(function TranscriptRows(props: {
   animated: ReadonlySet<string>;
   firstTurn: ReadonlySet<string>;
   onReview: () => void;
-  onEdit: (event: AgentThreadEvent) => void;
+  onEdit?: (event: AgentThreadEvent) => void;
 }) {
+  useLanguage();
   const last = props.blocks.length - 1;
   return (
     <>
@@ -1604,8 +1664,9 @@ const MessageView = memo(function MessageView({
   firstTurn?: boolean;
   onEdit?: (event: AgentThreadEvent) => void;
 }) {
+  useLanguage();
   if (event.kind === "autopilot") return <details className="question-history">
-    <summary>Autopilot · {pilotEvents[String(asRecord(event.data)?.reason)] ?? "Automatic action"}</summary>
+    <summary>{t("Autopilot ·")} {t(pilotEvents[String(asRecord(event.data)?.reason)] ?? "Automatic action")}</summary>
     <p>{event.text}</p>
   </details>;
   const questions = questionsFromEvent(event);
@@ -1613,7 +1674,7 @@ const MessageView = memo(function MessageView({
     return (
       <details className="question-history">
         <summary>{questions.map(q => q.question).join(" ")}</summary>
-        {questions.map(q => <p key={q.id}>{q.header} · {q.options.map(option => option.label).join(" / ") || "Free text"}</p>)}
+        {questions.map(q => <p key={q.id}>{q.header} · {q.options.map(option => option.label).join(" / ") || t("Free text")}</p>)}
       </details>
     );
   }
@@ -1630,7 +1691,7 @@ const MessageView = memo(function MessageView({
           </div>
           {detail && (
             <details className="activity-detail">
-              <summary>Details</summary>
+              <summary>{t("Details")}</summary>
               <pre>{detail}</pre>
             </details>
           )}
@@ -1655,7 +1716,7 @@ const MessageView = memo(function MessageView({
         {event.text ? (
           event.role === "assistant" ? (
             <StreamingMarkdown
-              text={streaming ? event.text.replace(/(?:^|\n)\s*\[\[OCTOAI:[A-Z]*\]{0,2}\s*$/, "") : event.text}
+              text={event.text}
               animate={animate}
               active={streaming}
             />
@@ -1676,11 +1737,11 @@ const MessageView = memo(function MessageView({
         <button
           type="button"
           className="message-edit-btn"
-          title="Edit and resend message"
-          aria-label="Edit and resend message"
+          title={t("Edit and resend message")}
+          aria-label={t("Edit and resend message")}
           onClick={() => onEdit(event)}
         >
-          Edit
+          {t("Edit")}
         </button>
       )}
       </div>}
@@ -1755,7 +1816,7 @@ function nextRevealBoundary(text: string, proposed: number): number {
 function WorkingIndicator() {
   const [since] = useState(() => Date.now());
   return (
-    <LoadingState label="Working" since={since} />
+    <LoadingState label={t("Working")} since={since} />
   );
 }
 
@@ -2056,7 +2117,7 @@ function ModelField(props: {
   );
   return (
     <div className="field">
-      <span>Model</span>
+      <span>{t("Model")}</span>
       <button
         type="button"
         className="model-trigger"
@@ -2066,7 +2127,7 @@ function ModelField(props: {
         <span className="model-trigger-main">
           <span>
             {selected?.label ??
-              (props.value ? prettyModel(props.value) : "Default model")}
+              (props.value ? prettyModel(props.value) : t("Default model"))}
           </span>
 
         </span>
@@ -2125,18 +2186,18 @@ function ModelBrowser(props: {
         <button
           type="button"
           className="model-back"
-          aria-label="Back to run options"
+          aria-label={t("Back to run options")}
           onClick={props.onBack}
         >
           <Icon name="caret" />
         </button>
-        <strong>Model</strong>
+        <strong>{t("Model")}</strong>
       </div>
       <input
         className="model-search"
         autoFocus
         value={query}
-        placeholder="Search or type a model id"
+        placeholder={t("Search or type a model id")}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter" && custom) props.onSelect(custom);
@@ -2156,10 +2217,10 @@ function ModelBrowser(props: {
             </span>
           </button>
         )}
-        {resourceState(props.snapshot, "models") !== "ready" && <ResourceState state={resourceState(props.snapshot, "models") as "loading" | "error"} label="models" />}
+        {resourceState(props.snapshot, "models") !== "ready" && <ResourceState state={resourceState(props.snapshot, "models") as "loading" | "error"} label={t("models")} />}
         {resourceState(props.snapshot, "models") === "ready" && groups.map((group) => (
           <Fragment key={group.source}>
-            <div className="menu-head">{group.source}</div>
+            <div className="menu-head">{group.source.endsWith(" alias") ? t("{0} alias", group.source.slice(0, -6)) : t(group.source)}</div>
             {group.options.map((option) => {
               const active = modelIdsEqual(option.value, props.value);
               return (
@@ -2182,7 +2243,7 @@ function ModelBrowser(props: {
           </Fragment>
         ))}
         {resourceState(props.snapshot, "models") === "ready" && filtered.length === 0 && !canUseCustom && (
-          <div className="menu-empty">No matching models</div>
+          <div className="menu-empty">{t("No matching models")}</div>
         )}
       </div>
     </div>
@@ -2223,12 +2284,12 @@ function CloudStatusBar(props: {
         <>
           <span className="cloud-pill">
             <Icon name={active.status === "stalled" ? "alert" : "cloud"} />
-            <span>{labelAgent(active.agent_kind)} Cloud</span>
+            <span>{labelAgent(active.agent_kind)} {t("Cloud")}</span>
             <strong>{humanize(active.status)}</strong>
           </span>
           <button type="button" className="cloud-action" onClick={props.onReclaim}>
             <Icon name="download" />
-            <span>Reclaim</span>
+            <span>{t("Reclaim")}</span>
           </button>
         </>
       ) : (
@@ -2239,12 +2300,12 @@ function CloudStatusBar(props: {
           onClick={props.onLaunch}
           title={
             canLaunch
-              ? "Continue this session in the provider cloud"
-              : "Cloud continuation is not ready for this session"
+              ? t("Continue this session in the provider cloud")
+              : t("Cloud continuation is not ready for this session")
           }
         >
           <Icon name="cloud" />
-          <span>Cloud</span>
+          <span>{t("Cloud")}</span>
         </button>
       )}
     </div>
@@ -2259,20 +2320,20 @@ function ApprovalCard(props: {
   const commandText = approval.command?.join(" ");
   const title =
     approval.kind === "command"
-      ? "Run command"
+      ? t("Run command")
       : approval.kind === "file_change"
-        ? "Apply file change"
-        : `Use ${approval.tool_name}`;
+        ? t("Apply file change")
+        : t("Use {0}", approval.tool_name);
   return (
     <article className="approval-card">
       <div className="approval-head">
         <div className="approval-title">
           <span className="approval-kicker">
             <Icon name={APPROVAL_ICON[approval.kind]} />
-            Approval request
+            {t("Approval request")}
           </span>
           <strong>{title}</strong>
-          <small>{labelAgent(approval.agent)} needs your approval</small>
+          <small>{labelAgent(approval.agent)} {t("needs your approval")}</small>
         </div>
       </div>
       {commandText && (
@@ -2280,7 +2341,9 @@ function ApprovalCard(props: {
           <code>{commandText}</code>
         </pre>
       )}
-      {approval.cwd && <div className="approval-meta">in {approval.cwd}</div>}
+      {approval.cwd && <div className="approval-meta">{t("in")} {approval.cwd}</div>}
+        {!commandText && approval.input != null && approval.tool_name !== "app_connector" &&
+          <pre className="approval-cmd"><code>{JSON.stringify(approval.input, null, 2).slice(0, 8000)}</code></pre>}
       {approval.reason && (
         <div className="approval-reason">{approval.reason}</div>
       )}
@@ -2288,20 +2351,23 @@ function ApprovalCard(props: {
         <button
           type="button"
           className="approval-btn allow"
-          title="Allow once"
+          title={t("Allow once")}
           onClick={() => props.onResolve("allow")}
         >
           <Icon name="check" />
-          <span>Allow</span>
+          <span>{t("Allow")}</span>
         </button>
+        {approval.tool_name !== "app_connector" && <button type="button" className="approval-btn"
+          title={t("Allow similar actions until this session ends, if the provider supports it.")}
+          onClick={() => props.onResolve("allow_for_session")}>{t("Allow for session")}</button>}
         <button
           type="button"
           className="approval-btn deny"
-          title="Deny this request"
+          title={t("Deny this request")}
           onClick={() => props.onResolve("deny")}
         >
           <Icon name="close" />
-          <span>Deny</span>
+          <span>{t("Deny")}</span>
         </button>
       </div>
     </article>
@@ -2327,6 +2393,7 @@ type ComposerProps = {
   rotationStrategy: RotationStrategy;
   setRotation(value: boolean, strategy: RotationStrategy): void;
   permission: PermissionPolicy;
+  applyingPermission?: PermissionPolicy;
   setPermission(value: PermissionPolicy): void;
   backend: ExecutionBackend;
   setBackend(value: ExecutionBackend): void;
@@ -2357,6 +2424,7 @@ type ComposerProps = {
   onRefresh(): void;
   onReviewChanges(): void;
   onOpenSettings(): void;
+  onProviders(): void;
   onNotice(message: string): void;
 };
 
@@ -2364,8 +2432,8 @@ function ArchivedDraft({ drafts, threadId }: { drafts: ComposerDrafts; threadId:
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.get(threadId));
   if (!draft.text && !draft.attachments.length && !draft.reading) return null;
   return <div className="archived-draft">
-    <strong>Unsent draft</strong>
-    <textarea readOnly value={draft.text} aria-label="Unsent draft" />
+    <strong>{t("Unsent draft")}</strong>
+    <textarea readOnly value={draft.text} aria-label={t("Unsent draft")} />
     {draft.attachments.map(file => <span key={file.id}>{file.name}</span>)}
   </div>;
 }
@@ -2453,13 +2521,13 @@ function Composer(props: ComposerProps) {
         !noRepoSelected &&
         (!localOn || !!props.model.trim())));
   const sendDisabledReason = !props.snapshot
-    ? "Connecting to OctoAI-Infinite"
+    ? t("Connecting to Infinite AI Workflow")
     : !props.snapshot.trusted
-      ? "Trust this workspace in VS Code to send messages"
+      ? t("Trust this workspace in VS Code to send messages")
       : noRepoSelected
-        ? "Choose a working folder before sending"
+        ? t("Choose a working folder before sending")
         : localOn && !props.model.trim()
-          ? "Choose a local model before sending"
+          ? t("Choose a local model before sending")
           : undefined;
   const slashState = readOnly ? null : parseSlashDraft(draft, selectionStart);
   const slashMatches = slashState
@@ -2471,9 +2539,11 @@ function Composer(props: ComposerProps) {
   const stopMode = (props.isRunning || props.isWaiting) && !draft.trim() && !attachments.length;
   const localChat = !props.executionDeviceId && !props.activeCollaborationAssignment && props.backend === "host";
   const blocked = !!(props.selectedThread?.needs_answer || props.selectedThread?.needs_approval);
+  const replyingToHelp = !!props.selectedThread?.autopilot_waiting && !props.isRunning && !props.isWaiting && !blocked;
   const busyChat = !edit && !isAppOnlyCommand && localChat &&
-    (props.isRunning || props.isWaiting || blocked || !!queue?.items.length);
-  const queueing = busyChat && !!queue?.enabled;
+    (props.isRunning || props.isWaiting || blocked || replyingToHelp || !!queue?.items.length);
+  // The next message answers the current request, even with Queue enabled.
+  const queueing = busyChat && !!queue?.enabled && !replyingToHelp;
   const [chooseDelivery, setChooseDelivery] = useState(false);
   useEffect(() => setChooseDelivery(false), [props.turn, queue?.enabled]);
   const enqueue = () => {
@@ -2493,13 +2563,13 @@ function Composer(props: ComposerProps) {
   };
   const reposLabel =
     selectedRepos.length === 0
-      ? "Folder"
+      ? t("Folder")
       : selectedRepos.length === 1
         ? selectedRepos[0].name
-        : `${selectedRepos.length} folders`;
-  const reposTitle = reposState !== "ready" ? (reposState === "loading" ? "Loading folders" : "Folders unavailable") : selectedRepos.length
-    ? `Working folders: ${selectedRepos.map((repo) => repo.name).join(", ")}`
-    : "Choose working folders for this chat";
+        : t("{0} folders", selectedRepos.length);
+  const reposTitle = reposState !== "ready" ? (reposState === "loading" ? t("Loading folders") : t("Folders unavailable")) : selectedRepos.length
+    ? t("Working folders: {0}", selectedRepos.map((repo) => repo.name).join(", "))
+    : t("Choose working folders for this chat");
   const perm =
     PERMISSIONS.find((item) => item.value === props.permission) ??
     PERMISSIONS[1];
@@ -2516,17 +2586,17 @@ function Composer(props: ComposerProps) {
   return (
     <footer className="composer">
       {localChat && <QueueTray {...queueProps} running={props.isRunning} waiting={props.isWaiting}
-        blocked={blocked} canSteer={props.canSteer} turn={props.turn} />}
+        blocked={blocked || replyingToHelp} canSteer={props.canSteer} turn={props.turn} />}
       {busyChat && props.isRunning && !props.canSteer && (chooseDelivery || !queueing) && canSend &&
-        <div className="queue-choice" role="status">Live input unavailable
-          <button type="button" onClick={enqueue}>Queue</button>
-          <button type="button" disabled={!props.turn} onClick={() => drafts.submit(threadId, false, props.onInterrupt)}>Stop and send</button>
+        <div className="queue-choice" role="status">{t("Live input unavailable")}
+          <button type="button" onClick={enqueue}>{t("Queue")}</button>
+          <button type="button" disabled={!props.turn} onClick={() => drafts.submit(threadId, false, props.onInterrupt)}>{t("Stop and send")}</button>
         </div>}
       {failed.length > 0 && !edit && (
         <div className="recovery-banner" role="status">
-          {failed.length === 1 ? "Your previous message could not be sent." : `${failed.length} messages could not be sent.`}
-          <button type="button" className="secondary-btn" disabled={reading || readOnly} onClick={restore}>Restore message</button>
-          <button type="button" className="text-btn" onClick={() => drafts.dismiss(threadId)}>Dismiss</button>
+          {failed.length === 1 ? t("Your previous message could not be sent.") : t("{0} messages could not be sent.", failed.length)}
+          <button type="button" className="secondary-btn" disabled={reading || readOnly} onClick={restore}>{t("Restore message")}</button>
+          <button type="button" className="text-btn" onClick={() => drafts.dismiss(threadId)}>{t("Dismiss")}</button>
         </div>
       )}
       <div className="composer-box">
@@ -2566,30 +2636,31 @@ function Composer(props: ComposerProps) {
                   {commandScopeLabel(command) && (
                     <em>{commandScopeLabel(command)}</em>
                   )}
-                  {command.description}
+                  {t(command.description)}
                 </small>
               </button>
             ))}
           </div>
         )}
-        {edit && <div className="attachment-strip">Editing message, later replies will be replaced<button type="button" disabled={reading || props.submitting} onClick={() => drafts.finishEdit(threadId)}>Cancel</button></div>}
+        {edit && <div className="attachment-strip">{t("Editing message, later replies will be replaced")}<button type="button" disabled={reading || props.submitting} onClick={() => drafts.finishEdit(threadId)}>{t("Cancel")}</button></div>}
         <input type="file" multiple hidden ref={picker} onChange={e => { void addFiles(Array.from(e.target.files || [])); e.target.value = ''; }} />
         {(attachments.length > 0 || reading) && <div className="attachment-strip">
           {attachments.map(a => <span className="attachment-chip" key={a.id}>
             {a.mime.startsWith('image/') && <img src={`data:${a.mime};base64,${a.data}`} alt="" />}
-            <span title={a.name}>{a.name}</span><button type="button" disabled={readOnly} aria-label={`Remove ${a.name}`} onClick={() => drafts.removeFile(threadId, a.id)}>×</button>
+            <span title={a.name}>{a.name}</span><button type="button" disabled={readOnly} aria-label={t("Remove {0}", a.name)} onClick={() => drafts.removeFile(threadId, a.id)}>×</button>
           </span>)}
-          {reading && <span>Reading files…</span>}
+          {reading && <span>{t("Reading files…")}</span>}
         </div>}
         <textarea
           onPaste={e => { const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); void addFiles(files); } }}
-          onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+          onDragOver={e => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
           onDrop={e => { if (e.dataTransfer.files.length) { e.preventDefault(); void addFiles(Array.from(e.dataTransfer.files)); } }}
           ref={textareaRef}
           readOnly={readOnly}
           value={draft}
           placeholder={
-            queueing ? "Queue a task for later · Alt+Enter to send now" : props.canSteer ? "Steer the current response" : props.isRunning ? "Ask for follow-up changes" : "Ask anything"
+            replyingToHelp && !edit ? t("Reply to your model · Enter to send now")
+              : queueing ? t("Queue a task for later · Alt+Enter to send now") : props.canSteer ? t("Steer the current response") : props.isRunning ? t("Ask for follow-up changes") : t("Ask anything")
           }
           rows={1}
           onChange={(event) => {
@@ -2637,8 +2708,8 @@ function Composer(props: ComposerProps) {
 
         <div className="toolbar">
           <div className="toolbar-chips">
-            <button type="button" className="chip-btn attach-trigger" aria-label="Attach files" title="Attach images, PDFs, or files" disabled={reading || props.submitting} onClick={() => picker.current?.click()}><Icon name="plus" /></button>
-            <button type="button" className="chip-btn repository-trigger" title={reposTitle} aria-label="Choose working folders" aria-haspopup="dialog" aria-expanded={reposOpen} onClick={() => setReposOpen(true)}><Icon name="folder" /><span className="repository-name">{reposLabel}</span><span className="repository-short">Folder</span><Icon name="caret" /></button>
+            <button type="button" className="chip-btn attach-trigger" aria-label={t("Attach files")} title={t("Attach images, PDFs, or files")} disabled={reading || props.submitting} onClick={() => picker.current?.click()}><Icon name="plus" /></button>
+            <button type="button" className="chip-btn repository-trigger" title={reposTitle} aria-label={t("Choose working folders")} aria-haspopup="dialog" aria-expanded={reposOpen} onClick={() => setReposOpen(true)}><Icon name="folder" /><span className="repository-name">{reposLabel}</span><span className="repository-short">{t("Folder")}</span><Icon name="caret" /></button>
             {reposOpen && <RepositoryPicker key={threadId ?? "draft"} repos={repos} selected={props.repoIds}
               hidden={props.snapshot?.hiddenRepoIds ?? []} state={reposState} locked={props.reposLocked}
               shared={sharedRepoMember} onSelect={props.setRepoIds} onClose={() => setReposOpen(false)} />}
@@ -2647,15 +2718,15 @@ function Composer(props: ComposerProps) {
               currentAccountId={props.selectedThread?.provider_account_id}
               rotate={props.rotateAccounts} strategy={props.rotationStrategy} weeklyBudget={props.taskBudget.mode === "weekly_percent"}
               busy={props.submitting} onRotate={props.setRotation} onManage={props.onOpenSettings} onPickAgent={props.setAgent} />
-            <ModelControls agent={props.agent} snapshot={props.snapshot} model={props.model} reasoning={props.reasoning} options={modelOptions(props.agent, props.snapshot, null, props.model)} onAgent={props.setAgent} onModel={props.setModel} onReasoning={props.setReasoning} />
+            <ModelControls agent={props.agent} snapshot={props.snapshot} model={props.model} reasoning={props.reasoning} options={modelOptions(props.agent, props.snapshot, null, props.model)} onAgent={props.setAgent} onModel={props.setModel} onReasoning={props.setReasoning} onProviders={props.onProviders} />
 
             {props.snapshot?.collaboration.connected && (
               <Dropdown
                 ariaLabel="Execution device"
                 title={
                   props.activeCollaborationAssignment
-                    ? `Running on ${props.activeCollaborationAssignment.device_name}`
-                    : "Choose where this agent runs"
+                    ? t("Running on {0}", props.activeCollaborationAssignment.device_name)
+                    : t("Choose where this agent runs")
                 }
                 className="chip-btn device-chip"
                 icon={<Icon name="devices" />}
@@ -2680,16 +2751,21 @@ function Composer(props: ComposerProps) {
                   ref={ref as (el: HTMLButtonElement | null) => void}
                   type="button"
                   className={`permission-chip${props.permission === "autonomous" ? " danger" : ""}`}
-                  title={`Permission: ${perm.label}`}
-                  aria-label={`Permission mode: ${perm.label}`}
+                  disabled={!!props.applyingPermission || !props.snapshot?.trusted}
+                  aria-busy={!!props.applyingPermission}
+                  title={props.applyingPermission ? t("Applying {0}…", permissionComposerLabel(props.applyingPermission)) : t("Permission: {0}", t(perm.label))}
+                  aria-label={t("Permission mode: {0}", t(perm.label))}
                   onClick={toggle}
                 >
-                  <Icon name={perm.icon} /><span>{permissionComposerLabel(props.permission)}</span>
+                  {props.applyingPermission ? <><Spinner /><span role="status">{t("Applying…")}</span></> :
+                    <><Icon name={perm.icon} /><span>{permissionComposerLabel(props.permission)}</span></>}
                 </button>
               )}
             >
               <div className="menu" role="listbox">
-                <div className="menu-head">Permission</div>
+                <div className="menu-head">{t("Permission")}</div>
+                {(props.isRunning || props.selectedThread?.status === "awaiting_approval") && localChat &&
+                  <div className="permission-note">{t("Changing access interrupts the current step. The task resumes automatically in this chat.")}</div>}
                 {PERMISSIONS.map((option) => (
                   <button
                     key={option.value}
@@ -2707,7 +2783,7 @@ function Composer(props: ComposerProps) {
                     }}
                   >
                     <Icon name={option.icon} />
-                    <span>{option.label}</span>
+                    <span>{t(option.label)}</span>
                     {option.value === props.permission && <Icon name="check" />}
                   </button>
                 ))}
@@ -2724,8 +2800,8 @@ function Composer(props: ComposerProps) {
                   ref={ref as (el: HTMLButtonElement | null) => void}
                   type="button"
                   className={`budget-trigger${props.taskBudget.mode !== "unlimited" ? " active" : ""}`}
-                  title={`Session budget: ${budgetLabel}`}
-                  aria-label={`Session budget: ${budgetLabel}`}
+                  title={t("Session budget: {0}", budgetLabel)}
+                  aria-label={t("Session budget: {0}", budgetLabel)}
                   onClick={toggle}
                 >
                   <Icon name="gauge" />
@@ -2752,7 +2828,7 @@ function Composer(props: ComposerProps) {
                     JSON.stringify(next) !== JSON.stringify(props.taskBudget)
                   ) {
                     props.onNotice(
-                      "Stop the session before changing its budget. Increase the cap or turn budgeting off while paused.",
+                      t("Stop the session before changing its budget. Increase the cap or turn budgeting off while paused."),
                     );
                     return;
                   }
@@ -2777,8 +2853,8 @@ function Composer(props: ComposerProps) {
                   ref={ref as (el: HTMLButtonElement | null) => void}
                   type="button"
                   className={`composer-icon-btn${optionsActive ? " active" : ""}`}
-                  title="Model and reasoning"
-                  aria-label="Run options"
+                  title={t("Model and reasoning")}
+                  aria-label={t("Run options")}
                   onClick={toggle}
                 >
                   <Icon name="sliders" />
@@ -2808,7 +2884,7 @@ function Composer(props: ComposerProps) {
                   />
                 ) : (
                   <>
-                    <div className="menu-head">Run options</div>
+                    <div className="menu-head">{t("Run options")}</div>
                     <ModelField
                       agent={props.agent}
                       snapshot={props.snapshot}
@@ -2817,8 +2893,8 @@ function Composer(props: ComposerProps) {
                       onOpen={() => setModelOpen(true)}
                     />
                     <label className="field">
-                      <span>Reasoning effort</span>
-                      <ChoiceSelect label="Reasoning effort" value={props.reasoning} options={reasoningOptions(props.agent, props.snapshot, props.model)} onChange={props.setReasoning} />
+                      <span>{t("Reasoning effort")}</span>
+                      <ChoiceSelect label={t("Reasoning effort")} value={props.reasoning} options={reasoningOptions(props.agent, props.snapshot, props.model)} onChange={props.setReasoning} />
                     </label>
                     {DOCKER_SANDBOX_ENABLED && <button
                       type="button"
@@ -2827,17 +2903,17 @@ function Composer(props: ComposerProps) {
                       aria-pressed={sandboxOn}
                       title={
                         sandboxAllowed
-                          ? "Run in an isolated Docker sandbox"
-                          : "Sandbox is available for Codex"
+                          ? t("Run in an isolated Docker sandbox")
+                          : t("Sandbox is available for Codex")
                       }
                       onClick={() =>
                         props.setBackend(sandboxOn ? "host" : "docker_sandbox")
                       }
                     >
                       <Icon name={sandboxOn ? "cube" : "cubeOff"} />
-                      <span>Docker sandbox</span>
+                      <span>{t("Docker sandbox")}</span>
                       <span className="sandbox-state">
-                        {sandboxOn ? "On" : "Off"}
+                        {sandboxOn ? t("On") : t("Off")}
                       </span>
                     </button>}
                     {LOCAL_MODELS_ENABLED && <button
@@ -2847,8 +2923,8 @@ function Composer(props: ComposerProps) {
                       aria-pressed={localOn}
                       title={
                         localAllowed
-                          ? "Run Codex against a local Ollama or LM Studio model"
-                          : "Local model runs use Codex"
+                          ? t("Run Codex against a local Ollama or LM Studio model")
+                          : t("Local model runs use Codex")
                       }
                       onClick={() => {
                         if (localOn) {
@@ -2866,15 +2942,15 @@ function Composer(props: ComposerProps) {
                       }}
                     >
                       <Icon name="terminal" />
-                      <span>Local model</span>
+                      <span>{t("Local model")}</span>
                       <span className="sandbox-state">
-                        {localOn ? labelLocalProvider(props.localProvider) : "Off"}
+                        {localOn ? labelLocalProvider(props.localProvider) : t("Off")}
                       </span>
                     </button>}
                     {LOCAL_MODELS_ENABLED && localOn && (
                       <>
                         <label className="field">
-                          <span>Local provider</span>
+                          <span>{t("Local provider")}</span>
                           <select
                             value={props.localProvider}
                             onChange={(event) => {
@@ -2889,7 +2965,7 @@ function Composer(props: ComposerProps) {
                           </select>
                         </label>
                         <label className="field">
-                          <span>Local endpoint</span>
+                          <span>{t("Local endpoint")}</span>
                           <input
                             value={props.localBaseUrl}
                             placeholder={localBaseUrl}
@@ -2906,7 +2982,7 @@ function Composer(props: ComposerProps) {
                         className="menu-item"
                         onClick={() => props.onSandboxLogin(false)}
                       >
-                        Sign in to Sandbox
+                        {t("Sign in to Sandbox")}
                       </button>
                     )}
                     {DOCKER_SANDBOX_ENABLED && sandboxOn && sandbox && !sandbox.codex_authenticated && (
@@ -2915,7 +2991,7 @@ function Composer(props: ComposerProps) {
                         className="menu-item"
                         onClick={() => props.onSandboxLogin(true)}
                       >
-                        Sign in to Codex Sandbox
+                        {t("Sign in to Codex Sandbox")}
                       </button>
                     )}
                   </>
@@ -2930,19 +3006,19 @@ function Composer(props: ComposerProps) {
             disabled={!stopMode && !canSend}
             title={
               stopMode
-                ? props.isRunning ? "Stop the agent" : "Stop waiting"
+                ? props.isRunning ? t("Stop the agent") : t("Stop waiting")
                 : sendDisabledReason
                   ? sendDisabledReason
                 : queueing
-                  ? "Queue after this task (Enter) · Send now (Alt+Enter)"
+                  ? t("Queue after this task (Enter) · Send now (Alt+Enter)")
                 : props.canSteer
-                  ? "Steer (Enter) · Queue for later (Alt+Enter)"
+                  ? t("Steer (Enter) · Queue for later (Alt+Enter)")
                 : busyChat
-                  ? "Send now (Enter) · Queue for later (Alt+Enter)"
-                  : "Send (Enter)"
+                  ? t("Send now (Enter) · Queue for later (Alt+Enter)")
+                  : t("Send (Enter)")
             }
             aria-label={
-              stopMode ? "Stop" : queueing ? "Queue message" : props.canSteer ? "Steer" : "Send"
+              stopMode ? t("Stop") : queueing ? t("Queue message") : props.canSteer ? t("Steer") : t("Send")
             }
             onClick={stopMode ? props.onStop : event => submit(event.altKey)}
           >
@@ -2966,15 +3042,15 @@ function formatUsagePercent(value: number): string {
 }
 
 function usageResetLabel(resetAt: string | null): string {
-  if (!resetAt) return "Reset time unavailable";
+  if (!resetAt) return t("Reset time unavailable");
   const resetMs = Date.parse(resetAt);
-  if (!Number.isFinite(resetMs)) return "Reset time unavailable";
+  if (!Number.isFinite(resetMs)) return t("Reset time unavailable");
   const minutes = Math.ceil((resetMs - Date.now()) / 60_000);
-  if (minutes <= 0) return "Resetting now";
-  if (minutes < 60) return `Resets in ${minutes}m`;
+  if (minutes <= 0) return t("Resetting now");
+  if (minutes < 60) return t("Resets in {0}m", minutes);
   const hours = Math.ceil(minutes / 60);
-  if (hours < 24) return `Resets in ${hours}h`;
-  return `Resets in ${Math.ceil(hours / 24)}d`;
+  if (hours < 24) return t("Resets in {0}h", hours);
+  return t("Resets in {0}d", Math.ceil(hours / 24));
 }
 
 function BudgetMenu(props: {
@@ -3008,40 +3084,40 @@ function BudgetMenu(props: {
   const applyCustom = () => {
     const normalized = props.customValue.replace(/[,\s]/g, "");
     if (!/^\d+$/.test(normalized)) {
-      props.onNotice("Enter a whole-number budget.");
+      props.onNotice(t("Enter a whole-number budget."));
       return;
     }
     const value = Number(normalized);
     if (props.budget.mode === "weekly_percent") {
       if (value < 1 || value > 100) {
-        props.onNotice("Weekly budgets must be between 1% and 100%.");
+        props.onNotice(t("Weekly budgets must be between 1% and 100%."));
         return;
       }
       props.onSelect({ mode: "weekly_percent", limit_percent: value });
       return;
     }
     if (value < 10_000 || value > 10_000_000) {
-      props.onNotice("Token budgets must be between 10k and 10m tokens.");
+      props.onNotice(t("Token budgets must be between 10k and 10m tokens."));
       return;
     }
     props.onSelect({ mode: "tokens", limit_tokens: value });
   };
   return (
-    <div className="menu budget-menu" role="listbox" aria-label="Session budget">
+    <div className="menu budget-menu" role="listbox" aria-label={t("Session budget")}>
       <div className="menu-head budget-menu-head">
-        <span>Session budget</span>
+        <span>{t("Session budget")}</span>
         {weeklySupported && weeklyWindow && weeklyRemaining !== null && (
           <span
             className="budget-usage"
             title={usageResetLabel(weeklyWindow.reset_at)}
-            aria-label={`Codex 7-day usage: ${formatUsagePercent(weeklyRemaining)} left`}
+            aria-label={t("Codex 7-day usage: {0} left", formatUsagePercent(weeklyRemaining))}
           >
-            Codex {formatUsagePercent(weeklyRemaining)} left
+            Codex {formatUsagePercent(weeklyRemaining)} {t("left")}
           </span>
         )}
       </div>
       {props.isRunning && (
-        <div className="budget-note">Stop the session to adjust its cap.</div>
+        <div className="budget-note">{t("Stop the session to adjust its cap.")}</div>
       )}
       <button
         type="button"
@@ -3051,7 +3127,7 @@ function BudgetMenu(props: {
         onClick={() => props.onSelect({ mode: "unlimited" })}
       >
         <Icon name="gauge" />
-        <span>No limit</span>
+        <span>{t("No limit")}</span>
         {props.budget.mode === "unlimited" && <Icon name="check" />}
       </button>
       {hostSupported && (
@@ -3063,7 +3139,7 @@ function BudgetMenu(props: {
           onClick={() => props.onSelect({ mode: "tokens", limit_tokens: 50_000 }, false)}
         >
           <Icon name="clock" />
-          <span>Tokens</span>
+          <span>{t("Tokens")}</span>
           {props.budget.mode === "tokens" && <Icon name="check" />}
         </button>
       )}
@@ -3101,7 +3177,7 @@ function BudgetMenu(props: {
             }
           >
             <Icon name="gauge" />
-            <span>Weekly %</span>
+            <span>{t("Weekly %")}</span>
             {props.budget.mode === "weekly_percent" && <Icon name="check" />}
           </button>
           {props.budget.mode === "weekly_percent" && (
@@ -3134,13 +3210,13 @@ function BudgetMenu(props: {
             value={props.customValue}
             placeholder={
               props.budget.mode === "tokens"
-                ? "e.g. 50000"
-                : "e.g. 15"
+                ? t("e.g. 50000")
+                : t("e.g. 15")
             }
             aria-label={
               props.budget.mode === "tokens"
-                ? "Custom token budget"
-                : "Custom weekly percentage"
+                ? t("Custom token budget")
+                : t("Custom weekly percentage")
             }
             onChange={(event) => props.setCustomValue(event.target.value)}
             onKeyDown={(event) => {
@@ -3152,8 +3228,8 @@ function BudgetMenu(props: {
             type="button"
             className="budget-apply"
             onClick={applyCustom}
-            aria-label="Apply custom budget"
-            title="Apply custom budget"
+            aria-label={t("Apply custom budget")}
+            title={t("Apply custom budget")}
           >
             <Icon name="check" className="budget-apply-icon" />
           </button>
@@ -3211,7 +3287,7 @@ type AppCommandResolution =
     }
   | { kind: "error"; message: string };
 
-// OctoAI-Infinite owns these commands. They never pass slash text to a headless CLI:
+// Infinite AI Workflow owns these commands. They never pass slash text to a headless CLI:
 // each one either changes an app run setting or produces a read-only request.
 const APP_COMMANDS: AppCommand[] = [
   {
@@ -3297,46 +3373,46 @@ const APP_COMMANDS: AppCommand[] = [
   {
     name: "diff",
     scopes: ["claude_code", "codex"],
-    description: "Open OctoAI-Infinite's current changes view",
+    description: "Open Infinite AI Workflow's current changes view",
     action: "diff",
   },
   {
     name: "status",
     scopes: ["claude_code", "codex"],
-    description: "Show OctoAI-Infinite's active run configuration",
+    description: "Show Infinite AI Workflow's active run configuration",
     action: "status",
   },
   {
     name: "new",
     aliases: ["clear", "reset"],
     scopes: ["claude_code", "codex"],
-    description: "Start a fresh OctoAI-Infinite session",
+    description: "Start a fresh Infinite AI Workflow session",
     action: "new",
   },
   {
     name: "resume",
     aliases: ["history"],
     scopes: ["claude_code", "codex"],
-    description: "Open OctoAI-Infinite's session history",
+    description: "Open Infinite AI Workflow's session history",
     action: "resume",
   },
   {
     name: "stop",
     scopes: ["claude_code", "codex"],
-    description: "Stop the active OctoAI-Infinite run",
+    description: "Stop the active Infinite AI Workflow run",
     action: "stop",
   },
   {
     name: "settings",
     aliases: ["config"],
     scopes: ["claude_code", "codex"],
-    description: "Open OctoAI-Infinite settings",
+    description: "Open Infinite AI Workflow settings",
     action: "settings",
   },
   {
     name: "help",
     scopes: ["claude_code", "codex"],
-    description: "List commands OctoAI-Infinite can execute",
+    description: "List commands Infinite AI Workflow can execute",
     action: "help",
   },
 ];
@@ -3407,7 +3483,7 @@ function resolveAppCommand(
   const command = availableSlashCommands(agent).find((candidate) =>
     [candidate.name, ...(candidate.aliases ?? [])].includes(name),
   );
-  // Anything OctoAI-Infinite does not own is ordinary provider input. This keeps
+  // Anything Infinite AI Workflow does not own is ordinary provider input. This keeps
   // provider/plugin slash commands available without duplicating their catalog.
   if (!command) return null;
 
@@ -3444,7 +3520,7 @@ function resolveAppCommand(
       };
     case "debug":
       if (!argument.trim()) {
-        return { kind: "error", message: "Usage: /debug <problem>." };
+        return { kind: "error", message: t("Usage: /debug <problem>.") };
       }
       return {
         kind: "run",
@@ -3690,16 +3766,16 @@ const PERMISSIONS: {
 ];
 
 function permissionComposerLabel(permission: PermissionPolicy): string {
-  return PERMISSIONS.find((option) => option.value === permission)!.label;
+  return t(PERMISSIONS.find((option) => option.value === permission)!.label);
 }
 
 function taskBudgetComposerLabel(budget: TaskBudget): string {
-  if (budget.mode === "unlimited") return "No limit";
+  if (budget.mode === "unlimited") return t("No limit");
   if (budget.mode === "weekly_percent") return `${budget.limit_percent}%`;
   if (budget.limit_tokens >= 1_000_000) {
-    return `${Math.round(budget.limit_tokens / 1_000_000)}m`;
+    return t("{0}m", Math.round(budget.limit_tokens / 1_000_000));
   }
-  return `${Math.round(budget.limit_tokens / 1_000)}k`;
+  return t("{0}k", Math.round(budget.limit_tokens / 1_000));
 }
 
 function ChangesView(props: {
@@ -3738,10 +3814,10 @@ function ChangesView(props: {
   const additions = diffFiles.reduce((sum, file) => sum + file.additions, 0);
   const deletions = diffFiles.reduce((sum, file) => sum + file.deletions, 0);
   const summary = loaded
-    ? `${diffFiles.length} file${diffFiles.length === 1 ? "" : "s"} changed`
+    ? t("Files changed: {0}", diffFiles.length)
     : loading
-      ? "Loading changes"
-      : "Changes";
+      ? t("Loading changes")
+      : t("Changes");
 
   return (
     <div
@@ -3753,12 +3829,12 @@ function ChangesView(props: {
         className={plainFolder ? "sheet changes-sheet folder-info" : "sheet changes-sheet"}
         role="dialog"
         aria-modal="true"
-        aria-label="Review changes"
+        aria-label={t("Review changes")}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header>
           <div className="changes-heading">
-            <strong>{plainFolder ? "Working folder" : summary}</strong>
+            <strong>{plainFolder ? t("Working folder") : summary}</strong>
             {loaded && diffFiles.length > 0 && (
               <span className="changes-stats">
                 <span className="diff-add">+{additions}</span>
@@ -3766,16 +3842,16 @@ function ChangesView(props: {
               </span>
             )}
           </div>
-          <IconButton title="Close" onClick={() => setOpen(false)}>
+          <IconButton title={t("Close")} onClick={() => setOpen(false)}>
             <Icon name="close" />
           </IconButton>
         </header>
 
         <div className="sheet-body changes-body">
           {plainFolder ? (
-            <div className="menu-empty">Git diff is available for repositories with at least one commit.</div>
+            <div className="menu-empty">{t("Git diff is available for repositories with at least one commit.")}</div>
           ) : <>
-            <div className="changes-scope">{hasManagedWorktree ? "Task changes" : "Uncommitted changes"}</div>
+            <div className="changes-scope">{hasManagedWorktree ? t("Task changes") : t("Uncommitted changes")}</div>
             <div className="changes-actions">
               <button
                 type="button"
@@ -3784,7 +3860,7 @@ function ChangesView(props: {
                 onClick={() => props.onLoadDiff(props.threadId)}
               >
                 <Icon name="refresh" />
-                <span>{loaded ? "Refresh diff" : "Load diff"}</span>
+                <span>{loaded ? t("Refresh diff") : t("Load diff")}</span>
               </button>
               {hasManagedWorktree && (
                 <button
@@ -3794,7 +3870,7 @@ function ChangesView(props: {
                   onClick={() => props.onApply(props.threadId)}
                 >
                   <Icon name="check" />
-                  <span>Apply changes</span>
+                  <span>{t("Apply changes")}</span>
                 </button>
               )}
             </div>
@@ -3810,18 +3886,18 @@ function ChangesView(props: {
                   className="link-btn"
                   onClick={() => props.onOpenPath(repo.worktree_path!)}
                 >
-                  {isManagedThreadWorkspace(repo, props.connectedRepos) ? "Open worktree" : "Open folder"}
+                  {isManagedThreadWorkspace(repo, props.connectedRepos) ? t("Open worktree") : t("Open folder")}
                 </button>
               )}
             </div>
           ))}
 
-          {loading && <ResourceState state="loading" label="changes" />}
+          {loading && <ResourceState state="loading" label={t("changes")} />}
           {!plainFolder && props.diffState === "error" && (
-            <div className="menu-empty">Could not load the diff.</div>
+            <div className="menu-empty">{t("Could not load the diff.")}</div>
           )}
           {loaded && diffFiles.length === 0 && (
-            <div className="menu-empty">{hasManagedWorktree ? "No task changes to apply." : "No uncommitted changes."}</div>
+            <div className="menu-empty">{hasManagedWorktree ? t("No task changes to apply.") : t("No uncommitted changes.")}</div>
           )}
           {loaded && props.diff && diffFiles.length > 0 && <ChangeLog diff={props.diff} />}
 
@@ -3835,15 +3911,15 @@ function ChangesView(props: {
             >
               <strong>
                 {props.applyResult.applied
-                  ? "Applied to visible repo"
-                  : "Apply blocked"}
+                  ? t("Applied to visible repo")
+                  : t("Apply blocked")}
               </strong>
               {blockers.length > 0 &&
                 blockers.map((blocker) => <span key={blocker}>{blocker}</span>)}
               {props.applyResult.repos.map((repo) => (
                 <span key={repo.repo_id}>
                   {repo.repo_name}:{" "}
-                  {repo.applied ? "applied" : (repo.blocker ?? "no changes")}
+                  {repo.applied ? "applied" : (repo.blocker ?? t("no changes"))}
                 </span>
               ))}
             </div>
@@ -3911,7 +3987,7 @@ function CollaborationSheet(props: {
             <strong>Shared workspace</strong>
             <small>
               {collaboration.connected
-                ? `${collaboration.role === "host" ? "Hosting" : "Connected to"} ${collaboration.host_name ?? "OctoAI-Infinite"}`
+                ? `${collaboration.role === "host" ? "Hosting" : "Connected to"} ${collaboration.host_name ?? "Infinite AI Workflow"}`
                 : "Run your agents together across devices"}
             </small>
           </div>
@@ -3983,7 +4059,7 @@ function CollaborationSheet(props: {
                   <div>
                     <strong>Add another device</strong>
                     <small>
-                      Open OctoAI-Infinite there and paste the invite. No account matching required.
+                      Open Infinite AI Workflow there and paste the invite. No account matching required.
                     </small>
                   </div>
                   <button type="button" className="primary-btn" onClick={props.onCopyInvite}>
@@ -4101,7 +4177,7 @@ function CollaborationSheet(props: {
                         issue.kind === "missing_repo" &&
                         assignment.device_id === collaboration.device_id;
                       const retryDisabledReason = !online
-                        ? `Open OctoAI-Infinite on ${assignment.device_name} before retrying.`
+                        ? `Open Infinite AI Workflow on ${assignment.device_name} before retrying.`
                         : !ready
                           ? `Sign in to ${labelAgent(assignment.agent)} on ${assignment.device_name} before retrying.`
                           : null;
@@ -4279,6 +4355,7 @@ function MonitorSheet(props: {
   snapshot: WorkbenchSnapshot;
   draftAgent: AgentKind;
   draftModel?: string;
+  permission: PermissionPolicy;
   selectedThread: AgentThread | null;
   details: ThreadDetails | null;
   onClose(): void;
@@ -4314,63 +4391,58 @@ function MonitorSheet(props: {
         className="sheet monitor-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label="Session status"
+        aria-label={t("Session status")}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header>
-          <strong>Session status</strong>
-          <IconButton title="Close" onClick={props.onClose}>
+          <strong>{t("Session status")}</strong>
+          <IconButton title={t("Close")} onClick={props.onClose}>
             <Icon name="close" />
           </IconButton>
         </header>
         <div className="sheet-body monitor-body">
-          <div className="monitor-session"><strong>{thread?.title ?? "New session"}</strong><span>{thread ? threadStatusLabel(thread) : "Draft"}</span></div>
+          <div className="monitor-session"><strong>{thread?.title ?? t("New session")}</strong><span>{thread ? threadStatusLabel(thread) : t("Draft")}</span></div>
           <div className="monitor-grid">
-            <MonitorMetric label="Provider" value={thread ? routeLabel(thread, activeCloud) : labelAgent(agent)} />
-            <MonitorMetric label="Account" value={account ? accountName(account) : "Not selected"} />
+            <MonitorMetric label={t("Provider")} value={thread ? routeLabel(thread, activeCloud) : labelAgent(agent)} />
+            {!thread?.modelChat && <MonitorMetric label={t("Account")} value={account ? accountName(account) : t("Not selected")} />}
             <MonitorMetric
-              label="Model"
+              label={t("Model")}
               value={
                 thread?.local_provider
-                  ? `${prettyModel(thread.model ?? "Local")} via ${labelLocalProvider(thread.local_provider)}`
+                  ? t("{0} via {1}", prettyModel(thread.model ?? "Local"), labelLocalProvider(thread.local_provider))
                   : thread?.model
                     ? prettyModel(thread.model)
-                    : !thread && props.draftModel ? prettyModel(props.draftModel) : "Provider default"
+                    : !thread && props.draftModel ? prettyModel(props.draftModel) : t("Provider default")
               }
             />
             {DOCKER_SANDBOX_ENABLED && <MonitorMetric
-              label="Backend"
+              label={t("Backend")}
               value={
                 thread?.execution_backend === "docker_sandbox"
-                  ? `Docker Sandbox${activeTurn?.sandbox_name ? `: ${activeTurn.sandbox_name}` : ""}`
-                  : "Host"
+                  ? t("Docker Sandbox{0}", activeTurn?.sandbox_name ? `: ${activeTurn.sandbox_name}` : "")
+                  : t("Host")
               }
             />}
-            {thread?.limit_reset_at && <MonitorMetric label="Resume" value={formatResetTime(thread.limit_reset_at)} />}
-            <MonitorMetric
-              label="Queued"
-              value={thread && !props.details ? "Checking…" : `${props.details?.chatQueue?.items.length ?? 0} follow-up${props.details?.chatQueue?.items.length === 1 ? "" : "s"}`}
-            />
+            {thread?.limit_reset_at && <MonitorMetric label={t("Resume")} value={formatResetTime(thread.limit_reset_at)} />}
+            {!thread?.modelChat && <MonitorMetric label={t("Permission")} value={permissionComposerLabel(activeTurn?.permission ?? props.permission)} />}
+            {!!props.details?.chatQueue?.items.length && <MonitorMetric label={t("Queued")} value={String(props.details.chatQueue.items.length)} />}
             {CLOUD_CONTINUITY_ENABLED && (
               <MonitorMetric
-                label="Cloud"
-                value={activeCloud ? `${labelAgent(activeCloud.agent_kind)} ${humanize(activeCloud.status)}` : "Off"}
+                label={t("Cloud")}
+                value={activeCloud ? `${labelAgent(activeCloud.agent_kind)} ${humanize(activeCloud.status)}` : t("Off")}
               />
             )}
           </div>
 
-          <div className="monitor-usage">{([agent, agent === "codex" ? "claude_code" : "codex"] as AgentKind[]).map(kind => {
-            const profile = kind === agent ? account : activeAccount(props.snapshot, kind);
-            const usage = kind === agent && accountId ? profile?.usage ?? null : currentUsage(props.snapshot, kind);
-            if (kind !== agent && !usageWindows(usage).length) return null;
-            return <UsageLimits key={kind} agent={kind} provider={props.snapshot.agents.find(item => item.kind === kind)}
-              usage={usage} account={profile?.email ?? undefined}
+          {!thread?.modelChat && !thread?.local_provider && <div className="monitor-usage">
+            <UsageLimits agent={agent} provider={props.snapshot.agents.find(item => item.kind === agent)}
+              usage={accountId ? account?.usage ?? null : currentUsage(props.snapshot, agent)}
               loading={props.snapshot.detectionState === "loading" || props.snapshot.detectionState === "idle"}
-              error={props.snapshot.detectionState === "error"} />;
-          })}</div>
+              error={props.snapshot.detectionState === "error"} />
+          </div>}
 
           {CLOUD_CONTINUITY_ENABLED && <div className="settings-group">
-            <div className="group-title">Cloud Continuity</div>
+            <div className="group-title">{t("Cloud Continuity")}</div>
             <div className="monitor-actions">
               <button
                 type="button"
@@ -4379,7 +4451,7 @@ function MonitorSheet(props: {
                 onClick={props.onLaunchCloud}
               >
                 <Icon name="cloud" />
-                <span>Launch cloud</span>
+                <span>{t("Launch cloud")}</span>
               </button>
               <button
                 type="button"
@@ -4388,11 +4460,11 @@ function MonitorSheet(props: {
                 onClick={props.onReclaimCloud}
               >
                 <Icon name="download" />
-                <span>Reclaim</span>
+                <span>{t("Reclaim")}</span>
               </button>
               <button type="button" className="secondary-btn" onClick={props.onOpenSettings}>
                 <Icon name="settings" />
-                <span>Settings</span>
+                <span>{t("Settings")}</span>
               </button>
             </div>
           </div>}
@@ -4413,16 +4485,18 @@ function MonitorMetric(props: { label: string; value: string }) {
 }
 
 function routeLabel(thread: AgentThread | null, cloud: CloudRun | undefined): string {
-  if (cloud) return `${labelAgent(cloud.agent_kind)} Cloud`;
-  if (!thread) return "Not selected";
-  if (thread.local_provider) return `Local ${labelLocalProvider(thread.local_provider)}`;
+  if (thread?.modelChat) return thread.modelChat.name;
+  if (cloud) return t("{0} Cloud", labelAgent(cloud.agent_kind));
+  if (!thread) return t("Not selected");
+  if (thread.local_provider) return t("Local {0}", labelLocalProvider(thread.local_provider));
   if (thread.fallback_agent && thread.active_agent === thread.fallback_agent) {
-    return `${labelAgent(thread.fallback_agent)} fallback`;
+    return t("{0} fallback", labelAgent(thread.fallback_agent));
   }
   return labelAgent(thread.active_agent ?? thread.preferred_agent);
 }
 
 const ALL_SETTINGS_SECTIONS = [
+  ["general", "General", "Chat defaults"],
   ["accounts", "Accounts", "Manage sign-ins"],
   ["agents", "Providers", "Check connections"],
   ["switching", "Models & limits", "Defaults and routing"],
@@ -4441,6 +4515,7 @@ export function providerAccountDisplayName(account: ProviderAccount, status?: { 
 }
 
 function SettingsSheet(props: {
+  start: SettingsSection;
   snapshot: WorkbenchSnapshot;
   onClose(): void;
   onApply(
@@ -4449,7 +4524,6 @@ function SettingsSheet(props: {
     cloudPolicy: CloudPolicy,
     localModelPolicy: LocalModelPolicy,
   ): Promise<void>;
-  onOpenSettings(): void;
   onOpenExternal(url: string): void;
   onSignInAgent(agent: AgentKind): void;
   onSignInProviderAccount(accountId: string): void;
@@ -4472,7 +4546,21 @@ function SettingsSheet(props: {
   const [localPolicy, setLocalPolicy] = useState<LocalModelPolicy>(
     () => props.snapshot.localModelPolicy ?? defaultLocalModelPolicy(),
   );
-  const [section, setSection] = useState<SettingsSection>("accounts");
+  const policy = props.snapshot.limitPolicy;
+  const initialPolicy = useRef(policy);
+  const available = !!policy && props.snapshot.trusted;
+  const start = available || props.start === "agents" ? props.start : "general";
+  const [section, setSection] = useState<SettingsSection>(start);
+  useEffect(() => {
+    if (policy && !initialPolicy.current) {
+      initialPolicy.current = policy;
+      setLimit(policy);
+    }
+  }, [policy]);
+  useEffect(() => setSection(start), [start]);
+  const defaults = props.snapshot.defaults;
+  const [defaultAgent, setDefaultAgent] = useState(defaults.agent);
+  const [permission, setPermission] = useState(defaults.permission);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const savingRef = useRef(false);
@@ -4496,36 +4584,62 @@ function SettingsSheet(props: {
       onMouseDown={() => { if (!saving) props.onClose(); }}
     >
       <section
-        className="sheet settings-sheet" role="dialog" aria-modal="true" aria-label="OctoAI-Infinite settings" aria-busy={saving}
+        className="sheet settings-sheet" role="dialog" aria-modal="true" aria-label={t("Infinite AI Workflow settings")} aria-busy={saving}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header>
           <div className="settings-heading">
-            <strong>Settings</strong>
+            <strong>{t("Settings")}</strong>
 
           </div>
-          <IconButton title="Close" onClick={() => { if (!saving) props.onClose(); }}>
+          <IconButton title={t("Close")} onClick={() => { if (!saving) props.onClose(); }}>
             <Icon name="close" />
           </IconButton>
         </header>
 
         <div className="settings-layout">
-          <nav className="settings-nav" aria-label="Settings sections">
+          <nav className="settings-nav" aria-label={t("Settings sections")}>
             {SETTINGS_SECTIONS.map(([value, label, description]) => (
-              <button key={value} type="button" id={`settings-nav-${value}`}
+              <button key={value} type="button" id={`settings-nav-${value}`} disabled={value !== "general" && value !== "agents" && !available}
                 aria-current={section === value ? "page" : undefined}
                 aria-controls={`settings-panel-${value}`}
                 className={section === value ? "active" : ""}
                 onClick={() => setSection(value)}>
-                <span className="settings-nav-copy">{label}</span>
+                <span className="settings-nav-copy">{t(label)}</span>
               </button>
             ))}
           </nav>
           <div className="settings-content" key={section}>
+          <div className="settings-group" data-settings-section="general" id="settings-panel-general" role="region" aria-labelledby="settings-nav-general" hidden={section !== "general"}>
+            <div className="group-title">{t("General")}</div>
+            <div className="general-language">{t("Interface language")}<LanguageSwitch /></div>
+            {!available && <p role="status">{props.snapshot.trusted ? t("Additional settings require the background service.") : t("Trust this workspace to edit chat settings.")}</p>}
+            <label className="field"><span>{t("Default provider for new chats")}</span>
+              <select disabled={!props.snapshot.trusted} value={defaultAgent} onChange={event => setDefaultAgent(event.target.value as AgentKind)}>
+                <option value="claude_code">Claude Code</option><option value="codex">Codex</option>
+              </select>
+            </label>
+            <label className="field"><span>{t("Access for new chats")}</span>
+              <select disabled={!props.snapshot.trusted} value={permission} onChange={event => setPermission(event.target.value as PermissionPolicy)}>
+                <option value="read_only">{t("Read only")}</option><option value="workspace_write">{t("Workspace")}</option>
+                <option value="autonomous">{t("Full access")}</option>
+              </select>
+            </label>
+            <details className="service-settings"><summary>{t("Background service")}</summary>
+              <p>{defaults.daemonPath || t("Bundled service")}</p>
+              <button type="button" className="secondary-btn" disabled={!props.snapshot.trusted} onClick={() => vscode.postMessage({ type: "chooseDaemon", bundled: false })}>{t("Browse…")}</button>
+              {defaults.daemonPath && <button type="button" className="secondary-btn" disabled={!props.snapshot.trusted} onClick={() => vscode.postMessage({ type: "chooseDaemon", bundled: true })}>{t("Use bundled service")}</button>}
+              <p>{t("Changes to the service take effect after reloading VS Code.")}</p>
+            </details>
+          </div>
           <div className="settings-group" data-settings-section="accounts" id="settings-panel-accounts" role="region" aria-labelledby="settings-nav-accounts" hidden={section !== "accounts"}><Accounts snapshot={props.snapshot} /></div>
           <div className="settings-group" data-settings-section="agents" id="settings-panel-agents" role="region" aria-labelledby="settings-nav-agents" hidden={section !== "agents"}>
-            <div className="group-title">Providers</div>
-            {!props.snapshot.agents.length && (props.snapshot.detectionState === "ready" ? <p className="menu-empty">No providers detected</p> : <ResourceState state={props.snapshot.detectionState === "error" ? "error" : "loading"} label="providers" />)}
+            <div className="group-title">{t("Providers")}</div>
+            {section === "agents" && <ModelConnections snapshot={props.snapshot} close={props.onClose}
+              accounts={() => setSection("accounts")} />}
+            <details className="service-settings provider-checks">
+            <summary>{t("Check Codex and Claude Code connections")}</summary>
+            {!props.snapshot.agents.length && (props.snapshot.detectionState === "ready" ? <p className="menu-empty">{t("No providers detected")}</p> : <ResourceState state={props.snapshot.detectionState === "error" ? "error" : "loading"} label={t("providers")} />)}
             <div className="readiness-grid">
               {props.snapshot.agents.map((agent) => (
                 <div key={agent.kind} className="readiness-row">
@@ -4537,7 +4651,7 @@ function SettingsSheet(props: {
                       className="readiness-action"
                       onClick={() => props.onSignInAgent(agent.kind)}
                     >
-                      Sign in
+                      {t("Sign in")}
                     </button>
                   )}
                 </div>
@@ -4547,22 +4661,22 @@ function SettingsSheet(props: {
                   <span>{provider.label}</span>
                   <small>
                     {provider.server_running
-                      ? `${provider.models.length} model${provider.models.length === 1 ? "" : "s"}`
-                      : "Offline"}
+                      ? t("Models: {0}", provider.models.length)
+                      : t("Offline")}
                   </small>
                 </div>
               ))}
               {DOCKER_SANDBOX_ENABLED && props.snapshot.sandboxRuntime && (
                 <div className="readiness-row">
-                  <span>Docker Sandbox</span>
+                  <span>{t("Docker Sandbox")}</span>
                   <small>
 	                    {props.snapshot.sandboxRuntime.installed
 	                      ? props.snapshot.sandboxRuntime.authenticated
 	                        ? props.snapshot.sandboxRuntime.codex_authenticated
-	                          ? "Ready"
-	                          : "Codex auth required"
-	                        : "Not authenticated"
-	                      : "Not installed"}
+	                          ? t("Ready")
+	                          : t("Codex auth required")
+	                        : t("Not authenticated")
+	                      : t("Not installed")}
                   </small>
                   {props.snapshot.sandboxRuntime.installed &&
                     !props.snapshot.sandboxRuntime.authenticated && (
@@ -4571,7 +4685,7 @@ function SettingsSheet(props: {
                         className="readiness-action"
                         onClick={() => props.onSandboxLogin(false)}
                       >
-                        Sign in
+                        {t("Sign in")}
                       </button>
                     )}
                   {props.snapshot.sandboxRuntime.installed &&
@@ -4582,7 +4696,7 @@ function SettingsSheet(props: {
                         className="readiness-action"
                         onClick={() => props.onSandboxLogin(true)}
                       >
-                        Sign in
+                        {t("Sign in")}
                       </button>
                     )}
                 </div>
@@ -4594,13 +4708,14 @@ function SettingsSheet(props: {
               onClick={props.onRefreshReadiness}
             >
               <Icon name="refresh" />
-              <span>Refresh readiness</span>
+              <span>{t("Refresh readiness")}</span>
             </button>
+            </details>
           </div>
 
           <div className="settings-group" data-settings-section="switching" id="settings-panel-switching" role="region" aria-labelledby="settings-nav-switching" hidden={section !== "switching"}>
-            <div className="group-title">Models &amp; limits</div>
-            {resourceState(props.snapshot, "models") !== "ready" && <ResourceState state={resourceState(props.snapshot, "models") as "loading" | "error"} label="models" />}
+            <div className="group-title">{t("Models & limits")}</div>
+            {resourceState(props.snapshot, "models") !== "ready" && <ResourceState state={resourceState(props.snapshot, "models") as "loading" | "error"} label={t("models")} />}
             <div className="agent-profile-grid">
               {(["claude_code", "codex"] as const).map((profileAgent) => {
                 const profile = limit.agent_profiles?.find(
@@ -4625,12 +4740,12 @@ function SettingsSheet(props: {
 
                     </div>
                     <label className="field">
-                      <span>Model</span>
-                      <ChoiceSelect label={`${labelAgent(profileAgent)} model`} searchable value={profile.model ?? ""} disabled={resourceState(props.snapshot, "models") !== "ready"} options={[{ value: "", label: "Provider default" }, ...models]} onChange={(model) => updateAgentProfile(profileAgent, { model: model || null, reasoning: reasoningAfterModelChange(profileAgent, props.snapshot, model, profile.reasoning ?? "") || null })} />
+                      <span>{t("Model")}</span>
+                      <ChoiceSelect label={t("{0} model", labelAgent(profileAgent))} searchable value={profile.model ?? ""} disabled={resourceState(props.snapshot, "models") !== "ready"} options={[{ value: "", label: t("Provider default") }, ...models]} onChange={(model) => updateAgentProfile(profileAgent, { model: model || null, reasoning: reasoningAfterModelChange(profileAgent, props.snapshot, model, profile.reasoning ?? "") || null })} />
                     </label>
                     <label className="field">
-                      <span>Reasoning</span>
-                      <ChoiceSelect label={`${labelAgent(profileAgent)} reasoning`} value={profile.reasoning ?? ""} options={efforts} onChange={(reasoning) => updateAgentProfile(profileAgent, { reasoning: reasoning || null })} />
+                      <span>{t("Reasoning")}</span>
+                      <ChoiceSelect label={t("{0} reasoning", labelAgent(profileAgent))} value={profile.reasoning ?? ""} options={efforts} onChange={(reasoning) => updateAgentProfile(profileAgent, { reasoning: reasoning || null })} />
                     </label>
                   </div>
                 );
@@ -4645,7 +4760,7 @@ function SettingsSheet(props: {
                 }
               />
               <span>
-                Auto-switch accounts in new chats
+                {t("Auto-switch accounts in new chats")}
               </span>
             </label>
             <label className="toggle">
@@ -4659,7 +4774,7 @@ function SettingsSheet(props: {
                   })
                 }
               />
-              <span>Resume after reset</span>
+              <span>{t("Resume after reset")}</span>
             </label>
             <label className="toggle">
               <input
@@ -4670,10 +4785,10 @@ function SettingsSheet(props: {
                   setLimit({ ...limit, switch_back: event.target.checked })
                 }
               />
-              <span>Return to preferred provider</span>
+              <span>{t("Return to preferred provider")}</span>
             </label>
             <label className="field">
-              <span>Retry interval (seconds)</span>
+              <span>{t("Retry interval (seconds)")}</span>
               <input
                 type="number"
                 min={0}
@@ -4687,8 +4802,8 @@ function SettingsSheet(props: {
               />
             </label>
             <div className="field">
-              <span>Provider order</span>
-              <div className="fallback-order" aria-label="Cloud fallback order">
+              <span>{t("Provider order")}</span>
+              <div className="fallback-order" aria-label={t("Provider order")}>
                 {normalizeAgentOrder(limit.agent_priority).map((agent, index) => (
                   <div
                     key={agent}
@@ -4700,7 +4815,7 @@ function SettingsSheet(props: {
                     </span>
                     <button
                       type="button"
-                      title="Move up"
+                      title={t("Move up")}
                       disabled={index === 0}
                       onClick={() =>
                         setLimit({
@@ -4719,7 +4834,7 @@ function SettingsSheet(props: {
                     </button>
                     <button
                       type="button"
-                      title="Move down"
+                      title={t("Move down")}
                       disabled={
                         index ===
                         normalizeAgentOrder(limit.agent_priority).length - 1
@@ -5151,9 +5266,9 @@ function SettingsSheet(props: {
                     })
                   }
                 >
-                  <option value="balanced">Balanced</option>
-                  <option value="open">Open</option>
-                  <option value="locked_down">Locked down</option>
+                  <option value="balanced">{t("Balanced")}</option>
+                  <option value="open">{t("Open")}</option>
+                  <option value="locked_down">{t("Locked down")}</option>
                 </select>
               </label>
             </div>
@@ -5162,19 +5277,31 @@ function SettingsSheet(props: {
         </div>
 
         {saveError && <p className="inline-error" role="alert">{saveError}</p>}
-        <footer>
-          <button type="button" className="secondary-btn" onClick={props.onOpenSettings}>
-            VS Code settings
-          </button>
+        {((section !== "agents" && section !== "accounts") || limit !== initialPolicy.current || defaultAgent !== defaults.agent || permission !== defaults.permission) && <footer>
+          <button type="button" className="secondary-btn" disabled={saving} onClick={props.onClose}>{t("Cancel")}</button>
           <button
             type="button"
             className="primary"
             disabled={saving}
-            onClick={async () => { if (savingRef.current) return; savingRef.current = true; setSaving(true); setSaveError(null); try { await props.onApply(limit, sandbox, cloud, localPolicy); } catch (error) { setSaveError(error instanceof Error ? error.message : String(error)); } finally { savingRef.current = false; setSaving(false); } }}
+            onClick={async () => {
+              if (savingRef.current) return;
+              savingRef.current = true; setSaving(true); setSaveError(null);
+              try {
+                if (props.snapshot.trusted && (defaultAgent !== defaults.agent || permission !== defaults.permission)) {
+                  await request({ type: "setDefaults", agent: defaultAgent, permission });
+                }
+                if (available && (limit !== initialPolicy.current || DOCKER_SANDBOX_ENABLED || CLOUD_CONTINUITY_ENABLED || LOCAL_MODELS_ENABLED)) {
+                  await props.onApply(limit, sandbox, cloud, localPolicy);
+                } else {
+                  props.onClose();
+                }
+              } catch (error) { setSaveError(error instanceof Error ? error.message : String(error)); }
+              finally { savingRef.current = false; setSaving(false); }
+            }}
           >
-            {saving ? "Saving…" : "Save changes"}
+            {saving ? t("Saving…") : t("Save changes")}
           </button>
-        </footer>
+        </footer>}
       </section>
     </div>
   );
@@ -5195,7 +5322,7 @@ function CloudSetupCard(props: {
       <div className="cloud-setup-heading">
         <strong>{props.title}</strong>
         <span className={props.ready ? "cloud-status ready" : "cloud-status"}>
-          {props.ready ? "Ready" : "Set up"}
+          {props.ready ? t("Ready") : t("Set up")}
         </span>
       </div>
       <ol className="cloud-setup-steps">
@@ -5237,7 +5364,7 @@ function EmptyState({
       </span>
       {!compact && (
         <div className="welcome-copy">
-          <h1>What would you like to work on?</h1>
+          <h1>{t("What would you like to work on?")}</h1>
         </div>
       )}
     </div>
@@ -5297,7 +5424,7 @@ export function modelOptions(
       for (const alias of option.aliases ?? []) {
         pushPickerOption(out, {
           value: alias,
-          label: `${humanize(alias)}, latest`,
+          label: t("{0}, latest", humanize(alias)),
           source: `${sourceLabel(option.source)} alias`,
         });
       }
@@ -5327,8 +5454,8 @@ export function modelOptions(
       value: current.trim(),
       label: prettyModel(current),
       source: out.some((option) => modelIdsEqual(option.value, current))
-        ? "Detected"
-        : "Custom",
+        ? t("Detected")
+        : t("Custom"),
     });
   }
   return out;
@@ -5370,7 +5497,7 @@ function catalogOption(option: AgentModelOption): PickerModelOption {
     value: option.id,
     label: formatModelLabel(option.label || prettyModel(option.id)),
     source: option.default
-      ? `${sourceLabel(option.source)} default`
+      ? t("{0} default", sourceLabel(option.source))
       : sourceLabel(option.source),
   };
 }
@@ -5447,7 +5574,7 @@ export function reasoningOptions(
   }
   return values.map((value) => ({
     value,
-    label: value ? humanize(value) : "Default",
+    label: value ? humanize(value) : t("Default"),
   }));
 }
 
@@ -5488,9 +5615,9 @@ function sourceLabel(source: string): string {
     case "claude_settings":
       return "Claude";
     case "built_in_fallback":
-      return "Current fallback";
+      return t("Current fallback");
     case "settings":
-      return "Settings";
+      return t("Settings");
     default:
       return humanize(source);
   }
@@ -5533,10 +5660,10 @@ function prettyModel(value: string): string {
   if (!v) return "";
   if (/^gpt(?=[\s-])/i.test(v)) return formatModelLabel(v);
   const known: Record<string, string> = {
-    opus: "Opus (latest)",
-    sonnet: "Sonnet (latest)",
-    haiku: "Haiku (latest)",
-    fable: "Fable (latest)",
+    opus: t("Opus (latest)"),
+    sonnet: t("Sonnet (latest)"),
+    haiku: t("Haiku (latest)"),
+    fable: t("Fable (latest)"),
     "claude-fable-5": "Claude Fable 5",
     "claude-opus-4-8": "Claude Opus 4.8",
     "claude-opus-4-7": "Claude Opus 4.7",
@@ -5595,7 +5722,7 @@ function labelLocalProvider(provider: LocalModelProvider | ""): string {
     ? "LM Studio"
     : provider === "ollama"
       ? "Ollama"
-      : "Off";
+      : t("Off");
 }
 
 function defaultLocalBaseUrl(provider: LocalModelProvider): string {
@@ -5608,26 +5735,26 @@ function agentReadinessLabel(
   agent: AgentStatus,
   policy: LimitPolicy | null,
 ): string {
-  if (!agent.installed) return "Not installed";
-  if (!agent.authenticated) return "Not authenticated";
+  if (!agent.installed) return t("Not installed");
+  if (!agent.authenticated) return t("Not authenticated");
   if (agent.availability === "limited") {
     return agent.reset_at
-      ? `Limited until ${formatResetTime(agent.reset_at)}`
-      : `Limited - ${retryLabel(policy)}`;
+      ? t("Limited until {0}", formatResetTime(agent.reset_at))
+      : t("Limited - {0}", retryLabel(policy));
   }
-  return humanize(agent.availability);
+  return agent.availability === "available" ? t("CLI installed and signed in") : humanize(agent.availability);
 }
 
 function retryLabel(policy: LimitPolicy | null): string {
   const retry = policy?.unknown_reset_retry_secs ?? 600;
-  if (retry <= 0) return "reset time unknown";
-  return `reset unknown, rechecking every ${formatDuration(retry * 1000)}`;
+  if (retry <= 0) return t("reset time unknown");
+  return t("reset unknown, rechecking every {0}", formatDuration(retry * 1000));
 }
 
 function formatResetTime(value: string): string {
   const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return "reset time unavailable";
-  const clock = date.toLocaleTimeString([], {
+  if (Number.isNaN(date.valueOf())) return t("reset time unavailable");
+  const clock = date.toLocaleTimeString(getLanguage(), {
     hour: "numeric",
     minute: "2-digit",
   });
@@ -5636,16 +5763,16 @@ function formatResetTime(value: string): string {
 
 function relativeReset(date: Date): string {
   const diff = date.getTime() - Date.now();
-  if (diff <= 0) return "ready now";
-  return `in ${formatDuration(diff)}`;
+  if (diff <= 0) return t("ready now");
+  return t("in {0}", formatDuration(diff));
 }
 
 function formatDuration(ms: number): string {
   const totalMinutes = Math.max(1, Math.round(ms / 60_000));
-  if (totalMinutes < 60) return `${totalMinutes}m`;
+  if (totalMinutes < 60) return t("{0}m", totalMinutes);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+  return minutes ? t("{0}h {1}m", hours, minutes) : t("{0}h", hours);
 }
 
 function sanitizeBackend(
@@ -5663,7 +5790,7 @@ function labelAgent(agent: AgentKind | null | undefined): string {
     case "codex":
       return "Codex";
     default:
-      return "Agent";
+      return t("Agent");
   }
 }
 
@@ -5689,7 +5816,7 @@ function activityIcon(event: AgentThreadEvent) {
 function activitySummary(event: AgentThreadEvent): string {
   const data = asRecord(event.data);
   if (event.kind === "tool_use") {
-    const name = event.text ? humanize(event.text) : "Tool";
+    const name = event.text ? humanize(event.text) : t("Tool");
     const path = toolPath(data?.input);
     const command = toolCommand(data?.input);
     if (path) return `${name} ${path}`;
@@ -5697,23 +5824,23 @@ function activitySummary(event: AgentThreadEvent): string {
     return name;
   }
   if (event.kind === "tool_result") {
-    return event.text ? `Completed: ${event.text}` : "Tool completed";
+    return event.text ? t("Completed: {0}", event.text) : t("Tool completed");
   }
   if (event.kind === "file_changed") {
-    return event.text ?? "File changed";
+    return event.text ?? t("File changed");
   }
   if (event.kind === "token_usage") {
-    return event.text ?? "Token usage";
+    return event.text ?? t("Token usage");
   }
-  if (event.kind === "session_started") return "Session started";
+  if (event.kind === "session_started") return t("Session started");
   if (event.kind === "session_ended")
-    return `Session ${String(event.text ?? "ended").toLowerCase()}`;
-  if (event.kind === "usage_limit") return event.text ?? "Usage limit reached";
+    return t("Session {0}", String(event.text ?? "ended").toLowerCase());
+  if (event.kind === "usage_limit") return event.text ?? t("Usage limit reached");
   if (event.kind === "network_unavailable")
-    return event.text ?? "Network unavailable";
+    return event.text ?? t("Network unavailable");
   if (event.kind === "awaiting_approval")
-    return event.text ?? "Awaiting approval";
-  if (event.kind === "error") return event.text ?? "Error";
+    return event.text ?? t("Awaiting approval");
+  if (event.kind === "error") return event.text ?? t("Error");
   return event.text ?? humanize(event.kind);
 }
 
@@ -5775,15 +5902,15 @@ function toolCommand(value: unknown): string | null {
 function truncateDetail(value: string, max: number): string {
   return value.length <= max
     ? value
-    : `${value.slice(0, max)}\n\n[details truncated]`;
+    : t("{0}\n\n[details truncated]", value.slice(0, max));
 }
 
 function humanize(value: string): string {
-  return value
+  return t(value
     .split("_")
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+    .join(" "));
 }
 
 function messageClass(role: string): string {

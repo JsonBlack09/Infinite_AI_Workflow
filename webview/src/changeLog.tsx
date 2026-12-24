@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 /** File chips and unified diff presentation adapted from Beautiful UI (MIT). */
 import type { AgentThreadDiff } from "./types";
 import { Icon } from "./icons";
@@ -40,8 +41,8 @@ export function ChangeLog({ diff }: { diff: AgentThreadDiff }) {
       {diff.repos.length > 1 && <div className="change-repo">{repo.repo_name}</div>}
       {repo.files.map((file) => <details className="change-file" key={file.path}>
         <summary><Icon name="caret" /><Icon name="file" /><span title={file.path}>{file.path}</span><span className="diff-add">+{file.additions}</span><span className="diff-del">−{file.deletions}</span></summary>
-        <div className="change-code" role="region" aria-label={`Changes in ${file.path}`}>
-          {patches.get(file.path)?.length ? patches.get(file.path)!.map((line, index) => <div key={index} className={`change-line ${line.kind}`}><span className="change-number" aria-hidden>{line.kind === "del" ? line.old : line.current}</span><span className="change-sign" aria-hidden>{line.kind === "add" ? "+" : line.kind === "del" ? "−" : ""}</span><code>{line.text || " "}</code></div>) : <div className="change-unavailable">{file.additions || file.deletions ? "Preview unavailable" : "File metadata changed"}</div>}
+        <div className="change-code" role="region" aria-label={t("Changes in {0}", file.path)}>
+          {patches.get(file.path)?.length ? patches.get(file.path)!.map((line, index) => <div key={index} className={`change-line ${line.kind}`}><span className="change-number" aria-hidden>{line.kind === "del" ? line.old : line.current}</span><span className="change-sign" aria-hidden>{line.kind === "add" ? "+" : line.kind === "del" ? "−" : ""}</span><code>{line.text || " "}</code></div>) : <div className="change-unavailable">{file.additions || file.deletions ? t("Preview unavailable") : t("File metadata changed")}</div>}
         </div>
       </details>)}
     </div>;

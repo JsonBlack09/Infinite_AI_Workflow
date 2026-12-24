@@ -1,4 +1,4 @@
-//! Standalone OctoAI-Infinite daemon process.
+//! Standalone Infinite AI Workflow daemon process.
 //!
 //! Hosts `am-core` and serves it over a localhost TCP socket. On startup it
 //! writes `<data_dir>/daemon.json` (`{ "port", "token" }`) so a local client
@@ -104,7 +104,7 @@ async fn run(instance: Option<String>, host_version: Option<String>) {
     if let Err(e) = std::fs::write(&endpoint, body) {
         tracing::warn!(?endpoint, error = %e, "failed to write endpoint file");
     }
-    tracing::info!(%addr, ?endpoint, "OctoAI-Infinite daemon listening");
+    tracing::info!(%addr, ?endpoint, "Infinite AI Workflow daemon listening");
 
     let power = am_daemon::power::spawn(core.clone());
     let mut serve = tokio::spawn(server.serve());

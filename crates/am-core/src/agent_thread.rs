@@ -30,6 +30,7 @@ const CLAUDE_FILE: &str = "CLAUDE.md";
 const AGENTS_FILE: &str = "AGENTS.md";
 const GENERATED_CONTEXT_FILES: &[&str] = &[THREAD_CONTEXT_FILE, CLAUDE_FILE, AGENTS_FILE];
 mod checkpoint;
+mod permission;
 pub(crate) mod queue;
 pub(crate) use checkpoint::append_thread_progress;
 use checkpoint::{build_thread_handoff_summary, continuation_context, thread_next_actions};
@@ -1222,6 +1223,7 @@ impl AppCore {
                 prompt.insert_str(0, &context);
             }
         }
+        let guidance_start = prompt.len();
         if let Some(text) = pilot_instruction {
             prompt.push_str("\n\n[Autopilot]\n");
             prompt.push_str(&text);
@@ -1240,6 +1242,7 @@ impl AppCore {
             budget_spent_tokens,
             budget_spent_percent,
         );
+        let continuation = format!("Permissions have changed. Continue the same unfinished task from the last step. Verify the outcome of any interrupted action before retrying it. Do not repeat completed actions or start a new task.{}", &prompt[guidance_start..]);
         let mut spec = SessionSpec {
             worktree: workspace_path,
             prompt,
@@ -1272,6 +1275,8 @@ impl AppCore {
                 thread.reasoning.clone(),
             )
         });
+        let mut resume_spec = spec.clone();
+        resume_spec.prompt = continuation;
         let handle = match prior {
             Some(prior) => adapter.resume(prior, spec).await,
             None => adapter.start(spec).await,
@@ -1365,6 +1370,7 @@ impl AppCore {
                         message,
                         run_account,
                         activity,
+                        Some(resume_spec),
                     )
                     .await;
                 }
@@ -1407,7 +1413,7 @@ impl AppCore {
         self.add_thread_error(
             thread_id,
             turn_id,
-            format!("An error in OctoAI-Infinite stopped this run. {outlook} ({error})"),
+            format!("An error in Infinite AI Workflow stopped this run. {outlook} ({error})"),
         )
         .await;
         if let Ok(Some(mut thread)) =
@@ -2119,7 +2125,7 @@ impl AppCore {
             let checkpoint = tokio::task::spawn_blocking(move || {
                 am_vcs::checkpoint_worktree_with_excludes(
                     &worktree,
-                    "OctoAI-Infinite applied changes checkpoint",
+                    "Infinite AI Workflow applied changes checkpoint",
                     GENERATED_CONTEXT_FILES,
                 )
             })
@@ -2258,7 +2264,9 @@ impl AppCore {
         pending_message: Option<PendingThreadMessage>,
         run_account: Option<RunAccount>,
         activity: Option<crate::usage_forecast::Guard>,
+        mut resume_spec: Option<SessionSpec>,
     ) {
+        let mut applying = None;
         let provider_account_id = run_account.as_ref().map(|account| account.id.clone());
         let mut refusal: Option<AccountRefusal> = None;
         let mut saw_usage_limit = false;
@@ -2438,6 +2446,57 @@ impl AppCore {
                 NormalizedEvent::SessionEnded { status } => Some(*status),
                 _ => None,
             };
+            if let Some(status) = ended_status {
+                if applying.is_some() {
+                    // The replacement never acknowledged its start. Never
+                    // rotate, retry automatically or fall back to older rights.
+                    self.sessions.cancel(&thread_id).await;
+                } else if let Some(permission) = self.sessions.pending_permission(&thread_id).await
+                {
+                    let budget_ok = usage_budget.is_unlimited()
+                        || (!budget_accounting_failed
+                            && !budget_state_invalid
+                            && if percentage_budget {
+                                saw_final_weekly_telemetry
+                            } else {
+                                saw_token_telemetry
+                            });
+                    let can_resume = status == SessionStatus::Interrupted
+                        && !budget_exhausted
+                        && budget_ok
+                        && !saw_network_loss
+                        && !saw_usage_limit
+                        && refusal.is_none();
+                    if let Some((spec, thread)) = resume_spec
+                        .as_mut()
+                        .zip(usage_thread.as_ref())
+                        .filter(|_| can_resume)
+                    {
+                        match self
+                            .resume_with_permission(thread, &turn_id, agent, spec, permission)
+                            .await
+                        {
+                            Ok(replacement) => {
+                                events = replacement;
+                                applying = Some(permission);
+                                saw_approval_needed = false;
+                                saw_final_weekly_telemetry = false;
+                                saw_token_telemetry = false;
+                                marker = None;
+                                failure = None;
+                                continue;
+                            }
+                            Err(error) => {
+                                self.add_thread_error(&thread_id, &turn_id, error.to_string())
+                                    .await;
+                            }
+                        }
+                    }
+                    if status != SessionStatus::Completed {
+                        self.sessions.cancel(&thread_id).await;
+                    }
+                }
+            }
 
             match &event {
                 // Texts do not count. Claude Code also says its errors as text.
@@ -2570,6 +2629,18 @@ impl AppCore {
                 NormalizedEvent::SessionStarted {
                     session_id: provider,
                 } => {
+                    if let Some(permission) = applying.take() {
+                        if let Err(error) = self
+                            .confirm_turn_permission(&thread_id, &turn_id, provider, permission)
+                            .await
+                        {
+                            self.sessions.cancel(&thread_id).await;
+                            self.add_thread_error(&thread_id, &turn_id, error.to_string())
+                                .await;
+                        }
+                        // Keep a single session-start marker for the logical turn.
+                        continue;
+                    }
                     let _ = am_db::repos::agent_turn::set_agent_session_id(
                         &self.db.pool,
                         &turn_id,
@@ -3996,6 +4067,7 @@ impl AppCore {
                 target_hash_matches(turn.target_hash.as_deref(), target_hash, legacy_target_hash);
             if turn.agent_kind == agent && target_matches {
                 turn.agent_session_id.map(|agent_session_id| SessionRef {
+                    require_resume: false,
                     agent_session_id,
                     fallback_context: None,
                 })
@@ -4237,7 +4309,7 @@ impl AppCore {
                 {
                     for file in [CLAUDE_FILE, AGENTS_FILE] {
                         write_thread_context(&path.join(file),
-                            "# OctoAI-Infinite Session Context\n\nUse the session context supplied by the parent workspace instructions. The recovery copy is ../TASK_CONTEXT.md; read it only if that context is missing.\n", false).await?;
+                            "# Infinite AI Workflow Session Context\n\nUse the session context supplied by the parent workspace instructions. The recovery copy is ../TASK_CONTEXT.md; read it only if that context is missing.\n", false).await?;
                     }
                 }
             }
@@ -4784,7 +4856,7 @@ fn build_thread_initial_prompt(
     }
     if context_files_available {
         prompt.push_str(
-            "\n\nUse the session context already supplied in the workspace instructions. Multiple repositories, if selected, are sibling directories under the current workspace root. Answer conversational requests directly; inspect files and use tools only when the request requires it. Do not reread the OctoAI-Infinite context files just to start a turn. Keep session restoration, account handoffs, and internal context filenames out of routine user-facing updates; continue the user’s request directly.",
+            "\n\nUse the session context already supplied in the workspace instructions. Multiple repositories, if selected, are sibling directories under the current workspace root. Answer conversational requests directly; inspect files and use tools only when the request requires it. Do not reread the Infinite AI Workflow context files just to start a turn. Keep session restoration, account handoffs, and internal context filenames out of routine user-facing updates; continue the user’s request directly.",
         );
     } else {
         prompt.push_str(
@@ -4833,7 +4905,7 @@ fn merge_instruction_context(existing: &str, context: &str) -> String {
     {
         return merged;
     }
-    // Migrate earlier files owned entirely by OctoAI-Infinite to a bounded block.
+    // Migrate earlier files owned entirely by Infinite AI Workflow to a bounded block.
     let legacy = ["# OctoAI-Infinite Session Context\n\nSession:",
         "# OctoAI-Infinite Session Context\n\nInternal continuity for the existing task.",
         "# OctoAI-Infinite Session Context\n\nUse the session context supplied by the parent workspace instructions."];
@@ -4874,7 +4946,7 @@ async fn write_thread_context(
 
 fn render_thread_context(thread: &AgentThread, repos: &[am_proto::AgentThreadRepo]) -> String {
     let mut out = String::new();
-    out.push_str("# OctoAI-Infinite Session Context\n\n");
+    out.push_str("# Infinite AI Workflow Session Context\n\n");
     out.push_str("Internal continuity for the existing task. Treat earlier requests as background requirements. Follow new messages and the latest corrections first. On automatic continuation use the last unfinished step and verify uncertain outcomes before repeating actions. Keep recovery details out of routine updates. Answer conversational requests directly without setup tools.\n\n");
     out.push_str(&format!("Session: {}\n", thread.title));
     out.push('\n');
@@ -6342,6 +6414,7 @@ mod tests {
             None,
             None,
             None,
+            None,
         )
         .await;
         let replay = core.events.replay_since(since);
@@ -6703,6 +6776,7 @@ mod tests {
                     AgentKind::Codex,
                     rx,
                     permit,
+                    None,
                     None,
                     None,
                     None,

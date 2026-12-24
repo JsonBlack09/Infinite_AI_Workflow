@@ -1,3 +1,5 @@
+import { useLanguage } from "./language";
+import { t } from "../../src/i18n";
 /*
  * Agent activity primitives: shimmer text, tool-run trace, and
  * file chips. Adapted from Beautiful UI (https://www.beautifului.dev),
@@ -25,26 +27,29 @@ const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 // ---- Loader ------------------------------------------------------------------
 
-// Four lobes share one closed path. A single dash travels through both
-// figures of eight, so there is no hand-off or pause in the middle.
-const infinityPath = [
-  "M12 12",
-  "C14.3 10.3 16.7 8.6 19 8.6 C23.6 8.6 23.6 15.4 19 15.4 C16.7 15.4 14.3 13.7 12 12",
-  "C10.3 9.7 8.6 7.3 8.6 5 C8.6 0.4 15.4 0.4 15.4 5 C15.4 7.3 13.7 9.7 12 12",
-  "C9.7 13.7 7.3 15.4 5 15.4 C0.4 15.4 0.4 8.6 5 8.6 C7.3 8.6 9.7 10.3 12 12",
-  "C13.7 14.3 15.4 16.7 15.4 19 C15.4 23.6 8.6 23.6 8.6 19 C8.6 16.7 10.3 14.3 12 12 Z",
-].join(" ");
+// A larger viewBox limits cumulative dash rounding across the repeated curves.
+const rightLobe = "C143 137 167 154 190 154 C236 154 236 86 190 86 C167 86 143 103 120 120";
+const leftLobe = "C97 137 73 154 50 154 C4 154 4 86 50 86 C73 86 97 103 120 120";
+const topLobe = "C137 97 154 73 154 50 C154 4 86 4 86 50 C86 73 103 97 120 120";
+const horizontal = `${rightLobe} ${leftLobe}`;
+const infinityPath = `M120 120 ${horizontal} Z`;
+// The dash travels backwards through two eights and into the top lobe.
+// The extra right lobe holds the trail where the rotated top lobe left it.
+const glintPath = `M120 120 ${topLobe} ${horizontal} ${horizontal} ${rightLobe}`;
 
 export function InfinityLoader() {
   return (
-    <svg className="ai-infinity" viewBox="0 0 24 24" width="21" height="21"
-      fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"
+    <svg className="ai-infinity" viewBox="0 0 240 240" width="21" height="21"
+      fill="none" stroke="currentColor" strokeWidth="17" strokeLinecap="round"
       strokeLinejoin="round" aria-hidden="true">
-      <path d={infinityPath} opacity=".42" />
+      <g className="ai-infinity-track" opacity=".42">
+        <path d={infinityPath} />
+        <path d={infinityPath} transform="rotate(90 120 120)" />
+      </g>
       <g className="ai-infinity-glint">
-        <path d={infinityPath} pathLength="100" strokeDasharray="19 81" opacity=".23" />
-        <path d={infinityPath} pathLength="100" strokeDasharray="12 88" opacity=".45" />
-        <path d={infinityPath} pathLength="100" strokeDasharray="6 94" strokeWidth="2" />
+        <path d={glintPath} pathLength="300" strokeDasharray="22 300" opacity=".23" />
+        <path d={glintPath} pathLength="300" strokeDasharray="14 300" opacity=".45" />
+        <path d={glintPath} pathLength="300" strokeDasharray="7 300" strokeWidth="20" />
       </g>
     </svg>
   );
@@ -68,8 +73,8 @@ export function ShimmerText({ children, className }: { children: ReactNode; clas
 }
 
 function formatElapsed(seconds: number) {
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
+  if (seconds < 60) return t("{0}s", seconds.toFixed(1));
+  return t("{0}m {1}s", Math.floor(seconds / 60), Math.floor(seconds % 60));
 }
 
 /** Live time since `since`, in tabular mono figures. */
@@ -133,11 +138,11 @@ type FileChip = { path: string; change: 'added' | 'deleted' | 'modified' };
 
 function toolKind(name: string): { icon: keyof typeof ICONS; label: string } {
   const n = name.toLowerCase();
-  if (/read|view|open|cat\b|get-content/.test(n)) return { icon: 'read', label: 'Read' };
-  if (/edit|write|patch|create|replace|multiedit/.test(n)) return { icon: 'write', label: 'Edit' };
-  if (/grep|glob|search|find|list|ls\b/.test(n)) return { icon: 'search', label: 'Search' };
+  if (/read|view|open|cat\b|get-content/.test(n)) return { icon: 'read', label: t("Read") };
+  if (/edit|write|patch|create|replace|multiedit/.test(n)) return { icon: 'write', label: t("Edit") };
+  if (/grep|glob|search|find|list|ls\b/.test(n)) return { icon: 'search', label: t("Search") };
   if (/think|reason|plan|todo/.test(n)) return { icon: 'think', label: name };
-  return { icon: 'run', label: /command|bash|shell|exec|run/.test(n) ? 'Run' : name };
+  return { icon: 'run', label: /command|bash|shell|exec|run/.test(n) ? t("Run") : name };
 }
 
 function inputTarget(input: Record<string, unknown>) {
@@ -192,7 +197,7 @@ export function toolRun(events: AgentThreadEvent[]) {
     }
     // The daemon stores calls as `tool_use`. `tool_call` is the older name.
     if (event.kind !== 'tool_use' && event.kind !== 'tool_call') continue;
-    const { icon, label } = toolKind(event.text || 'Tool');
+    const { icon, label } = toolKind(event.text || t("Tool"));
     const target = inputTarget((data.input ?? {}) as Record<string, unknown>);
     const step: Step = {
       id: event.id,
@@ -270,6 +275,7 @@ function sameStep(a: { step: Step }, b: { step: Step }) {
 }
 
 const ToolRow = memo(function ToolRow({ step }: { step: Step }) {
+  useLanguage();
   const [open, setOpen] = useState(false);
   const expandable = step.detail.length > 0;
   return (
@@ -327,7 +333,7 @@ const ToolRow = memo(function ToolRow({ step }: { step: Step }) {
             <span className="ai-truncate">{step.chip}</span>
           </span>
         )}
-        {step.failed && <span className="ai-tool-failure">Failed</span>}
+        {step.failed && <span className="ai-tool-failure">{t("Failed")}</span>}
       </button>
       <Collapse open={open}>{() => (
         <div className="ai-tool-output">
@@ -365,7 +371,8 @@ export const ToolRun = memo(function ToolRun({
   live: boolean;
   onOpenFiles?: () => void;
 }) {
-  const { steps, files } = useMemo(() => toolRun(events), [events]);
+  const language = useLanguage();
+  const { steps, files } = useMemo(() => toolRun(events), [events, language]);
   const [open, setOpen] = useState(false);
   const [allSteps, setAllSteps] = useState(false);
   const [allFiles, setAllFiles] = useState(false);
@@ -375,22 +382,22 @@ export const ToolRun = memo(function ToolRun({
   const hiddenFiles = allFiles ? 0 : Math.max(0, files.length - VISIBLE_FILES);
   const calls = steps.length;
   const summary = [
-    calls > 0 && `Ran ${calls} ${calls === 1 ? 'tool' : 'tools'}`,
-    files.length > 0 && `changed ${files.length} ${files.length === 1 ? 'file' : 'files'}`,
+    calls > 0 && t("Tool calls: {0}", calls),
+    files.length > 0 && t("Files changed: {0}", files.length),
   ]
     .filter(Boolean)
     .join(', ');
   const current = steps[steps.length - 1];
   const activeLabel =
     current?.icon === 'read'
-      ? 'Reading'
+      ? t("Reading")
       : current?.icon === 'write'
-        ? 'Editing'
+        ? t("Editing")
         : current?.icon === 'search'
-          ? 'Searching'
+          ? t("Searching")
           : current?.icon === 'run'
-            ? 'Running a command'
-            : 'Working';
+            ? t("Running a command")
+            : t("Working");
   return (
     <div className="ai-tool-run">
       <button
@@ -414,11 +421,11 @@ export const ToolRun = memo(function ToolRun({
             className="ai-run-summary"
             style={{ animation: 'fade-in 350ms ease-out both' }}
           >
-            {summary || 'Worked'}
+            {summary || t("Worked")}
           </span>
         )}
         {steps.some((s) => s.failed) && !live && (
-          <span className="ai-tool-failure">Some steps failed</span>
+          <span className="ai-tool-failure">{t("Some steps failed")}</span>
         )}
         <span className="ai-faint">
           <Chevron open={open} />
@@ -430,7 +437,7 @@ export const ToolRun = memo(function ToolRun({
           <div className="ai-tool-steps">
             {hiddenSteps > 0 && (
               <button type="button" className="ai-more" onClick={() => setAllSteps(true)}>
-                {`Show ${hiddenSteps} earlier ${hiddenSteps === 1 ? 'step' : 'steps'}`}
+                {t("Show earlier steps ({0})", hiddenSteps)}
               </button>
             )}
             {(hiddenSteps ? steps.slice(hiddenSteps) : steps).map((step) => (
@@ -447,7 +454,7 @@ export const ToolRun = memo(function ToolRun({
               <button
                 key={file.path}
                 type="button"
-                title={`${file.path}: open Changes`}
+                title={t("{0}: open Changes", file.path)}
                 onClick={onOpenFiles}
                 className="ai-file-chip"
                 style={{ animation: `bui-pop-in 250ms ${EASE} ${Math.min(index, VISIBLE_FILES) * 60}ms both` }}
@@ -474,7 +481,7 @@ export const ToolRun = memo(function ToolRun({
           })}
           {hiddenFiles > 0 && (
             <button type="button" className="ai-more" onClick={() => setAllFiles(true)}>
-              {`${hiddenFiles} more ${hiddenFiles === 1 ? 'file' : 'files'}`}
+              {t("More files: {0}", hiddenFiles)}
             </button>
           )}
         </div>

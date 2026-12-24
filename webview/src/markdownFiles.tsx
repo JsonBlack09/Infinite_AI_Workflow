@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { post } from "./bridge";
 import { ContextActions, type RowAction } from "./controls";
@@ -16,23 +17,23 @@ export function MarkdownLink({ href, title, children }: { href: string; title?: 
     post({ type: "openMarkdownFile", path: href, action });
   const copy = (text: string) => post({ type: "copyChatText", text });
   const actions: RowAction[] = [
-    { label: local ? "Open in VS Code" : "Open link", icon: <Icon name={local ? "file" : "window"} />,
+    { label: local ? t("Open in VS Code") : t("Open link"), icon: <Icon name={local ? "file" : "window"} />,
       onSelect: () => trigger.current?.click() },
   ];
   if (local) {
     if (/\.html?(?:[?#]|$)/i.test(href)) {
-      actions.push({ label: "Open in browser", icon: <Icon name="window" />, onSelect: () => file("browser") });
+      actions.push({ label: t("Open in browser"), icon: <Icon name="window" />, onSelect: () => file("browser") });
     }
-    actions.push({ label: "Show in folder", icon: <Icon name="folder" />, onSelect: () => file("reveal") });
+    actions.push({ label: t("Show in folder"), icon: <Icon name="folder" />, onSelect: () => file("reveal") });
   }
   actions.push(
-    { label: "Copy link", icon: <Icon name="copy" />, separated: true, onSelect: () => copy(href) },
-    { label: "Copy link text", icon: <Icon name="copy" />, onSelect: () => {
+    { label: t("Copy link"), icon: <Icon name="copy" />, separated: true, onSelect: () => copy(href) },
+    { label: t("Copy link text"), icon: <Icon name="copy" />, onSelect: () => {
       const el = trigger.current;
       copy(el?.innerText.trim() || el?.querySelector("img")?.alt || href);
     } },
   );
-  if (local) actions.push({ label: "Copy file path", icon: <Icon name="file" />, onSelect: () => file("copyPath") });
+  if (local) actions.push({ label: t("Copy file path"), icon: <Icon name="file" />, onSelect: () => file("copyPath") });
   return (
     <ContextActions actions={actions} address={href}>
       {local

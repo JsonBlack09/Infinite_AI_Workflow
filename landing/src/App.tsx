@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { PROJECT_URL } from "./content";
+import { DONATION_URL, PROJECT_URL } from "./content";
 
 const navItems = [
   { href: "#continuity", label: "Continuity" },
@@ -18,7 +18,7 @@ const continuityCards = [
   {
     eyebrow: "Auto resume",
     title: "Resume after a usage limit resets.",
-    body: "When every account reaches its limit, OctoAI-Infinite can wait for the next reset. Your files, chat history and queued requests stay with the task.",
+    body: "When every account reaches its limit, Infinite AI Workflow can wait for the next reset. Your files, chat history and queued requests stay with the task.",
   },
   {
     eyebrow: "Agent switching",
@@ -35,13 +35,14 @@ const continuityCards = [
 const developerBullets = [
   "100% free VS Code extension",
   "No new subscription layer",
-  "Works with your existing agent CLIs",
+  "OpenRouter and Hugging Face browser sign-in",
+  "Autopilot for agent chats",
   "Local-first state and reviewable diffs",
 ];
 
 const sessionLog = [
   { time: "08:41:12", actor: "claude code", note: "usage limit reached" },
-  { time: "08:41:12", actor: "OctoAI-Infinite", note: "shared progress and 2 queued requests with Codex" },
+  { time: "08:41:12", actor: "Infinite AI Workflow", note: "shared progress and 2 queued requests with Codex" },
   { time: "08:41:15", actor: "codex", note: "resumed on fix/parser-timeout" },
   { time: "08:41:58", actor: "codex", note: "diff ready for review" },
 ];
@@ -69,9 +70,9 @@ function Header({ hasScrolled }: { hasScrolled: boolean }) {
   return (
     <header className={`topbar${hasScrolled ? " is-scrolled" : ""}`}>
       <div className="topbar-inner">
-        <a className="brand" href="#top" aria-label="OctoAI-Infinite home">
+        <a className="brand" href="#top" aria-label="Infinite AI Workflow home">
           <BrandMark />
-          <span>OctoAI-Infinite</span>
+          <span>Infinite AI Workflow</span>
         </a>
         <nav className="nav-links" aria-label="Primary navigation">
           {navItems.map((item) => (
@@ -81,7 +82,7 @@ function Header({ hasScrolled }: { hasScrolled: boolean }) {
           ))}
         </nav>
         <a className="nav-cta" href={PROJECT_URL}>
-          View on GitHub
+          <span className="nav-cta-prefix">View on&nbsp;</span>GitHub
         </a>
       </div>
     </header>
@@ -121,19 +122,19 @@ function Hero() {
       <div className="hero-aurora" aria-hidden="true" />
       <div className="hero-inner">
         <h1>
-          Make Claude Code<br className="hero-break" /> and Codex work together.
+          Any AI. Hit a limit?<br /> <span>Auto-switch.</span>
         </h1>
         <p className="hero-lede">
-          Organize local sessions in VS Code, review changes and let another account continue the task when you reach a usage limit.
+          Use local and cloud models in VS Code. If a Codex or Claude Code account reaches its limit, Infinite AI Workflow can switch to another available account and continue the task in the same tab.
         </p>
         <div className="cta-row">
           <a className="button primary" href={PROJECT_URL + "#install"}>
-            <span>Install OctoAI-Infinite</span>
+            <span>Install Infinite AI Workflow</span>
             <ArrowIcon />
           </a>
         </div>
         <p className="availability">
-          No new subscription. Works with your existing Claude Code and Codex plans.
+          Free and open source. No extension quotas. Provider limits and charges still apply.
         </p>
         <SessionCard />
       </div>
@@ -217,7 +218,7 @@ function ContinuitySection() {
     <section id="continuity" className="section">
       <div className="section-head" data-reveal>
         <p className="kicker">Continuity</p>
-        <h2>What happens when an account runs out of quota?</h2>
+        <h2>What happens when Codex or Claude Code reaches a limit?</h2>
       </div>
       <div className="feature-grid">
         {continuityCards.map((card) => (
@@ -237,14 +238,14 @@ function ExtensionSection() {
     <section id="extension" className="section">
       <div className="section-head" data-reveal>
         <p className="kicker">The extension</p>
-        <h2>Start with one signed-in provider.</h2>
+        <h2>Choose a model or a coding agent.</h2>
       </div>
       <div className="extension-panel" data-reveal>
         <div className="extension-copy">
           <p>
-            Open your project in VS Code and choose Codex or Claude Code. Pick a model
-            and decide whether the agent can edit your files. Add another account
-            whenever you want to enable automatic switching.
+            For text chats, connect Ollama, LM Studio, a VS Code model or an API.
+            For project work, use Codex, Claude Code or an ACP agent such as
+            Google Antigravity, Mistral Vibe or Kimi Code.
           </p>
           <ul>
             {developerBullets.map((bullet) => (
@@ -252,8 +253,8 @@ function ExtensionSection() {
             ))}
           </ul>
         </div>
-        <div className="extension-support" aria-label="Supported agents">
-          <p className="extension-support-label">Works with your existing CLIs</p>
+        <div className="extension-support" aria-label="Agents with account switching">
+          <p className="extension-support-label">Automatic account switching</p>
           <ul className="support-agents">
             <li className="support-agent">
               <img src="/logos/claude.svg" alt="" decoding="async" />
@@ -274,11 +275,17 @@ function FinalCta() {
   return (
     <section className="final-cta" data-reveal>
       <div className="final-aurora" aria-hidden="true" />
-      <h2>Try OctoAI-Infinite in your workspace</h2>
+      <h2>Try Infinite AI Workflow in your workspace</h2>
       <div className="cta-row">
         <a className="button primary" href={PROJECT_URL + "#development"}>
           <span>Build the extension</span>
           <ArrowIcon />
+        </a>
+        <a className="button secondary" href={DONATION_URL}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 21 3.5 12.5a5.6 5.6 0 0 1 8-8l.5.5.5-.5a5.6 5.6 0 0 1 8 8Z" />
+          </svg>
+          <span>Donate via Tribute</span>
         </a>
       </div>
     </section>
@@ -288,7 +295,8 @@ function FinalCta() {
 function Footer() {
   return (
     <footer className="footer">
-      <span>OctoAI-Infinite by JsonBlack Oleg Y.</span>
+      <span>Infinite AI Workflow by JsonBlack Oleg Y.</span>
+      <a href={PROJECT_URL + "/issues"}>Report a bug on GitHub</a>
       <a href={PROJECT_URL + "/blob/main/LICENSE"}>MIT license</a>
     </footer>
   );

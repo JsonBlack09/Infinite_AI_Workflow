@@ -1,9 +1,17 @@
 import * as fs from "fs";
+import { randomUUID } from "node:crypto";
+import type { DialogAnswer, DialogRequest } from "../dialogs";
+import { currentLocale, followsEditor, getLanguage, t, type Language } from "../i18n";
+import { isLanguage } from "../languages";
+import { configuredLanguage, loadLanguage, namespace } from "./preferences";
 import * as vscode from "vscode";
+import { paletteCommands } from "../palette";
 import { signInBadge } from "./accountNotices";
 import { markdownImage, resolveMarkdownFile } from "./markdownFiles";
 import type { AgentThreadEvent, WorkbenchSnapshot } from "./types";
 import { TranscriptCache } from "./transcriptCache";
+import { modelActions } from "../modelChat";
+import { isModelChat, ModelChats } from "./modelChats";
 import type { ChatEditor, WorkbenchController } from "./workbenchController";
 
 const VIEW_ID = "multiagent.workbench";
@@ -27,6 +35,7 @@ const REOPEN_LIMIT = 3;
 const REOPEN_PERIOD_MS = 10 * 60_000;
 
 type ChatOptions = {
+  initialAgent?: "codex" | "claude_code";
   column?: vscode.ViewColumn;
   preserveFocus?: boolean;
   review?: boolean;
@@ -34,6 +43,8 @@ type ChatOptions = {
 };
 
 type View = {
+  loginAttempt?: string;
+  initialAgent?: ChatOptions["initialAgent"];
   webview: vscode.Webview;
   /** The view in a side bar or the panel area, `null` for the editor tab. */
   viewId: string | null;
@@ -57,6 +68,7 @@ type View = {
 };
 
 export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
+  private readonly models: ModelChats;
   private readonly views = new Set<View>();
   private readonly disposables: vscode.Disposable[] = [];
   private readonly liveEvents = new Map<string, AgentThreadEvent>();
@@ -68,15 +80,22 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
   private disposed = false;
   private badge: vscode.ViewBadge | undefined;
   /** The accounts page was asked for, but no window could show it yet. */
-  private accountsRequested = false;
+  private requestedSettings?: "general" | "accounts";
+  private dialog?: { id: string; request: DialogRequest; resolve(value?: DialogAnswer): void; view?: View };
 
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly controller: WorkbenchController,
     private readonly output: Pick<vscode.OutputChannel, "appendLine">
   ) {
+    this.models = new ModelChats(context, () => {
+      const snapshot = this.controller.currentSnapshot;
+      if (!snapshot || this.disposed) return;
+      for (const view of this.views) this.postSnapshot(view, snapshot);
+    });
     this.pingTimer = setInterval(() => this.checkViews(), PING_INTERVAL_MS);
     this.pingTimer.unref();
+    controller.askDialog = request => this.askDialog(request);
     this.disposables.push(
       controller.onSnapshot((snapshot) => {
         this.flushLiveEvents();
@@ -88,7 +107,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
         this.updateBadge();
         this.postVisible({ type: "detectionUpdate", patch });
       }),
-      controller.onShowAccounts(() => void this.showAccounts()),
+      controller.onShowAccounts(() => void this.showSettings("accounts")),
       controller.onThreadEvent((event) => this.queueLiveEvent(event))
     );
   }
@@ -108,21 +127,54 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     for (const view of this.views) view.setBadge?.(badge);
   }
 
-  /** Open the accounts page in the window the user sees, or else in the side bar. */
-  private async showAccounts(): Promise<void> {
-    this.accountsRequested = true;
-    this.deliverAccountsRequest();
-    if (this.accountsRequested) await vscode.commands.executeCommand(`${VIEW_ID}.focus`);
-    this.deliverAccountsRequest();
+  /** Prefer the active chat. The sidebar can host the same dialogs without an open chat. */
+  async showSettings(section: "general" | "accounts" = "general"): Promise<void> {
+    this.requestedSettings = section;
+    this.deliverPendingDialogs();
+    if (this.requestedSettings) await vscode.commands.executeCommand(`${VIEW_ID}.focus`);
+    this.deliverPendingDialogs();
   }
 
-  private deliverAccountsRequest(): void {
+  private deliverPendingDialogs(): void {
     // A page that has not loaded yet asks for its content when it is ready.
-    const view = [...this.views].find((item) => item.viewId && item.isVisible() && item.unanswered !== null)
+    const view = [...this.views].find((item) => item.panel?.active && item.isVisible() && item.unanswered !== null)
       ?? [...this.views].find((item) => item.isVisible() && item.unanswered !== null);
-    if (!this.accountsRequested || !view) return;
-    this.accountsRequested = false;
-    this.post(view, { type: "showAccounts" });
+    if (!view) return;
+    if (this.dialog && !this.dialog.view) {
+      this.dialog.view = view;
+      this.post(view, { type: "dialog", id: this.dialog.id, request: this.dialog.request });
+    }
+    if (!this.requestedSettings || this.dialog) return;
+    const section = this.requestedSettings;
+    this.requestedSettings = undefined;
+    this.post(view, section === "general" ? { type: "showSettings" } : { type: "showAccounts" });
+  }
+
+  private askDialog(request: DialogRequest): Promise<DialogAnswer | undefined> {
+    if (this.dialog || this.disposed) return Promise.resolve(undefined);
+    return new Promise((resolve, reject) => {
+      const id = randomUUID();
+      this.dialog = { request, id, resolve };
+      this.deliverPendingDialogs();
+      if (!this.dialog.view) void vscode.commands.executeCommand(VIEW_ID + ".focus").then(
+        () => this.deliverPendingDialogs(),
+        error => { if (this.dialog?.id === id) { this.dialog = undefined; reject(error); } },
+      );
+    });
+  }
+
+  changeLanguage(language: Language): void {
+    const previous = t("New chat");
+    loadLanguage(this.context.extensionPath, language);
+    for (const view of this.views) {
+      this.post(view, { type: "language", ...currentLocale() });
+      if (view.panel && !view.editor?.threadId) {
+        const suffix = view.panel.title.slice(previous.length);
+        if (view.panel.title.startsWith(previous) && /^\s*\d*$/.test(suffix)) {
+          view.panel.title = t("New chat") + suffix;
+        }
+      }
+    }
   }
 
   openPanel(): void {
@@ -137,15 +189,17 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     const existing = threadId && [...this.views].find((item) => item.editor?.threadId === threadId);
     if (existing && existing.panel) {
       existing.panel.reveal(existing.panel.viewColumn, preserveFocus);
+      if (threadId?.startsWith("claude-cloud:")) void this.models.loadCloudChat(threadId);
       if (review) this.requestReview(existing);
       return;
     }
     const thread = this.controller.currentSnapshot?.threads.find((item) => item.id === threadId);
-    const title = thread?.title || (threadId ? "OctoAI-Infinite" : "New chat" + (++this.untitled > 1 ? " " + this.untitled : ""));
+    const title = thread?.title || (threadId ? "Infinite AI Workflow" : t("New chat") + (++this.untitled > 1 ? " " + this.untitled : ""));
     const panel = vscode.window.createWebviewPanel(CHAT_VIEW, title, { viewColumn: column, preserveFocus }, {
       enableScripts: true, retainContextWhenHidden: true,
     });
     this.attachPanel(panel, threadId, options);
+    if (threadId?.startsWith("claude-cloud:")) void this.models.loadCloudChat(threadId);
   }
 
   restorePanel(panel: vscode.WebviewPanel, state: unknown): void {
@@ -160,10 +214,11 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     view.panel = panel;
     view.reviewRequested = options.review;
     view.initialRepoIds = options.initialRepoIds;
+    view.initialAgent = options.initialAgent;
     const thread = this.controller.currentSnapshot?.threads.find(t => t.id === threadId);
     view.followContinuation = follow ?? (!threadId || (!!thread && thread.handoff_state !== "continued"));
     view.editor = { threadId, transcript: new TranscriptCache(), details: null, visible: view.isVisible, queue: Promise.resolve() };
-    view.disposables.push(this.controller.watchEditor(view.editor));
+    if (!isModelChat(threadId)) view.disposables.push(this.controller.watchEditor(view.editor));
     view.disposables.push(panel.onDidChangeViewState(() => {
       if (!this.views.has(view)) return;
       if (panel.active) this.focus(view);
@@ -179,7 +234,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
 
   private focus(view: View): void {
     this.active = view;
-    void this.controller.selectThread(view.editor!.threadId);
+    if (!isModelChat(view.editor!.threadId)) void this.controller.selectThread(view.editor!.threadId);
     this.updateSidebar();
   }
 
@@ -235,7 +290,10 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
   }
 
   dispose(): void {
+    this.dialog?.resolve();
+    this.dialog = undefined;
     this.disposed = true;
+    this.models.dispose();
     clearInterval(this.pingTimer);
     if (this.liveTimer) clearTimeout(this.liveTimer);
     this.liveTimer = null;
@@ -252,6 +310,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
    */
   private postSnapshot(view: View, snapshot: WorkbenchSnapshot): void {
     if (!this.views.has(view)) return;
+    snapshot = this.models.decorate(snapshot);
     const editor = view.editor;
     const threadId = editor?.threadId ?? null;
     if (threadId && view.panel && snapshot.loadState === "ready" && snapshot.trusted) {
@@ -259,6 +318,9 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
       if (!thread) {
         // A refresh started before the first submit may not know this chat yet.
         if (view.known) view.panel.dispose();
+        else if (isModelChat(threadId)) {
+          this.post(view, { type: "snapshot", snapshot: { ...snapshot, selectedThreadId: null, details: null, error: t("Reopen the chat from the sidebar.") } });
+        }
         return;
       }
       view.known = true;
@@ -274,9 +336,10 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
       this.post(view, { type: "snapshot", snapshot: { ...snapshot, selectedThreadId, sessionGroups, details: null }, drafts });
       return;
     }
-    let details = snapshot.trusted && threadId ? editor.details : null;
+    const modelChat = isModelChat(threadId);
+    let details = snapshot.trusted && threadId ? (modelChat ? this.models.details(threadId) : editor.details) : null;
     if (threadId && snapshot.trusted && snapshot.loadState === "ready" && !details) return;
-    if (details) {
+    if (details && !modelChat) {
       if (editor.transcript.isCurrent(threadId, view.transcriptKey)) {
         details = { ...details, events: [], transcript: "unchanged" };
       } else {
@@ -295,7 +358,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     const hiddenRepoIds = this.context.workspaceState.get<string[]>(HIDDEN_FOLDERS_KEY, []);
     this.post(view, { type: "snapshot", snapshot: {
       ...snapshot, selectedThreadId: threadId, details, modelSelections: editor.models,
-      defaultRepoIds, explicitFolderChoice: !!initial, hiddenRepoIds,
+      defaultRepoIds, explicitFolderChoice: !!initial, hiddenRepoIds, initialAgent: threadId ? undefined : view.initialAgent,
     } });
     if (view.reviewRequested) this.requestReview(view);
   }
@@ -333,7 +396,9 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
   }
 
   private catchUp(view: View): void {
-    if (!view.stale || !view.isVisible()) return;
+    if (!view.isVisible()) return;
+    if (this.requestedSettings || (this.dialog && !this.dialog.view)) this.deliverPendingDialogs();
+    if (!view.stale) return;
     const snapshot = this.controller.currentSnapshot;
     if (snapshot) this.postSnapshot(view, snapshot);
     if (view.editor) void this.controller.refresh();
@@ -360,19 +425,19 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
   private async reopen(view: View): Promise<void> {
     const column = view.panel?.viewColumn;
     const threadId = view.editor?.threadId ?? null;
-    const options = { column, preserveFocus: true, initialRepoIds: view.initialRepoIds };
+    const options = { column, preserveFocus: true, initialRepoIds: view.initialRepoIds, initialAgent: view.initialAgent };
     this.removeView(view);
     // At the restart limit the user may dismiss the warning. A subsequent
     // Open Panel command must create a working tab instead of revealing this one.
     view.panel?.dispose();
-    this.output.appendLine(`[window] ${view.viewId ?? "editor tab"} stopped responding`);
+    this.output.appendLine(`[window] ${view.viewId ?? t("editor tab")} stopped responding`);
 
     const now = Date.now();
     this.reopened = this.reopened.filter((at) => now - at < REOPEN_PERIOD_MS);
     if (this.reopened.length >= REOPEN_LIMIT) {
-      const open = "Open in Editor";
+      const open = t("Open in Editor");
       const picked = await vscode.window.showWarningMessage(
-        "The OctoAI-Infinite window keeps closing unexpectedly. Your tasks continue in the background.",
+        t("The Infinite AI Workflow window keeps closing unexpectedly. Your tasks continue in the background."),
         open
       );
       if (picked === open) this.openChat(threadId, options);
@@ -408,6 +473,11 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
   }
 
   private removeView(view: View): void {
+    if (view.loginAttempt) this.models.cancelSignIn(view.loginAttempt);
+    if (this.dialog?.view === view) {
+      this.dialog.resolve();
+      this.dialog = undefined;
+    }
     this.views.delete(view);
     for (const disposable of view.disposables) disposable.dispose();
     view.disposables = [];
@@ -435,7 +505,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     }
     const target = trusted && await resolveMarkdownFile(message.path, roots, false);
     if (!target) {
-      void vscode.window.showWarningMessage("This file is unavailable or outside the trusted chat folders.");
+      void vscode.window.showWarningMessage(t("This file is unavailable or outside the trusted chat folders."));
       return;
     }
     const { file, line, column } = target;
@@ -451,11 +521,11 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
         case "browser":
           // Check the resolved file as well as the link. A symlink can have a different extension.
           if (!/\.html?(?:[?#]|$)/i.test(message.path) || !/\.html?$/i.test(file)) {
-            void vscode.window.showWarningMessage("Only HTML files can be opened in the browser.");
+            void vscode.window.showWarningMessage(t("Only HTML files can be opened in the browser."));
             return;
           }
           if (!await vscode.env.openExternal(uri)) {
-            void vscode.window.showWarningMessage("Could not open this HTML file in the browser.");
+            void vscode.window.showWarningMessage(t("Could not open this HTML file in the browser."));
           }
           return;
         case undefined:
@@ -465,7 +535,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
         }
       }
     } catch {
-      void vscode.window.showWarningMessage("Could not complete the requested file action.");
+      void vscode.window.showWarningMessage(t("Could not complete the requested file action."));
     }
   }
 
@@ -483,6 +553,32 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
       webview.onDidReceiveMessage((message) => {
         view.unanswered = 0;
         if (message?.type === "pong") return;
+        if (message?.type === "dialogAnswer") {
+          if (this.dialog?.view === view && this.dialog.id === message.id) {
+            this.dialog.resolve(message.answer);
+            this.dialog = undefined;
+            this.deliverPendingDialogs();
+          }
+          return;
+        }
+        if (message?.type === "setLanguage") {
+          if (message.language !== "auto" && !isLanguage(message.language)) return;
+          return vscode.workspace.getConfiguration(namespace).update("language", message.language, vscode.ConfigurationTarget.Global)
+            .then(() => {
+              const selected = configuredLanguage();
+              if (selected !== getLanguage() || followsEditor() !== (message.language === "auto")) this.changeLanguage(selected);
+            }, error => {
+              this.post(view, { type: "language", ...currentLocale() });
+              this.post(view, { type: "error", message: String(error) });
+            });
+        }
+        if (message?.type === "paletteCommand") {
+          const commands = paletteCommands(this.context.extension.packageJSON.contributes);
+          const item = commands.find(entry => entry.command === message.command);
+          if (!item || (item.enablement === "isWorkspaceTrusted" && !vscode.workspace.isTrusted)) return;
+          return vscode.commands.executeCommand(item.command).then(undefined, error =>
+            this.post(view, { type: "error", message: String(error) }));
+        }
         if (message?.type === "markdownImage" || message?.type === "openMarkdownFile") {
           return this.markdownFile(view, message);
         }
@@ -510,25 +606,42 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
           const repos = ids.map(id => snapshot?.repos.find(repo => repo.id === id && repo.local_path));
           if (!view.editor || !snapshot?.trusted || snapshot.collaboration?.role === "member" || !ids.length ||
               new Set(ids).size !== ids.length || repos.some(repo => !repo || (ids.length > 1 && !repo.default_branch))) {
-            this.post(view, { type: "error", message: "Folder selection changed. Choose the folders again." });
+            this.post(view, { type: "error", message: t("Folder selection changed. Choose the folders again.") });
             return;
           }
           this.openChat(null, { initialRepoIds: repos.map(repo => repo!.id) });
           return;
         }
         if (message?.type === "newSession" || message?.type === "selectThread") {
-          this.openChat(message.type === "newSession" ? null : message.threadId, { review: message.review });
+          const initialAgent = message.type === "newSession" && (message.agent === "codex" || message.agent === "claude_code")
+            ? message.agent : undefined;
+          this.openChat(message.type === "newSession" ? null : message.threadId, { review: message.review, initialAgent });
           return;
+        }
+        if (modelActions.has(message?.type) || (isModelChat(message?.threadId) &&
+          ["deleteThread", "renameThread", "stopThread", "exportChat", "setAutopilot", "editAutopilot"].includes(message.type))) {
+          if (message.type === "browserSignIn") view.loginAttempt = message.attempt;
+          return this.models.handle(message, view.editor?.threadId, id => this.openChat(id)).then(
+            value => { if (message.requestId) return this.post(view, { type: "operationResult", requestId: message.requestId, value }); },
+            reason => {
+              const error = reason instanceof Error ? reason.message : t("Connection unavailable.");
+              return this.post(view, message.requestId ? { type: "operationResult", requestId: message.requestId, error } : { type: "error", message: error });
+            },
+          );
         }
         if (message?.type === "submit" && !view.editor) return;
         if (message?.type === "reload") {
+          if (this.dialog?.view === view) this.dialog.view = undefined;
           this.output.appendLine(`[window] loading it again: ${String(message.reason).slice(0, 200)}`);
           view.unanswered = null;
           webview.html = this.html(webview, !!viewId);
           return;
         }
         // A page that has just loaded holds nothing yet.
-        if (message?.type === "ready") view.transcriptKey = null;
+        if (message?.type === "ready") {
+          view.transcriptKey = null;
+          if (message.language && (message.language !== getLanguage() || message.auto !== followsEditor())) this.post(view, { type: "language", ...currentLocale() });
+        }
         void this.controller.handleMessage(message, (response) => {
           if (!this.views.has(view)) return;
           const reply = response as { type?: string; snapshot?: WorkbenchSnapshot; repo?: { id: string } };
@@ -544,7 +657,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
           if (reply.type === "snapshot" && reply.snapshot) this.postSnapshot(view, reply.snapshot);
           else this.post(view, response);
         }, view.editor);
-        if (message?.type === "ready") this.deliverAccountsRequest();
+        if (message?.type === "ready") this.deliverPendingDialogs();
       })
     );
     webview.html = this.html(webview, !!viewId);
@@ -557,12 +670,12 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
       if (!Array.isArray(groups) || !groups.every(group => group && typeof group.name === "string"
         && group.name.trim() && group.name.length <= 80 && Array.isArray(group.threadIds)
         && group.threadIds.every((id: unknown) => typeof id === "string"))) {
-        throw new Error("Invalid session groups.");
+        throw new Error(t("Invalid session groups."));
       }
       const names = groups.map(group => group.name.trim().toLowerCase());
       const ids = groups.flatMap(group => group.threadIds);
       if (new Set(names).size !== names.length || new Set(ids).size !== ids.length) {
-        throw new Error("Duplicate group name or session.");
+        throw new Error(t("Duplicate group name or session."));
       }
       await this.context.workspaceState.update(SESSION_GROUPS_KEY, groups.map(({ name, threadIds }) => ({ name: name.trim(), threadIds })));
       this.updateSidebar();
@@ -592,16 +705,17 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     ].join("; ");
 
     return /* html */ `<!doctype html>
-<html lang="en">
+<html lang="${getLanguage()}">
   <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="${csp}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link nonce="${nonce}" rel="stylesheet" href="${styleUri}">
-    <title>OctoAI-Infinite</title>
+    <title>Infinite AI Workflow</title>
   </head>
   <body>
     <div id="root" data-view="${sidebar ? "sidebar" : "editor"}" data-icon="${iconUri}"></div>
+    <script nonce="${nonce}" type="application/json" id="octoai-locale">${JSON.stringify(currentLocale()).replaceAll("<", "\\u003c")}</script>
     <script nonce="${nonce}" type="module" src="${scriptUri}"></script>
   </body>
 </html>`;

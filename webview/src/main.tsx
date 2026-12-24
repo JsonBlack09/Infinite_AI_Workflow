@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { applyLanguage } from "./language";
 import { ComposerDrafts } from "./composerDrafts";
 import { ErrorBoundary, reportUncaughtErrors } from "./errorBoundary";
 import { answerHealthChecks } from "./health";
@@ -12,9 +13,12 @@ import "./ai.css";
 import "./controls.css";
 import "./tabs.css";
 import "./autopilot.css";
+import "./modelChats.css";
 
 // Keep unsent work across retries from the error screen within this webview.
 const drafts = new ComposerDrafts();
+const locale = document.getElementById("octoai-locale")?.textContent;
+if (locale) applyLanguage(JSON.parse(locale));
 reportUncaughtErrors();
 answerHealthChecks(drafts);
 createRoot(document.getElementById("root") as HTMLElement).render(

@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useEffect, useRef, useState } from "react";
 import { request } from "./bridge";
 import { Icon } from "./icons";
@@ -28,12 +29,12 @@ export function CopyButton({ text, kind }: { text: string; kind: CopyKind }) {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setStatus("idle"), 2000);
   }
-  const label = status === "idle" ? labels[kind] : status === "copied" ? "Copied" : "Copy failed";
+  const label = status === "idle" ? t(labels[kind]) : status === "copied" ? t("Copied") : t("Copy failed");
   return (
     <button type="button" className={kind === "message" ? "message-edit-btn" : "md-copy"}
       data-status={status} title={label} aria-label={label} onClick={copy} disabled={!text}>
       {kind === "message"
-        ? (status === "idle" ? "Copy" : label)
+        ? (status === "idle" ? t("Copy") : label)
         : <Icon name={status === "idle" ? "copy" : status === "copied" ? "check" : "alert"} />}
     </button>
   );

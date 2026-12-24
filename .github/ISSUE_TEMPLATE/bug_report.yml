@@ -1,32 +1,36 @@
 name: Bug report
-description: Something in OctoAI-Infinite behaves incorrectly.
+description: Something in Infinite AI Workflow behaves incorrectly.
 labels: [bug]
 body:
   - type: textarea
     id: what-happened
     attributes:
       label: What happened
-      description: What you did, what you expected, and what you got instead.
+      description: List the steps to reproduce the bug, what you expected and what happened instead. Omit private code and credentials.
     validations:
       required: true
 
   - type: dropdown
     id: agent
     attributes:
-      label: Which agent
+      label: Which connection did you use?
       options:
         - Claude Code
         - Codex
-        - Both
-        - Not agent-specific
+        - Both Codex and Claude Code
+        - Local model
+        - VS Code model
+        - Cloud API
+        - ACP agent
+        - Other or unrelated to a connection
     validations:
       required: true
 
   - type: input
     id: versions
     attributes:
-      label: OctoAI-Infinite and VS Code versions
-      placeholder: "OctoAI-Infinite 0.9.0, VS Code 1.151.0, Windows x64"
+      label: Infinite AI Workflow and VS Code versions
+      placeholder: "Infinite AI Workflow 0.9.12, VS Code 1.151.0, Windows x64"
     validations:
       required: true
 
@@ -35,6 +39,6 @@ body:
     attributes:
       label: Output channel
       description: >
-        Output → OctoAI-Infinite. Remove private paths and sensitive information
+        Output → Infinite AI Workflow. Remove private paths and sensitive information
         before posting this public issue.
       render: text

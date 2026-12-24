@@ -35,7 +35,7 @@ export async function resolveMarkdownFile(href: string, roots: string[], preview
   if (!target || (preview && !imageExtension.test(target.name))) return;
   const { name, line, column } = target;
   const folders = roots.map(root => ({ root, temporary: false }));
-  // Screenshots produced during local checks can live in OctoAI's temp folders.
+  // Screenshots produced during local checks can live in Infinite AI Workflow's temp folders.
   if (path.isAbsolute(name) && imageExtension.test(name)) folders.push({ root: tmpdir(), temporary: true });
   for (const { root, temporary } of folders) {
     if (!path.isAbsolute(root) || /^[/\\]{2}/.test(root)) continue;

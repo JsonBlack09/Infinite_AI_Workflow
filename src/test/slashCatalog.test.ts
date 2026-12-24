@@ -16,7 +16,7 @@ const registrySource = appSource.slice(
   appSource.indexOf("function availableSlashCommands"),
 );
 
-test("slash picker exposes exactly the commands OctoAI-Infinite owns", () => {
+test("slash picker exposes exactly the commands Infinite AI Workflow owns", () => {
   const names = [...registrySource.matchAll(/\bname: "([^"]+)"/g)].map(
     (match) => match[1],
   );
@@ -58,11 +58,11 @@ test("slash commands resolve to app actions, settings, or structured runs", () =
 });
 
 test("provider-native slash commands pass through as ordinary provider input", () => {
-  assert.match(appSource, /Anything OctoAI-Infinite does not own is ordinary provider input/);
+  assert.match(appSource, /Anything Infinite AI Workflow does not own is ordinary provider input/);
   assert.match(appSource, /if \(!command\) return null/);
   assert.match(appSource, /const text = packMessage\(input, attachments\)\.trim\(\)/);
   assert.match(appSource, /const message = run \? packMessage\(run\.message, attachments\) : text/);
-  assert.doesNotMatch(appSource, /is not supported in OctoAI-Infinite/);
+  assert.doesNotMatch(appSource, /is not supported in Infinite AI Workflow/);
 });
 
 test("plan commands request structured clarification without exposing their prompt", () => {
@@ -88,7 +88,7 @@ test("the picker completes only the leading command token", () => {
 });
 
 test("the empty repository picker remains neutral", () => {
-  assert.match(appSource, /aria-label="Choose working folders"/);
+  assert.match(appSource, /aria-label=\{t\("Choose working folders"\)\}/);
   assert.match(appSource, /<Icon name="folder" \/><span className="repository-name">/);
   assert.doesNotMatch(stylesSource, /\.composer-icon-btn\.warning/);
 });

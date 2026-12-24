@@ -1,15 +1,17 @@
 # Multi-device collaboration
 
-OctoAI-Infinite can coordinate Claude Code and Codex installations across multiple
+This feature is disabled in the current release. The instructions below apply to builds that include the Devices panel.
+
+Infinite AI Workflow can coordinate Claude Code and Codex installations across multiple
 computers on the same local network. Each computer uses its own locally
 installed CLI and authenticated provider account. The host keeps the shared
 task database, transcript, repository identities, and review queue.
 
 ## Connect devices
 
-1. Open the **Devices** button in OctoAI-Infinite on the computer that should host
+1. Open the **Devices** button in Infinite AI Workflow on the computer that should host
    the shared workspace.
-2. Choose **Share from this device**. OctoAI-Infinite starts an encrypted LAN listener
+2. Choose **Share from this device**. Infinite AI Workflow starts an encrypted LAN listener
    and copies a single-use invite that expires after 15 minutes.
 3. Open **Devices** on another computer, paste the invite, and choose **Join**.
 4. Repeat the join step for additional computers. There is no two-device limit;
@@ -17,8 +19,7 @@ task database, transcript, repository identities, and review queue.
 
 The host must remain open and reachable while members work. Reconnected devices
 use a device-specific credential in VS Code Secret Storage, so the invite is
-needed only for the first connection or after revocation. Set a friendly name
-with `multiagent.collaboration.deviceName`; otherwise OctoAI-Infinite uses the hostname.
+needed only for the first connection or after revocation. Infinite AI Workflow uses the hostname as the default device name.
 
 ## Run work on another computer
 
@@ -27,7 +28,7 @@ ready device and agent, then send the prompt normally. A member computer treats
 **This device** as its own local Claude/Codex installation; the host keeps a
 separate direct **This device** route.
 
-OctoAI-Infinite then:
+Infinite AI Workflow then:
 
 - atomically assigns and leases the turn to the selected installation;
 - creates a hidden managed worktree there instead of editing its visible clone;
@@ -45,7 +46,7 @@ and account that actually runs it.
 
 Every worker needs a local clone corresponding to each repository attached to
 the shared session. Keep those clones open as VS Code workspace folders on the
-worker. OctoAI-Infinite matches clones by normalized Git remote URL, then by repository
+worker. Infinite AI Workflow matches clones by normalized Git remote URL, then by repository
 name, with a single-clone fallback when the mapping is unambiguous.
 
 Write assignments acquire a coordinator-side repository lease. Shared agents
@@ -59,7 +60,7 @@ Returned work is never silently copied over the host checkout:
   patch.
 - **Conflict** lists overlapping files and keeps the peer patch pending.
 - **Reject** discards that returned change set.
-- **Overwrite Local Files** is an explicit host-only decision. OctoAI-Infinite
+- **Overwrite Local Files** is an explicit host-only decision. Infinite AI Workflow
   materializes the patch at its recorded base, replaces only declared files,
   and retains their previous contents under
   `collaboration-backups/<change-set-id>` in the daemon data directory.
@@ -102,15 +103,15 @@ tokens.
 
 - Both computers must be on the same reachable IPv4 LAN. Guest Wi-Fi and VPN
   client isolation can block peers.
-- Allow VS Code/OctoAI-Infinite through the host firewall when prompted.
+- Allow VS Code/Infinite AI Workflow through the host firewall when prompted.
 - Keep the host workspace and member VS Code window open for reconnect.
 - For a missing-repository error, open a matching clone as a workspace folder
   on that worker. The **Needs attention** card can add the clone and retry the
   assignment without duplicating its prompt.
 - If more than one open clone has the same remote or name, keep only the clone
-  intended for the run in that VS Code workspace. OctoAI-Infinite stops instead of
+  intended for the run in that VS Code workspace. Infinite AI Workflow stops instead of
   choosing one arbitrarily.
 - Authenticate the selected CLI on the selected device; accounts need not
   match the host account.
-- Use the **OctoAI-Infinite** output channel for connection, mapping, lease, and patch
+- Use the **Infinite AI Workflow** output channel for connection, mapping, lease, and patch
   diagnostics.

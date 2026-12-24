@@ -444,7 +444,7 @@ export async function connectCollaborationPeer(
 ): Promise<{ stream: Duplex; credential: string }> {
   const secret = "credential" in peer ? peer.credential : peer.secret;
   if (!("credential" in peer) && peer.expiresAt < Date.now()) {
-    throw new Error("This OctoAI-Infinite invite has expired. Ask the host for a new one.");
+    throw new Error("This Infinite AI Workflow invite has expired. Ask the host for a new one.");
   }
   const hosts = uniqueStrings([
     ...peer.addresses,
@@ -638,7 +638,7 @@ export function decodeCollaborationInvite(value: string): CollaborationInvite {
   try {
     invite = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as CollaborationInvite;
   } catch {
-    throw new Error("That is not a valid OctoAI-Infinite device invite.");
+    throw new Error("That is not a valid Infinite AI Workflow device invite.");
   }
   if (
     invite.v !== PROTOCOL_VERSION ||
@@ -653,7 +653,7 @@ export function decodeCollaborationInvite(value: string): CollaborationInvite {
     invite.secret.length < 40 ||
     typeof invite.expiresAt !== "number"
   ) {
-    throw new Error("That OctoAI-Infinite invite is malformed or incompatible.");
+    throw new Error("That Infinite AI Workflow invite is malformed or incompatible.");
   }
   return invite;
 }

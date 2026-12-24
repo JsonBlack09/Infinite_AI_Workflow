@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { post } from "./bridge";
 
@@ -5,7 +6,7 @@ function describe(error: unknown): string {
   return error instanceof Error ? (error.stack ?? error.message) : String(error);
 }
 
-/** Tell the host, so the reason ends up in the OctoAI-Infinite output log. */
+/** Tell the host, so the reason ends up in the Infinite AI Workflow output log. */
 export function reportError(source: string, error: unknown): void {
   try {
     post({ type: "webviewError", message: `${source}: ${describe(error)}` });
@@ -34,7 +35,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: u
   state: { error: unknown } = { error: null };
 
   static getDerivedStateFromError(error: unknown) {
-    return { error: error ?? new Error("Unknown error") };
+    return { error: error ?? new Error(t("Unknown error")) };
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
@@ -45,10 +46,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: u
     if (!this.state.error) return this.props.children;
     return (
       <div className="window-error" role="alert">
-        <strong>OctoAI-Infinite could not draw this window</strong>
-        <p>Your tasks keep running. The details are in the OctoAI-Infinite output log.</p>
+        <strong>{t("Infinite AI Workflow could not draw this window")}</strong>
+        <p>{t("Your tasks keep running. The details are in the Infinite AI Workflow output log.")}</p>
         <button type="button" className="primary-btn" onClick={() => this.setState({ error: null })}>
-          Reload window
+          {t("Reload window")}
         </button>
       </div>
     );

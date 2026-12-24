@@ -101,6 +101,9 @@
 .desktop-accounts .account-card-actions { grid-column: 4; grid-row: 1; margin: 0; gap: 4px; flex-wrap: nowrap; }
 .desktop-accounts .account-card-actions .primary-btn, .desktop-accounts .account-card-actions .secondary-btn { font-size: 11px; padding: 3px 7px; height: 26px; min-height: 26px; }
 .desktop-accounts .account-detail { grid-column: 2 / -1; margin: 0; font-size: 11px; line-height: 1.4; }
+.account-quota { display: flex; flex-wrap: wrap; gap: 2px 12px; font-variant-numeric: tabular-nums; }
+.account-quota b { font-weight: 500; color: var(--vscode-foreground); }
+.account-quota b.low { color: var(--am-warn); }
 .provider-overview { gap: 8px; margin-bottom: 16px; }
 .provider-overview-card { padding: 12px; border: 0; border-radius: 8px; background: var(--am-surface); }
 .provider-overview-card .provider-avatar { height: 22px; width: 22px; flex-basis: 22px; background: transparent; border: 0; }
@@ -108,9 +111,14 @@
 .provider-usage label { font-size: 11px; }
 .provider-usage label span { color: var(--vscode-foreground); font-weight: 500; }
 .provider-usage small { margin-top: 2px; font-size: 10px; }
-.account-page-heading { margin-bottom: 16px; }
-.account-page-heading h2 { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
-.account-add-actions { gap: 8px; margin-top: 12px; }
+.desktop-accounts .account-page-heading { margin-bottom: 12px; flex-wrap: wrap; align-items: center; gap: 6px; }
+.desktop-accounts .account-page-heading h2 { font-size: 18px; font-weight: 600; margin: 0 auto 0 0; }
+.account-page-heading small { font-size: 14px; color: var(--am-muted); font-weight: 400; }
+.desktop-accounts .add-profile { margin: 0 0 12px; }
+.desktop-accounts .account-card-main .state-badge.active { color: var(--vscode-textLink-foreground); }
+.provider-checks { margin-top: 10px; }
+.provider-checks > summary { padding: 6px 0; color: var(--am-muted); }
+.provider-checks > summary:hover { color: var(--vscode-foreground); }
 .account-order-note { margin: 10px 0; font-size: 11px; line-height: 1.5; }
 .account-form { padding: 14px; gap: 10px; margin-top: 12px; border: 0; background: var(--am-surface); }
 .account-form input, .account-form select { padding: 6px 8px; min-height: 30px; }

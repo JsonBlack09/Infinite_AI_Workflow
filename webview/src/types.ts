@@ -22,6 +22,7 @@ export type TaskBudget =
   | { mode: "weekly_percent"; limit_percent: number };
 
 export interface WorkbenchDefaults {
+  daemonPath?: string;
   agent: AgentKind;
   permission: PermissionPolicy;
   execution_backend: ExecutionBackend;
@@ -360,7 +361,9 @@ export interface SandboxRuntimeStatus {
 export type RotationStrategy = "in_order" | "weekly_balance";
 
 export interface AgentThread {
+  modelChat?: import("../../src/modelChat").ChatModelInfo;
   autopilot_due?: boolean;
+  autopilot_waiting?: boolean;
   needs_answer?: boolean;
   needs_approval?: boolean;
   id: string;
@@ -545,6 +548,8 @@ export interface SessionGroup {
 }
 
 export interface WorkbenchSnapshot {
+  modelConnections?: import("../../src/modelChat").ModelConnection[];
+  claudeCloudAvailable?: boolean;
   hiddenRepoIds?: string[];
   autopilotAvailable?: boolean;
   queueAvailable?: boolean;
@@ -569,6 +574,7 @@ export interface WorkbenchSnapshot {
   modelDetectionState?: "loading" | "ready" | "error";
   defaultRepoIds?: string[];
   explicitFolderChoice?: boolean;
+  initialAgent?: AgentKind;
   limitPolicy: LimitPolicy | null;
   providerAccounts: ProviderAccountStatus[];
   authPendingAccountIds?: string[];
@@ -582,6 +588,9 @@ export interface WorkbenchSnapshot {
 }
 
 export type ExtensionMessage =
+  | ({ type: "language" } & import("../../src/i18n").Locale)
+  | { type: "showSettings" }
+  | { type: "dialog"; id: string; request: import("../../src/dialogs").DialogRequest }
   | { type: "detectionUpdate"; patch: Partial<WorkbenchSnapshot> }
   | { type: "transcriptReset"; threadId: string }
   | { type: "showAccounts" }

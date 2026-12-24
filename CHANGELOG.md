@@ -1,6 +1,112 @@
 # Changelog
 
-## Unreleased
+## 0.9.12
+
+- Rename the extension to Infinite AI Workflow. The extension ID,
+  existing settings, account profiles and chat data stay in place.
+- Choose from 36 interface languages in the composer or General settings.
+  English is the default. Choose Follow VS Code to match your editor.
+  Arabic, Hebrew, Persian and Urdu use a right-to-left layout.
+- Clarify connection options and the differences between text chats,
+  ACP agents and Codex or Claude Code tasks.
+- Explain how to continue a task in the same tab when another Codex
+  or Claude Code account is available.
+- Add an optional donation link to the extension and project pages.
+
+## 0.9.11
+
+- Choose how Autopilot handles permission requests. Ask by default, decline,
+  or approve verified reads and edits of existing project files. Changes
+  apply to pending requests as well as new ones.
+- Add session approval to supported requests and show the proposed action.
+- Group providers by account sign-in, local models and API connections.
+  Discover Ollama and LM Studio models or sign in to OpenRouter and
+  Hugging Face through the browser.
+- Chat with Google Antigravity, Mistral Vibe and Kimi Code through their
+  local ACP programs. Handle permission requests and forms in the chat.
+
+## 0.9.10
+
+- Separate task status signals from question forms and permission requests
+  in the Autopilot tooltip and settings. The guide shows what the model
+  reports and how Autopilot responds with your current settings.
+- Use Page Up and Page Down to read the tooltip in short windows.
+
+## 0.9.9
+
+- Choose how Autopilot handles a request for help. It can send a separate
+  editable message or wait for your reply. Both options keep it enabled.
+  Repeated help signals without progress can pause automatic messages.
+- Show all three task signals and how the selected settings handle them
+  in the Autopilot tooltip and settings.
+- Send a reply to a waiting task immediately even when Queue is enabled.
+
+## 0.9.8
+
+- Apply permission changes in a running local Codex or Claude Code chat.
+  The extension interrupts the current step and resumes the same provider session.
+  The selected mode updates after confirmation. The queue stays in place.
+- Show time until a quota pause and its duration together. Expand for local
+  times, the next stretch of work and the assumptions behind the estimate.
+- Open account management directly from the sidebar, shorten the quota
+  summaries and group CLI diagnostics under Providers. Session status
+  shows the current chat's permissions and usage.
+
+## 0.9.7
+
+- Switch between local and cloud chats in the sidebar. Use the folder icon
+  next to **New session** to start in a different folder. Read Claude Code
+  cloud history in the extension when the installed CLI and account support it.
+- Add text chats through VS Code models, API presets and custom endpoints.
+  Store API keys separately in VS Code SecretStorage.
+- Explain how Autopilot uses built-in rules to message
+  the model selected for the chat. Clarify which model receives requests
+  from **Continue now** and how automatic requests count toward its quota.
+
+## 0.9.6
+
+- Group the Autopilot status, run counter, stop time and action beside its
+  switch. In narrow panels they move together below it. Queue and the language
+  switch stay on the right.
+- Format long countdowns in minutes or hours. Explain when Autopilot turns off
+  to wait for the user's help.
+
+## 0.9.5
+
+- Explain Autopilot settings in the selected language. Hover, focus or click
+  the question marks for examples of when the agent continues or stops.
+- Show how consecutive attempts without progress differ from the total run
+  limit. The checkboxes now turn each optional limit on.
+
+## 0.9.4
+
+- Hide Autopilot and Queue status lines in live and saved replies, copied
+  messages and chat exports. Omit empty replies left by a status line.
+  Keep user messages, inline examples and fenced code intact.
+
+## 0.9.3
+
+- Switch languages from the right side of the Autopilot row.
+  Open chats, drafts and settings stay in place when the language changes.
+- Open settings from the chat menu or Command Palette. Select data, format
+  and password in one export dialog. Chat export stays in each chat's menu.
+- Use the extension name for commands and preferences. Older preferences
+  and exports remain readable. Hidden features and duplicate defaults no longer
+  appear in VS Code settings.
+
+## 0.9.2
+
+- Choose individual accounts, model defaults, switching rules and saved
+  Autopilot profiles. Export with a password or as readable JSON. Review
+  changes on import. Existing 0.9.1 JSON files still work. Sign-ins stay local.
+- Save a single conversation or part as Markdown or JSON from the **⋯**
+  menu on its row. Chats are separate from settings exports.
+
+## 0.9.1
+
+- Open the extension's Command Palette actions from **☰** next to Autopilot.
+- Export and import account settings with a preview of new entries. Existing
+  profiles keep their settings and order. Sign in on the destination device.
 
 ## 0.9.0
 
@@ -14,7 +120,7 @@
 
 ## 0.7.43
 
-- Rename the extension, downloads and documentation to **OctoAI-Infinite**.
+- Update the product name across the extension, downloads and documentation.
   Existing installations keep the same extension ID, commands and settings.
 - Upgrade chat storage on first launch, preserving queued messages and attachments.
 
@@ -74,7 +180,7 @@
 - Generate chat names entirely on-device, including **Regenerate title**.
   Remove the extra model request and the **Smart chat titles** switch.
 - Skip greetings, acknowledgements, code blocks and attachment references.
-  Shorten Russian and English requests while preserving technical names.
+  Shorten requests while preserving technical names.
   Existing names and part numbers stay in place on upgrade.
 
 ## 0.7.34
@@ -111,7 +217,7 @@
 - Copy a single code block or Markdown table with the button at its top
   right. A checkmark confirms that the clipboard was updated.
 - Open file links in VS Code and preview local PNG, JPEG, GIF and WebP
-  images up to 5 MiB from trusted chat folders and OctoAI screenshot
+  images up to 5 MiB from trusted chat folders and extension screenshot
   folders. Remote images appear as links and load only when opened.
 
 ## 0.7.30
@@ -168,7 +274,7 @@
   each row. Find unfinished messages with the **Drafts** filter.
 - Name chats from the first sentence of the assistant's first reply.
   Update older prompt-based titles and preserve custom names.
-- Update project links to [OctoAI-Infinite](https://github.com/JsonBlack09/OctoAI-Infinite).
+- Update project links to [the project repository](https://github.com/JsonBlack09/Infinite_AI_Workflow).
 
 ## 0.7.23
 
@@ -180,7 +286,7 @@
 - Use the full width of the Sessions sidebar in VS Code, keeping the controls
   and text aligned inside each row.
 - Update the extension description, author and project links for
-  [OctoAI-Infinite](https://github.com/JsonBlack09/OctoAI-Infinite).
+  [the project repository](https://github.com/JsonBlack09/Infinite_AI_Workflow).
 
 ## 0.7.21
 
@@ -494,7 +600,7 @@
 
 ## 0.3.0
 
-- Add encrypted LAN collaboration across multiple OctoAI-Infinite installations and
+- Add encrypted LAN collaboration across multiple installations and
   independent Claude Code or Codex accounts, with simple invite pairing,
   persistent device credentials, revocation, presence, and device-aware agent
   selection.
@@ -565,7 +671,7 @@ _0.1.4 was tagged but never published; its changes ship in 0.1.5._
 ## 0.1.0
 
 - Initial production release.
-- Adds the OctoAI-Infinite Workbench sidebar and editor panel.
+- Adds the Workbench sidebar and editor panel.
 - Supports Claude Code and Codex session routing through the bundled daemon.
 - Supports VS Code GitHub OAuth, local repository attachment, queued turns, and
   Codex Docker Sandbox readiness/sign-in flows.

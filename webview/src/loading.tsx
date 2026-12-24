@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import type { WorkbenchSnapshot } from "./types";
 import { request } from "./bridge";
 import type { CSSProperties } from "react";
@@ -21,5 +22,5 @@ export function resourceState(snapshot: WorkbenchSnapshot | null, resource: "acc
   return "ready";
 }
 export function ResourceState({ state, label }: { state: "loading" | "error"; label: string }) {
-  return <div className="resource-state" role="status" aria-busy={state === "loading"}>{state === "loading" ? <div className="resource-loading"><Spinner /><span>Loading {label}</span></div> : <><span>Couldn’t load {label}.</span><button className="text-btn" onClick={() => { void request({ type: "refresh" }).catch(() => {}); }}>Retry</button></>}</div>;
+  return <div className="resource-state" role="status" aria-busy={state === "loading"}>{state === "loading" ? <div className="resource-loading"><Spinner /><span>{t("Loading")} {label}</span></div> : <><span>{t("Couldn’t load")} {label}.</span><button className="text-btn" onClick={() => { void request({ type: "refresh" }).catch(() => {}); }}>{t("Retry")}</button></>}</div>;
 }

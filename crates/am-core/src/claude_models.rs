@@ -1,8 +1,8 @@
 //! Discovers the Claude models the installed Claude Code CLI knows about.
 //!
 //! Claude Code ships its model lineup (display names and ids) inside the CLI,
-//! so reading it from the installed binary keeps OctoAI-Infinite's model list
-//! current whenever the user updates the CLI, without an OctoAI-Infinite release.
+//! so reading it from the installed binary keeps Infinite AI Workflow's model list
+//! current whenever the user updates the CLI, without an Infinite AI Workflow release.
 //! Nothing is sent anywhere and no credentials are read.
 
 use std::collections::{BTreeSet, HashMap};

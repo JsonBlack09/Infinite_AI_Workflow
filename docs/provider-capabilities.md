@@ -1,6 +1,6 @@
-# Provider capabilities in OctoAI-Infinite
+# Provider capabilities in Infinite AI Workflow
 
-OctoAI-Infinite integrates supported agent runtimes; it does not impersonate or
+Infinite AI Workflow integrates supported agent runtimes; it does not impersonate or
 remote-control the ChatGPT, Codex, or Claude desktop applications. This keeps
 authentication, billing, plugin authorization, and usage accounting owned by
 the provider CLI that the user installed and signed into.
@@ -9,23 +9,23 @@ the provider CLI that the user installed and signed into.
 
 | Capability | Codex host sessions | Claude Code host sessions | Notes |
 | --- | --- | --- | --- |
-| Coding tools and shell | Native | Native | Executed by the selected provider CLI under OctoAI-Infinite's permission mode. |
-| Web search | Native when the selected Codex model/account exposes it | Native when Claude Code exposes it | Tool activity is streamed into the OctoAI-Infinite transcript. |
-| MCP servers | Loaded from the selected Codex profile and project | Loaded from the selected Claude profile and project | OctoAI-Infinite forwards allow/deny policy instead of reimplementing the servers. |
+| Coding tools and shell | Native | Native | Executed by the selected provider CLI under Infinite AI Workflow's permission mode. |
+| Web search | Native when the selected Codex model/account exposes it | Native when Claude Code exposes it | Tool activity is streamed into the Infinite AI Workflow transcript. |
+| MCP servers | Loaded from the selected Codex profile and project | Loaded from the selected Claude profile and project | Infinite AI Workflow forwards allow/deny policy instead of reimplementing the servers. |
 | Skills and plugins | Loaded by Codex app-server | Loaded by Claude Code | Availability depends on the selected isolated provider profile. |
-| Codex apps/connectors | Native through app-server when accessible to the signed-in account | Not applicable | Consequential app calls retain provider-native approval and are routed through OctoAI-Infinite's approval UI. |
-| Image generation/view and subagents | Passed through when app-server emits them | Passed through as Claude tool events | OctoAI-Infinite renders the normalized lifecycle without owning the implementation. |
-| Desktop browser/computer control | Not inherited from the ChatGPT/Codex desktop UI | Not inherited from Claude Desktop/Chrome | Use a provider-supported plugin/MCP integration. OctoAI-Infinite does not call private desktop IPC or copy browser credentials. |
+| Codex apps/connectors | Native through app-server when accessible to the signed-in account | Not applicable | Consequential app calls retain provider-native approval and are routed through Infinite AI Workflow's approval UI. |
+| Image generation/view and subagents | Passed through when app-server emits them | Passed through as Claude tool events | Infinite AI Workflow renders the normalized lifecycle without owning the implementation. |
+| Desktop browser/computer control | Not inherited from the ChatGPT/Codex desktop UI | Not inherited from Claude Desktop/Chrome | Use a provider-supported plugin/MCP integration. Infinite AI Workflow does not call private desktop IPC or copy browser credentials. |
 | API computer use | Not enabled implicitly | Not enabled implicitly | The official APIs require an isolated browser/VM loop owned by the application. That is a separate product surface, not a free pass-through from a consumer subscription. |
 
-OctoAI-Infinite intentionally does **not** label the last two rows as ready. OpenAI's
+Infinite AI Workflow intentionally does **not** label the last two rows as ready. OpenAI's
 built-in browser is a ChatGPT desktop/web surface, and Claude Code computer use
-is unavailable to the non-interactive `-p` sessions OctoAI-Infinite runs. Claude's
-`--chrome` integration is also left off until OctoAI-Infinite has a provider-supported
+is unavailable to the non-interactive `-p` sessions Infinite AI Workflow runs. Claude's
+`--chrome` integration is also left off until Infinite AI Workflow has a provider-supported
 way to relay every site and action approval in a non-interactive session.
 
 Codex host runs use the documented `codex app-server` protocol, the same rich
-client boundary intended for embedded products. OctoAI-Infinite starts app-server
+client boundary intended for embedded products. Infinite AI Workflow starts app-server
 with the selected `CODEX_HOME`, so authentication, accessible apps, installed
 plugins, skills, MCP configuration, workspace policy, and usage stay associated
 with that profile. Claude runs use the documented non-interactive Claude Code
@@ -39,15 +39,15 @@ be allowed to use it.
 
 ## Using provider tools
 
-There is no separate integrations screen in OctoAI-Infinite. Tools already available
+There is no separate integrations screen in Infinite AI Workflow. Tools already available
 to the selected provider profile are loaded with an ordinary host session. Ask
-for them in the prompt. OctoAI-Infinite forwards slash-shaped text it does not own as
+for them in the prompt. Infinite AI Workflow forwards slash-shaped text it does not own as
 ordinary provider input, but interactive setup commands belong in the provider
 CLI.
 
 To configure an isolated account, expand it in **Settings → Accounts** and
 choose **Open CLI**. Use `/plugins` or `/mcp` in Codex and `/plugin` or `/mcp`
-in Claude, then start a new OctoAI-Infinite session. Availability, installation,
+in Claude, then start a new Infinite AI Workflow session. Availability, installation,
 OAuth, permissions, and secret storage remain provider-owned.
 
 ## Safety invariants
@@ -58,8 +58,8 @@ OAuth, permissions, and secret storage remain provider-owned.
 - Tool and MCP policy is passed to both Codex execution transports, including
   app-server; fallback behavior cannot widen the effective tool set.
 - Connector actions that expose Accept/Decline choices remain blocked until
-  the user answers OctoAI-Infinite's live approval card.
-- Unsupported app-server requests fail closed. OctoAI-Infinite never returns an empty
+  the user answers Infinite AI Workflow's live approval card.
+- Unsupported app-server requests fail closed. Infinite AI Workflow never returns an empty
   success for token refresh, attestation, or another operation it did not
   perform.
 - Arbitrary MCP form/URL elicitations are surfaced and cancelled until the

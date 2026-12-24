@@ -1,4 +1,4 @@
-//! Headless daemon for OctoAI-Infinite.
+//! Headless daemon for Infinite AI Workflow.
 //!
 //! Hosts the UI-agnostic [`am_core::AppCore`] in its own process and exposes it
 //! over a localhost TCP socket so a desktop UI — or any client — can drive the

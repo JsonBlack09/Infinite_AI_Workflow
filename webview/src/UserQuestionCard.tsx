@@ -1,3 +1,4 @@
+import { t } from "../../src/i18n";
 import { useState } from "react";
 import type { QuestionRequest } from "../../src/node/types";
 import { request } from "./bridge";
@@ -29,7 +30,7 @@ export function UserQuestionCard({ prompt }: { prompt: QuestionRequest }) {
       const input = {
         disabled: sending,
         value: custom.get(id) ?? "",
-        placeholder: options?.length ? "Or type your own answer" : "Type your answer",
+        placeholder: options?.length ? t("Or type your own answer") : t("Type your answer"),
         "aria-label": question,
         onChange(event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
           const value = event.target.value;
@@ -38,7 +39,7 @@ export function UserQuestionCard({ prompt }: { prompt: QuestionRequest }) {
         },
       };
       return <section key={id} className="user-question-section">
-        <div className="user-question-header">{header}{multiSelect && " · Select all that apply"}</div>
+        <div className="user-question-header">{header}{multiSelect && t(" · Select all that apply")}</div>
         <div className="user-question-text">{question}</div>
         {!!options?.length && <div className="user-question-options">
           {options.map(({ label, description }) => {
@@ -61,6 +62,6 @@ export function UserQuestionCard({ prompt }: { prompt: QuestionRequest }) {
     })}
     {error && <span role="alert">{error}</span>}
     <button type="button" className="primary-btn user-question-submit" disabled={!answers || sending}
-      onClick={() => void submit()}>{sending ? "Sending…" : "Continue"}</button>
+      onClick={() => void submit()}>{sending ? t("Sending…") : t("Continue")}</button>
   </article>;
 }

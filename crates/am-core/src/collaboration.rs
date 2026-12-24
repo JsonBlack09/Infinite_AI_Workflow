@@ -167,7 +167,7 @@ impl AppCore {
         }
         if now() - device.last_seen_at > Duration::seconds(LEASE_SECONDS) {
             return Err(CoreError::Other(format!(
-                "{} is offline. Open OctoAI-Infinite on that device and try again.",
+                "{} is offline. Open Infinite AI Workflow on that device and try again.",
                 device.name
             )));
         }
@@ -914,7 +914,7 @@ impl AppCore {
             .take(8)
             .collect::<Vec<_>>();
         let mut prompt = format!(
-            "# OctoAI-Infinite multi-device handoff\n\nYou are running on {device_name}. Another OctoAI-Infinite instance is the coordinator. Work only in the isolated workspace provided locally; OctoAI-Infinite will reconcile your patch.\n\n## Objective\n{}\n\n## Decisions\n{}\n\n## Progress\n{}\n\n## Open questions\n{}\n\n## Next actions\n{}\n",
+            "# Infinite AI Workflow multi-device handoff\n\nYou are running on {device_name}. Another Infinite AI Workflow instance is the coordinator. Work only in the isolated workspace provided locally; Infinite AI Workflow will reconcile your patch.\n\n## Objective\n{}\n\n## Decisions\n{}\n\n## Progress\n{}\n\n## Open questions\n{}\n\n## Next actions\n{}\n",
             nonempty(&thread.objective),
             nonempty(&thread.decisions),
             nonempty(&thread.progress),

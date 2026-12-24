@@ -1,3 +1,6 @@
+import type { AskDialog } from "../dialogs";
+import { t } from "../i18n";
+import { preferences } from "./preferences";
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -5,6 +8,8 @@ import * as vscode from "vscode";
 import { CLOUD_CONTINUITY_ENABLED, LAN_COLLABORATION_ENABLED, LOCAL_MODELS_ENABLED, DOCKER_SANDBOX_ENABLED } from "./featureFlags";
 import type { DaemonApi } from "./protocol";
 import { TranscriptCache } from "./transcriptCache";
+import { exportAccountSettings, importAccountSettings } from "./accountSettingsFiles";
+import { exportChat } from "./chatExport";
 import { accountRefusalText, newAccountRefusal, stoppedChat, stoppedChatText, type AccountRefusal } from "./accountNotices";
 import type { DaemonManager } from "./daemonManager";
 import type {
@@ -89,9 +94,13 @@ type WebviewMessage = (
   | { type: "chatQueue"; threadId: string; revision: number; action: import("./types").QueueControl }
   | { type: "saveAutopilotProfiles"; profiles: AutopilotConfig[] }
   | { type: "stopThread"; threadId: string }
+  | { type: "changeTurnPermission"; threadId: string; turnId: string; permission: PermissionPolicy }
   | { type: "setAccountRotation"; threadId: string; enabled: boolean; strategy?: RotationStrategy }
   | { type: "deleteThread"; threadId: string; force?: boolean }
   | { type: "regenerateChatTitle"; threadId: string }
+  | { type: "exportChat"; threadId: string }
+  | { type: "setDefaults"; agent: AgentKind; permission: PermissionPolicy }
+  | { type: "chooseDaemon"; bundled: boolean }
   | { type: "renameThread"; threadId: string; title: string }
   | { type: "assignRepos"; threadId: string; repoIds: string[] }
   | { type: "loadDiff"; threadId: string }
@@ -124,6 +133,7 @@ type WebviewMessage = (
   | { type: "openExternal"; url: string }
   | { type: "copyChatText"; text: string }
   | { type: "openSettings" | "openPanel" }
+  | { type: "exportAccountSettings" | "importAccountSettings" }
   | { type: "loadEarlierEvents"; threadId: string; beforeId: string }
   | { type: "webviewError"; message: string }
   | { type: "deleteQueuedTurn"; id: string }
@@ -151,6 +161,8 @@ const ACTION_DEADLINE_MS = 180_000;
 
 const UNQUEUED_MESSAGE_TYPES = new Set<string>([
   "copyChatText",
+  "exportChat",
+  "exportAccountSettings",
   "ready",
   "loadEarlierEvents",
   "reviewVisibility",
@@ -278,6 +290,7 @@ export class WorkbenchController implements vscode.Disposable {
   private workspaceReposReady: Promise<void> | null = null;
   private autoConnectSuspended = false;
 
+  askDialog: AskDialog = async () => undefined;
   readonly onSnapshot = this.snapshots.event;
   readonly onThreadEvent = this.threadEvents.event;
   readonly onDetectionUpdate = this.detectionUpdates.event;
@@ -298,11 +311,14 @@ export class WorkbenchController implements vscode.Disposable {
         void this.refresh();
       }),
       vscode.workspace.onDidChangeConfiguration((event) => {
-        if (event.affectsConfiguration("multiagent")) {
-          this.lastSyncedSettings = "";
-          this.invalidateDetection();
-          void this.refresh();
+        if (!event.affectsConfiguration("octoaiInfinite") && !event.affectsConfiguration("multiagent")) return;
+        if (event.affectsConfiguration("octoaiInfinite.language")) {
+          const settings = this.context.extension.packageJSON.contributes.configuration.properties;
+          if (!Object.keys(settings).some(key => key !== "octoaiInfinite.language" && event.affectsConfiguration(key))) return;
         }
+        this.lastSyncedSettings = "";
+        this.invalidateDetection();
+        void this.refresh();
       }),
     );
     this.watchGitChanges();
@@ -333,6 +349,8 @@ export class WorkbenchController implements vscode.Disposable {
     reply?: WebviewReply,
     editor?: ChatEditor,
   ): Promise<void> {
+    // Permission changes wait for the CLI. Keep Stop available during this wait.
+    if (message.type === "changeTurnPermission") return this.handleMessageNow(message, reply, editor);
     // Run each editor's actions in order without blocking other conversations.
     // Pool and workspace operations still share a queue across all views.
     if (editor && ["submit", "chatQueue", "stopThread", "setAutopilot", "editAutopilot", "saveAutopilotProfiles", "setAccountRotation", "setModelSelection", "assignRepos", "resolveApproval", "answerQuestions"].includes(message.type)) {
@@ -362,25 +380,35 @@ export class WorkbenchController implements vscode.Disposable {
     let pickedFolder: Repo | undefined;
     try {
       if (!LAN_COLLABORATION_ENABLED && COLLABORATION_MESSAGE_TYPES.has(message.type)) {
-        throw new Error("Shared workspaces are temporarily unavailable.");
+        throw new Error(t("Shared workspaces are temporarily unavailable."));
       }
       if (!CLOUD_CONTINUITY_ENABLED && CLOUD_MESSAGE_TYPES.has(message.type)) {
-        throw new Error("Cloud Continuity is temporarily unavailable.");
+        throw new Error(t("Cloud Continuity is temporarily unavailable."));
       }
-      if (!LOCAL_MODELS_ENABLED && message.type === "setLocalModelPolicy") throw new Error("Local models are temporarily unavailable.");
-      if (!DOCKER_SANDBOX_ENABLED && ["setSandboxPolicy", "sandboxLogin"].includes(message.type)) throw new Error("Docker Sandbox is temporarily unavailable.");
+      if (!LOCAL_MODELS_ENABLED && message.type === "setLocalModelPolicy") throw new Error(t("Local models are temporarily unavailable."));
+      if (!DOCKER_SANDBOX_ENABLED && ["setSandboxPolicy", "sandboxLogin"].includes(message.type)) throw new Error(t("Docker Sandbox is temporarily unavailable."));
       switch (message.type) {
         case "copyChatText":
-          if (typeof message.text !== "string") throw new Error("Missing clipboard text.");
+          if (typeof message.text !== "string") throw new Error(t("Missing clipboard text."));
           await vscode.env.clipboard.writeText(message.text);
           return;
         case "reviewVisibility":
           if (message.visible) this.reviews.add(message.threadId);
           else this.reviews.delete(message.threadId);
           return;
+        case "changeTurnPermission": {
+          this.assertTrusted();
+          if (!editor?.threadId || editor.threadId !== message.threadId || !message.turnId ||
+              !["read_only", "workspace_write", "autonomous"].includes(message.permission)) {
+            throw new Error(t("The running task changed. Permissions were not applied."));
+          }
+          await this.withLocalClient(client => client.changeTurnPermission(message.threadId, message.turnId, message.permission));
+          await this.refresh();
+          return;
+        }
         case "chatQueue": {
           this.assertTrusted();
-          if (!editor?.threadId || editor.threadId !== message.threadId) throw new Error("Open this chat to manage its queue.");
+          if (!editor?.threadId || editor.threadId !== message.threadId) throw new Error(t("Open this chat to manage its queue."));
           await this.withClient(client => client.changeChatQueue(message.threadId, message.revision, message.action));
           await this.refresh();
           return;
@@ -393,7 +421,7 @@ export class WorkbenchController implements vscode.Disposable {
         }
         case "setAutopilot": {
           this.assertTrusted();
-          if (!editor?.threadId || editor.threadId !== message.threadId) throw new Error("Open this chat to configure Autopilot.");
+          if (!editor?.threadId || editor.threadId !== message.threadId) throw new Error(t("Open this chat to configure Autopilot."));
           await this.withClient(client => client.setAutopilot(message.threadId, message.config, message.resume === true));
           await this.refresh();
           return;
@@ -401,8 +429,8 @@ export class WorkbenchController implements vscode.Disposable {
         case "saveAutopilotProfiles": {
           this.assertTrusted();
           if (!editor || !Array.isArray(message.profiles) || message.profiles.length > 20 ||
-              message.profiles.some(p => !p.profile?.trim() || p.profile.length > 60 || JSON.stringify(p).length > 50000)) {
-            throw new Error("Use up to 20 named Autopilot profiles per workspace.");
+              message.profiles.some(p => !p.profile?.trim() || p.profile.length > 60 || JSON.stringify(p).length > 68000)) {
+            throw new Error(t("Use up to 20 named Autopilot profiles per workspace."));
           }
           await this.context.workspaceState.update("multiagent.autopilotProfiles", message.profiles.map(p => ({ ...p, enabled: false })));
           await this.refresh();
@@ -411,20 +439,20 @@ export class WorkbenchController implements vscode.Disposable {
         case "setAccountRotation": {
           this.assertTrusted();
           if (!editor?.threadId || editor.threadId !== message.threadId || typeof message.enabled !== "boolean") {
-            throw new Error("Open this conversation before changing account switching.");
+            throw new Error(t("Open this conversation before changing account switching."));
           }
           const updated = await this.withClient(client => client.updateAgentThread(message.threadId, {
             rotate_accounts: message.enabled,
             ...(message.strategy && { rotation_strategy: message.strategy }),
           }));
           if (updated.rotate_accounts !== message.enabled || (message.strategy && updated.rotation_strategy !== message.strategy)) {
-            throw new Error("Update the OctoAI-Infinite service to change account switching.");
+            throw new Error(t("Update the Infinite AI Workflow service to change account switching."));
           }
           await this.refresh();
           return;
         }
         case "setModelSelection": {
-          if (!["codex", "claude_code"].includes(message.agent) || typeof message.model !== "string" || typeof message.reasoning !== "string") throw new Error("Invalid model selection.");
+          if (!["codex", "claude_code"].includes(message.agent) || typeof message.model !== "string" || typeof message.reasoning !== "string") throw new Error(t("Invalid model selection."));
           if (editor) {
             editor.models = { ...editor.models, [message.agent]: { model: message.model.trim(), reasoning: message.reasoning.trim() } };
             return;
@@ -467,7 +495,7 @@ export class WorkbenchController implements vscode.Disposable {
           return;
         case "submit":
           if (editor && (message.threadId ?? null) !== editor.threadId) {
-            throw new Error("The conversation changed. Please send again.");
+            throw new Error(t("The conversation changed. Please send again."));
           }
           await this.submit(message, reply, editor);
           if (message.editEventId) {
@@ -488,7 +516,7 @@ export class WorkbenchController implements vscode.Disposable {
             if (remote) await client.cancelCollaborationAssignment(remote.id);
             else await client.stopAgentThread(message.threadId);
           });
-          this.notice(reply, "Stopped. The chat waits for you.");
+          this.notice(reply, t("Stopped. The chat waits for you."));
           await this.refresh();
           return;
         case "regenerateChatTitle":
@@ -500,7 +528,7 @@ export class WorkbenchController implements vscode.Disposable {
           return;
         case "renameThread": {
           const title = message.title.trim();
-          if (!title || title.length > 200) throw new Error("Use a session name between 1 and 200 characters.");
+          if (!title || title.length > 200) throw new Error(t("Use a session name between 1 and 200 characters."));
           await this.withClient((client) => client.updateAgentThread(message.threadId, { title }));
           await this.refresh();
           return;
@@ -517,7 +545,7 @@ export class WorkbenchController implements vscode.Disposable {
             null,
           );
           if (current === message.threadId) await this.selectThread(null);
-          this.notice(reply, "Deleted the session.");
+          this.notice(reply, t("Deleted the session."));
           await this.refresh();
           return;
         }
@@ -535,8 +563,8 @@ export class WorkbenchController implements vscode.Disposable {
           this.notice(
             reply,
             result.applied
-              ? "Applied managed changes to the visible repository."
-              : (result.blockers[0] ?? "No managed changes to apply."),
+              ? t("Applied managed changes to the visible repository.")
+              : (result.blockers[0] ?? t("No managed changes to apply.")),
           );
           await this.refresh();
           return;
@@ -621,9 +649,9 @@ export class WorkbenchController implements vscode.Disposable {
         case "activateProviderAccount":
           await this.withLocalClient(async (client) => {
             const account = (await client.providerAccountStatuses()).find((item) => item.id === message.accountId);
-            if (!account?.installed || !account.authenticated) throw new Error("Sign in to an installed provider before switching accounts.");
+            if (!account?.installed || !account.authenticated) throw new Error(t("Sign in to an installed provider before switching accounts."));
             // Choosing a blocked account asks its provider once more.
-            if (account.availability === "limited" && account.problem?.kind !== "blocked") throw new Error("This account is at its usage limit. Choose a ready account or wait for its reset.");
+            if (account.availability === "limited" && account.problem?.kind !== "blocked") throw new Error(t("This account is at its usage limit. Choose a ready account or wait for its reset."));
             await client.activateProviderAccount(message.accountId);
           });
           // Plans can expose different models; retain visible options while
@@ -644,14 +672,14 @@ export class WorkbenchController implements vscode.Disposable {
             const policy = await client.getLimitPolicy();
             let accounts = [...(policy.accounts ?? [])];
             if (message.type === "addProviderAccount") {
-              if (accounts.some((account) => account.id === message.account.id)) throw new Error("Account already exists.");
+              if (accounts.some((account) => account.id === message.account.id)) throw new Error(t("Account already exists."));
               accounts.push(message.account);
             } else if (message.type === "updateProviderAccount") {
-              if (!accounts.some((account) => account.id === message.accountId)) throw new Error("Account was removed. Refresh and try again.");
+              if (!accounts.some((account) => account.id === message.accountId)) throw new Error(t("Account was removed. Refresh and try again."));
               accounts = accounts.map((account) => account.id === message.accountId ? { ...account, label: message.patch.label ?? account.label, enabled: message.patch.enabled ?? account.enabled, use_credits: message.patch.use_credits ?? account.use_credits } : account);
             } else {
               const ids = new Set(message.orderedIds);
-              if (ids.size !== accounts.length || accounts.some((account) => !ids.has(account.id))) throw new Error("Accounts changed. Refresh before reordering.");
+              if (ids.size !== accounts.length || accounts.some((account) => !ids.has(account.id))) throw new Error(t("Accounts changed. Refresh before reordering."));
               accounts.sort((a, b) => message.orderedIds.indexOf(a.id) - message.orderedIds.indexOf(b.id));
             }
             await client.setLimitPolicy(normalizeLimitPolicy({ ...policy, accounts }));
@@ -680,7 +708,7 @@ export class WorkbenchController implements vscode.Disposable {
             client.setProviderAccountToken(message.accountId, message.token),
           );
           this.stopAuthenticationWatch(message.accountId);
-          this.notice(reply, "Claude account connected.");
+          this.notice(reply, t("Claude account connected."));
           await this.refreshProviderAccounts();
           return;
         case "deleteProviderAccount":
@@ -704,7 +732,7 @@ export class WorkbenchController implements vscode.Disposable {
           );
           this.notice(
             reply,
-            `Started ${labelAgent(run.agent_kind)} cloud continuation.`,
+            t("Started {0} cloud continuation.", labelAgent(run.agent_kind)),
           );
           await this.refresh();
           return;
@@ -713,7 +741,7 @@ export class WorkbenchController implements vscode.Disposable {
           await this.withClient((client) =>
             client.reclaimCloudRun(message.threadId),
           );
-          this.notice(reply, "Reclaimed the cloud run.");
+          this.notice(reply, t("Reclaimed the cloud run."));
           await this.refresh();
           return;
         case "openPath":
@@ -722,19 +750,61 @@ export class WorkbenchController implements vscode.Disposable {
         case "openExternal": {
           const uri = vscode.Uri.parse(message.url);
           if (uri.scheme !== "https" || !uri.authority) {
-            throw new Error("Only HTTPS links can be opened from the workbench.");
+            throw new Error(t("Only HTTPS links can be opened from the workbench."));
           }
           await vscode.env.openExternal(uri);
           return;
         }
+        case "setDefaults": {
+          this.assertTrusted();
+          if (!["codex", "claude_code"].includes(message.agent) || !["read_only", "workspace_write", "autonomous"].includes(message.permission)) {
+            throw new Error(t("Invalid chat defaults."));
+          }
+          const config = preferences();
+          const current = getDefaults();
+          if (current.agent !== message.agent) await config.update("defaultAgent", message.agent, vscode.ConfigurationTarget.Global);
+          if (current.permission !== message.permission) await config.update("defaultPermission", message.permission, vscode.ConfigurationTarget.Global);
+          await this.refresh();
+          return;
+        }
+        case "chooseDaemon": {
+          this.assertTrusted();
+          let selected = "";
+          if (!message.bundled) {
+            const [file] = await vscode.window.showOpenDialog({
+              title: t("Choose a trusted service executable"), canSelectFiles: true, canSelectFolders: false, canSelectMany: false,
+              filters: process.platform === "win32" ? { "am-daemon": ["exe"] } : undefined,
+            }) ?? [];
+            if (!file || file.scheme !== "file") return;
+            selected = file.fsPath;
+          }
+          const accept = t("Apply");
+          const confirm = await vscode.window.showWarningMessage(t("Change the service used after reload?"),
+            { modal: true, detail: selected || t("Bundled service") }, accept);
+          if (confirm !== accept) return;
+          await preferences().update("daemonPath", selected, vscode.ConfigurationTarget.Global);
+          await this.refresh();
+          return;
+        }
+        case "exportChat":
+          await this.withClient(client => exportChat(client, message.threadId, this.askDialog));
+          return;
+        case "exportAccountSettings":
+          await this.withLocalClient(client => exportAccountSettings(client, this.context.workspaceState, this.askDialog));
+          return;
+        case "importAccountSettings": {
+          const imported = await this.withLocalClient(client => importAccountSettings(client, this.context.workspaceState, this.askDialog));
+          if (!imported) return;
+          if (imported === "accounts") await this.refreshProviderAccounts();
+          await this.refresh();
+          if (imported === "accounts") this.accountRequests.fire();
+          return;
+        }
         case "openSettings":
-          await vscode.commands.executeCommand(
-            "workbench.action.openSettings",
-            `@ext:${this.context.extension.id}`,
-          );
+          await vscode.commands.executeCommand("octoaiInfinite.openSettings");
           return;
         case "openPanel":
-          await vscode.commands.executeCommand("multiagent.openWorkbench");
+          await vscode.commands.executeCommand("octoaiInfinite.openWorkbench");
           return;
         case "deleteQueuedTurn":
           await this.withClient((client) =>
@@ -757,7 +827,7 @@ export class WorkbenchController implements vscode.Disposable {
         case "answerQuestions":
           this.assertTrusted();
           if (!editor?.threadId || editor.threadId !== message.threadId) {
-            throw new Error("Open this conversation before answering.");
+            throw new Error(t("Open this conversation before answering."));
           }
           await this.withClient(client => client.answerQuestions(message.threadId, message.id, message.answers));
           await this.refresh();
@@ -838,7 +908,7 @@ export class WorkbenchController implements vscode.Disposable {
               {
                 modal: true,
                 detail:
-                  "OctoAI-Infinite keeps a recovery copy under its app data. Unrelated local files are not touched.",
+                  "Infinite AI Workflow keeps a recovery copy under its app data. Unrelated local files are not touched.",
               },
               "Overwrite & Keep Backup",
             );
@@ -867,6 +937,13 @@ export class WorkbenchController implements vscode.Disposable {
     } catch (err) {
       const text = friendlyError(err);
       operationError = text;
+      if (message.type === "changeTurnPermission" && message.requestId) {
+        await this.refresh();
+        return;
+      }
+      if (!reply && (message.type === "exportAccountSettings" || message.type === "importAccountSettings")) {
+        void vscode.window.showErrorMessage(text);
+      }
       this.output.appendLine(`[workbench] ${text}`);
       // The request result restores the draft and opens the delivery choices.
       // Avoid leaving a second, persistent error banner behind after a retry.
@@ -942,7 +1019,7 @@ export class WorkbenchController implements vscode.Disposable {
         this.refreshError = null;
         const snapshot = await withDeadline(this.snapshot(nextError), SNAPSHOT_DEADLINE_MS).catch((err) => {
           this.output.appendLine(`[workbench] refresh failed: ${formatError(err)}`);
-          const message = "The OctoAI-Infinite service is not answering. It is asked again automatically.";
+          const message = t("The Infinite AI Workflow service is not answering. It is asked again automatically.");
           return this.lastSnapshot
             ? { ...this.lastSnapshot, loadState: "error" as const, error: message }
             : emptySnapshot(true, getDefaults(), message);
@@ -970,8 +1047,8 @@ export class WorkbenchController implements vscode.Disposable {
       canSelectFiles: false,
       canSelectFolders: true,
       canSelectMany: false,
-      openLabel: "Select Folder",
-      title: "Choose a Working Folder for Chat",
+      openLabel: t("Select Folder"),
+      title: t("Choose a Working Folder for Chat"),
     });
     const folder = picked?.[0]?.fsPath;
     if (!folder) return;
@@ -998,7 +1075,7 @@ export class WorkbenchController implements vscode.Disposable {
     );
     if (!assignment) throw new Error("This device assignment no longer exists.");
     if (assignment.device_id !== status.deviceId) {
-      throw new Error(`Open OctoAI-Infinite on ${assignment.device_name} to add its repository clone.`);
+      throw new Error(`Open Infinite AI Workflow on ${assignment.device_name} to add its repository clone.`);
     }
 
     const picked = await vscode.window.showOpenDialog({
@@ -1042,7 +1119,7 @@ export class WorkbenchController implements vscode.Disposable {
       return emptySnapshot(
         false,
         defaults,
-        "Trust this workspace to connect folders and run agent CLIs.",
+        t("Trust this workspace to connect folders and run agent CLIs."),
       );
     }
 
@@ -1128,6 +1205,7 @@ export class WorkbenchController implements vscode.Disposable {
         threads: threads.map(thread => ({
           ...thread,
           autopilot_due: !!pilots?.[thread.id]?.due_at,
+          autopilot_waiting: pilots?.[thread.id]?.phase === "help_wait",
           needs_answer: questions.some(q => q.thread_id === thread.id),
           needs_approval: approvals.some(a => a.thread_id === thread.id),
           objective: (thread.objective ?? "").split("<octoai-attachments>", 1)[0].slice(0, 2048),
@@ -1186,8 +1264,8 @@ export class WorkbenchController implements vscode.Disposable {
       await this.ensureWorkspaceRepos(client, project.id);
     }
     const defaults = getDefaults();
-    if (!LOCAL_MODELS_ENABLED && message.localProvider) throw new Error("Local models are temporarily unavailable. Choose a provider model to continue.");
-    if (!DOCKER_SANDBOX_ENABLED && message.executionBackend === "docker_sandbox") throw new Error("Docker Sandbox is temporarily unavailable. Choose host execution to continue.");
+    if (!LOCAL_MODELS_ENABLED && message.localProvider) throw new Error(t("Local models are temporarily unavailable. Choose a provider model to continue."));
+    if (!DOCKER_SANDBOX_ENABLED && message.executionBackend === "docker_sandbox") throw new Error(t("Docker Sandbox is temporarily unavailable. Choose host execution to continue."));
     const agent = message.agent ?? defaults.agent;
     // Explicit Auto clears the pin once. A follow-up without a menu choice
     // must not overwrite an account selected while the editor was refreshing.
@@ -1198,18 +1276,18 @@ export class WorkbenchController implements vscode.Disposable {
       rotation_strategy: message.rotationStrategy,
     };
     if (message.threadId && this.currentSnapshot?.threads.find(t => t.id === message.threadId)?.handoff_state === "continued") {
-      throw new Error("This part of the chat is archived. Send your message in the latest part.");
+      throw new Error(t("This part of the chat is archived. Send your message in the latest part."));
     }
     if (pinned) {
       const account = (await client.getLimitPolicy()).accounts?.find((item) => item.id === pinned);
-      if (!account?.enabled || account.agent !== agent) throw new Error("Choose an enabled account for this agent.");
+      if (!account?.enabled || account.agent !== agent) throw new Error(t("Choose an enabled account for this agent."));
     }
     // A custom, older daemon may silently ignore unknown JSON fields.
     const checkAccount = (thread: Pick<AgentThread, "pinned_account_id" | "rotate_accounts" | "rotation_strategy">) => {
       if ((pinned !== undefined && (thread?.pinned_account_id ?? "") !== pinned)
         || (message.rotationStrategy !== undefined && thread?.rotation_strategy !== message.rotationStrategy)
         || (message.rotateAccounts !== undefined && thread?.rotate_accounts !== message.rotateAccounts)) {
-        throw new Error("The running OctoAI-Infinite service did not confirm the selected account. Update the service before sending.");
+        throw new Error(t("The running Infinite AI Workflow service did not confirm the selected account. Update the service before sending."));
       }
     };
     const permission = message.permission ?? defaults.permission;
@@ -1218,7 +1296,7 @@ export class WorkbenchController implements vscode.Disposable {
       turn: message.steerTurnId ?? null, client_message_id: message.clientMessageId,
     } : undefined;
     if ((message.delivery || message.queueMode) && !client.queueAvailable) {
-      throw new Error("Restart all VS Code windows to load the message queue service.");
+      throw new Error(t("Restart all VS Code windows to load the message queue service."));
     }
     // Future messages and live instructions cannot rewrite settings on the current job.
     if (message.threadId && submission && (submission.delivery !== "now" || submission.turn)) {
@@ -1244,7 +1322,7 @@ export class WorkbenchController implements vscode.Disposable {
     const reasoning = blankToNull(message.reasoning ?? defaults.reasoning);
     if (localProvider && !model) {
       throw new Error(
-        "Choose a local model before running with Ollama or LM Studio.",
+        t("Choose a local model before running with Ollama or LM Studio."),
       );
     }
 
@@ -1256,7 +1334,7 @@ export class WorkbenchController implements vscode.Disposable {
         ? collaborationStatus.deviceId
         : null);
     if (message.editEventId) {
-      if (!message.threadId || targetDeviceId) throw new Error("Edit messages on the device running this task.");
+      if (!message.threadId || targetDeviceId) throw new Error(t("Edit messages on the device running this task."));
       checkAccount(await client.updateAgentThread(message.threadId, {
         preferred_agent: agent, ...rotation, permission, execution_backend: executionBackend,
         model, reasoning, local_provider: localProvider, local_base_url: localBaseUrl,
@@ -1292,7 +1370,7 @@ export class WorkbenchController implements vscode.Disposable {
     } else {
       const thread = await client.createAgentThread({
         project_id: project.id,
-        title: "New chat",
+        title: t("New chat"),
         auto_title: true,
         objective: text,
         repo_ids: repoIds,
@@ -1385,16 +1463,17 @@ export class WorkbenchController implements vscode.Disposable {
     const project = await client.ensureWorkbenchProject();
     const repos = await client.listRepos(project.id).catch(() => []);
     if (repos.length === 0) return;
+    const accept = t("Disconnect All");
     const confirm = await vscode.window.showWarningMessage(
-      `Disconnect all ${repos.length} connected ${repos.length === 1 ? "folder" : "folders"}?`,
+      t("Disconnect all connected folders ({0})?", repos.length),
       {
         modal: true,
         detail:
-          "Sessions keep their transcripts but lose their folder assignments. Nothing is deleted from disk.",
+          t("Sessions keep their transcripts but lose their folder assignments. Nothing is deleted from disk."),
       },
-      "Disconnect All",
+      accept,
     );
-    if (confirm !== "Disconnect All") return;
+    if (confirm !== accept) return;
     await client.clearProjectRepos(project.id);
     this.autoConnectSuspended = true;
     await this.refresh();
@@ -1441,7 +1520,7 @@ export class WorkbenchController implements vscode.Disposable {
       } catch (err) {
         if (notifyErrors) {
           vscode.window.showWarningMessage(
-            `Could not connect ${folder.name}: ${formatError(err)}`,
+            t("Could not connect {0}: {1}", folder.name, formatError(err)),
           );
         }
       }
@@ -1459,7 +1538,7 @@ export class WorkbenchController implements vscode.Disposable {
       : await client.sandboxLogin();
     const promptUri = vscode.Uri.parse(prompt.url);
     if (promptUri.scheme !== "https" || !promptUri.authority) {
-      throw new Error("Sandbox sign-in returned an invalid HTTPS URL.");
+      throw new Error(t("Sandbox sign-in returned an invalid HTTPS URL."));
     }
     reply?.({ type: "sandboxLoginPrompt", prompt, codex });
     await vscode.env.openExternal(promptUri);
@@ -1479,14 +1558,14 @@ export class WorkbenchController implements vscode.Disposable {
     if (!status?.installed || !binary) {
       this.notice(
         reply,
-        `${labelAgent(agent)} CLI is not installed or could not be found.`,
+        t("{0} CLI is not installed or could not be found.", labelAgent(agent)),
       );
       return;
     }
-    const terminal = vscode.window.createTerminal(`${labelAgent(agent)} Sign In`);
+    const terminal = vscode.window.createTerminal(t("{0} Sign In", labelAgent(agent)));
     terminal.show(true);
     terminal.sendText(signInCommand(agent, binary, vscode.env.shell), true);
-    this.notice(reply, `Opened ${labelAgent(agent)} sign-in in a terminal.`);
+    this.notice(reply, t("Opened {0} sign-in in a terminal.", labelAgent(agent)));
   }
 
   private async startProviderAccountSignIn(
@@ -1507,7 +1586,7 @@ export class WorkbenchController implements vscode.Disposable {
     });
     terminal.show(true);
     this.authPendingAccounts.add(accountId);
-    this.notice(reply, `Waiting for ${launch.label} sign-in…`);
+    this.notice(reply, t("Waiting for {0} sign-in…", launch.label));
     await this.refresh();
     this.watchProviderAuthentication(accountId, launch.label, reply);
   }
@@ -1532,7 +1611,7 @@ export class WorkbenchController implements vscode.Disposable {
         if (status.authenticated) {
           this.stopAuthenticationWatch(accountId);
           this.invalidateDetection();
-          this.notice(reply, `${label} connected.`);
+          this.notice(reply, t("{0} connected.", label));
           if (status.agent === "codex") void this.askForLimits(5 * 60);
           await this.refresh();
           return;
@@ -1544,7 +1623,7 @@ export class WorkbenchController implements vscode.Disposable {
       }
       if (Date.now() - startedAt >= 10 * 60_000) {
         this.stopAuthenticationWatch(accountId);
-        this.notice(reply, `Sign-in is still open for ${label}. Refresh after finishing.`);
+        this.notice(reply, t("Sign-in is still open for {0}. Refresh after finishing.", label));
         await this.refresh();
         return;
       }
@@ -1597,7 +1676,7 @@ export class WorkbenchController implements vscode.Disposable {
       message: launch.instructions,
     });
     terminal.show(true);
-    this.notice(reply, `Opened ${launch.label} CLI.`);
+    this.notice(reply, t("Opened {0} CLI.", launch.label));
   }
 
   private watchGitChanges(): void {
@@ -1955,7 +2034,7 @@ export class WorkbenchController implements vscode.Disposable {
    * configuration or the next sync would silently revert it.
    */
   private async mirrorCloudPolicyToConfig(policy: CloudPolicy): Promise<void> {
-    const config = vscode.workspace.getConfiguration("multiagent");
+    const config = preferences();
     const target = vscode.ConfigurationTarget.Global;
     await Promise.all([
       config.update("cloud.autoCarryover", policy.enabled, target),
@@ -1986,13 +2065,12 @@ export class WorkbenchController implements vscode.Disposable {
   }
 
   private async mirrorLimitPolicyToConfig(policy: LimitPolicy): Promise<void> {
-    const config = vscode.workspace.getConfiguration("multiagent");
+    const config = preferences();
     const target = vscode.ConfigurationTarget.Global;
     const updates: Array<[string, unknown]> = [
       ["autoSwitchOnLimit", policy.auto_switch],
       ["switchBackOnRecovery", policy.switch_back],
       ["autoResumeOnLimitReset", policy.resume_with_earliest],
-      ["resumeWithEarliestAgent", policy.resume_with_earliest],
       ["unknownLimitRetrySeconds", policy.unknown_reset_retry_secs],
       ["fallbackPriority", normalizeAgentPriority(policy.agent_priority)],
       ...(["claude_code", "codex"] as const).flatMap((agent) => {
@@ -2006,14 +2084,14 @@ export class WorkbenchController implements vscode.Disposable {
     ];
     await Promise.all(updates.map(async ([key, value]) => {
       if (!config.inspect(key)) {
-        this.output.appendLine(`[workbench] skipped unavailable setting multiagent.${key}`);
+        this.output.appendLine(`[workbench] skipped unavailable setting octoaiInfinite.${key}`);
         return;
       }
       try {
         await config.update(key, value, target);
       } catch (err) {
         this.output.appendLine(
-          `[workbench] could not mirror multiagent.${key}: ${formatError(err)}`,
+          `[workbench] could not mirror octoaiInfinite.${key}: ${formatError(err)}`,
         );
       }
     }));
@@ -2022,7 +2100,7 @@ export class WorkbenchController implements vscode.Disposable {
   private async mirrorSandboxPolicyToConfig(
     policy: SandboxPolicy,
   ): Promise<void> {
-    const config = vscode.workspace.getConfiguration("multiagent");
+    const config = preferences();
     const target = vscode.ConfigurationTarget.Global;
     await Promise.all([
       config.update("defaultExecutionBackend", policy.default_backend, target),
@@ -2040,7 +2118,7 @@ export class WorkbenchController implements vscode.Disposable {
   private async mirrorLocalModelPolicyToConfig(
     policy: LocalModelPolicy,
   ): Promise<void> {
-    const config = vscode.workspace.getConfiguration("multiagent");
+    const config = preferences();
     const target = vscode.ConfigurationTarget.Global;
     await Promise.all([
       config.update("local.useFallback", policy.use_local_fallback, target),
@@ -2151,8 +2229,8 @@ export class WorkbenchController implements vscode.Disposable {
    */
   private async announceRefusal(refusal: AccountRefusal): Promise<void> {
     this.output.appendLine(`[workbench] ${refusal.agent} refused ${refusal.name}: ${refusal.message}`);
-    const signIn = "Sign in again";
-    const show = "Show accounts";
+    const signIn = t("Sign in again");
+    const show = t("Show accounts");
     const title = this.lastSnapshot?.threads.find((thread) => thread.id === refusal.threadId)?.title;
     const picked = await vscode.window.showWarningMessage(
       accountRefusalText(refusal, title),
@@ -2235,7 +2313,7 @@ export class WorkbenchController implements vscode.Disposable {
   private assertTrusted(): void {
     if (!vscode.workspace.isTrusted) {
       throw new Error(
-        "Trust this workspace before connecting folders or running agents.",
+        t("Trust this workspace before connecting folders or running agents."),
       );
     }
   }
@@ -2340,7 +2418,7 @@ function emptySnapshot(
         connected: false,
         host_name: null,
         device_id: "",
-        device_name: "This device",
+        device_name: t("This device"),
         devices: [],
         assignments: [],
         change_sets: [],
@@ -2412,7 +2490,7 @@ function resolveSubmittedRepoIds(
   const repoIds = Array.from(new Set(picked)).filter((id) => known.has(id));
   if (repos.length > 0 && repoIds.length === 0) {
     throw new Error(
-      "Choose a working folder before starting the agent.",
+      t("Choose a working folder before starting the agent."),
     );
   }
   return repoIds;
@@ -2431,15 +2509,16 @@ async function requiredGitRoot(folder: string): Promise<string> {
   } catch {
     // Use the actionable message below for non-repositories and inaccessible folders.
   }
-  throw new Error("That folder is not a Git repository. Choose a clone of the repository used by this session.");
+  throw new Error(t("That folder is not a Git repository. Choose a clone of the repository used by this session."));
 }
 
 function getDefaults(): WorkbenchDefaults {
-  const config = vscode.workspace.getConfiguration("multiagent");
+  const config = preferences();
   const agent = sanitizeAgent(config.get<string>("defaultAgent", "claude_code"));
   const profile = providerProfileFromConfig(config, agent);
   return {
     agent,
+    daemonPath: vscode.workspace.isTrusted ? config.get<string>("daemonPath", "") : "",
     permission: config.get<PermissionPolicy>(
       "defaultPermission",
       "workspace_write",
@@ -2458,13 +2537,7 @@ function getDefaults(): WorkbenchDefaults {
 }
 
 function getSettingsSnapshot() {
-  const config = vscode.workspace.getConfiguration("multiagent");
-  const autoResumeSetting = config.inspect<boolean>("autoResumeOnLimitReset");
-  const autoResumeIsExplicit = Boolean(
-    autoResumeSetting?.globalValue !== undefined ||
-      autoResumeSetting?.workspaceValue !== undefined ||
-      autoResumeSetting?.workspaceFolderValue !== undefined,
-  );
+  const config = preferences();
   return {
     defaultExecutionBackend: config.get<ExecutionBackend>(
       "defaultExecutionBackend",
@@ -2472,10 +2545,7 @@ function getSettingsSnapshot() {
     ),
     autoSwitchOnLimit: config.get<boolean>("autoSwitchOnLimit", true),
     switchBackOnRecovery: config.get<boolean>("switchBackOnRecovery", true),
-    resumeWithEarliestAgent:
-      autoResumeIsExplicit
-        ? config.get<boolean>("autoResumeOnLimitReset", true)
-        : config.get<boolean>("resumeWithEarliestAgent", true),
+    resumeWithEarliestAgent: config.get<boolean>("autoResumeOnLimitReset", true),
     unknownLimitRetrySeconds: config.get<number>(
       "unknownLimitRetrySeconds",
       600,
@@ -2529,22 +2599,18 @@ function getSettingsSnapshot() {
 }
 
 function providerProfileFromConfig(
-  config: vscode.WorkspaceConfiguration,
+  config: ReturnType<typeof preferences>,
   agent: AgentKind,
 ): { model: string | null; reasoning: string | null } {
   const prefix = agent === "codex" ? "codex" : "claude";
   return {
-    model:
-      explicitConfigString(config, `${prefix}.model`) ??
-      explicitConfigString(config, "defaultModel"),
-    reasoning:
-      explicitConfigString(config, `${prefix}.reasoning`) ??
-      explicitConfigString(config, "defaultReasoning"),
+    model: explicitConfigString(config, `${prefix}.model`),
+    reasoning: explicitConfigString(config, `${prefix}.reasoning`),
   };
 }
 
 function explicitConfigString(
-  config: vscode.WorkspaceConfiguration,
+  config: ReturnType<typeof preferences>,
   key: string,
 ): string | null {
   const inspected = config.inspect<string>(key);
@@ -2573,7 +2639,7 @@ function sanitizeAgent(value: string | null | undefined): AgentKind {
 function labelAgent(agent: AgentKind | null | undefined): string {
   if (agent === "codex") return "Codex";
   if (agent === "claude_code") return "Claude";
-  return "Agent";
+  return t("Agent");
 }
 
 function isSupportedAgent(
@@ -2639,7 +2705,7 @@ export function normalizeLimitPolicy(policy: LimitPolicy): LimitPolicy {
     return [{
       ...account,
       id,
-      label: label || (account.agent === "codex" ? "Codex account" : "Claude account"),
+      label: label || (account.agent === "codex" ? t("Codex account") : t("Claude account")),
       use_credits: account.agent === "codex" && account.use_credits === true,
       auth_mode: account.auth_mode === "system" ? "system" as const : account.agent === "codex" ? "isolated_cli" as const : account.auth_mode,
     }];
@@ -2720,26 +2786,30 @@ function formatError(err: unknown): string {
 export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`no answer within ${Math.round(ms / 1000)} s`)), ms);
+    timer = setTimeout(() => reject(new Error(t("no answer within {0} s", Math.round(ms / 1000)))), ms);
   });
   return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
 }
 
 export function friendlyError(err: unknown): string {
   const message = formatError(err).trim();
-  if (/multiagent\.(?:claude|codex)\.[\w.-]+.*(?:configuration|available|registered|unknown)/i.test(message)) {
-    return "Provider settings are still loading. Reload the window, then try again.";
+  if (message.includes("The running task changed. Permissions were not applied.")) return t("The running task changed. Permissions were not applied.");
+  if (message.includes("The provider did not confirm the permission change.")) return t("The provider did not confirm the permission change. Check the chat status.");
+  if (message.includes("The model is still starting.")) return t("The model is still starting. Try changing permissions again shortly.");
+  if (message.includes("unsupported request") && message.includes("change_turn_permission")) return t("Reload all VS Code windows to update the permissions service.");
+  if (/(?:multiagent|octoaiInfinite)\.(?:claude|codex)\.[\w.-]+.*(?:configuration|available|registered|unknown)/i.test(message)) {
+    return t("Provider settings are still loading. Reload the window, then try again.");
   }
   if (/every enabled .* account is unauthenticated or usage-limited/i.test(message)) {
-    return "No ready account is available yet. Finish sign-in or wait for the earliest limit reset.";
+    return t("No ready account is available yet. Finish sign-in or wait for the earliest limit reset.");
   }
   if (/provider account was not found/i.test(message)) {
-    return "That account changed before the action completed. Refresh and try again.";
+    return t("That account changed before the action completed. Refresh and try again.");
   }
   if (/timed?\s*out|deadline/i.test(message)) {
-    return "That took longer than expected. Check the task status before trying again.";
+    return t("That took longer than expected. Check the task status before trying again.");
   }
-  return message || "Something went wrong. Try again.";
+  return message || t("Something went wrong. Try again.");
 }
 
 export function isPowerShell(shell: string | undefined): boolean {

@@ -1,3 +1,5 @@
+import { useLanguage } from "./language";
+import { t } from "../../src/i18n";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { ActionMenu, MenuItem, MenuLabel } from "./controls";
 import { Icon } from "./icons";
@@ -36,7 +38,7 @@ export function promptPosition(rows: Row[], top: number, atEnd: boolean) {
 
 function messageText(row: HTMLElement) {
   // Read only displayed text, excluding actions and attachment payloads.
-  return row.querySelector<HTMLElement>(".msg-body")?.innerText.trim().replace(/\s+/g, " ") || "Attachment";
+  return row.querySelector<HTMLElement>(".msg-body")?.innerText.trim().replace(/\s+/g, " ") || t("Attachment");
 }
 
 function PromptList({ rows, current, onPick }: {
@@ -58,10 +60,10 @@ function PromptList({ rows, current, onPick }: {
     return () => cancelAnimationFrame(frame);
   }, [search]);
   return <>
-    <MenuLabel>Your messages</MenuLabel>
+    <MenuLabel>{t("Your messages")}</MenuLabel>
     {rows.length >= 10 && <div className="choice-search">
       <Icon name="search" />
-      <input autoFocus placeholder="Search your messages" aria-label="Search your messages" value={query}
+      <input autoFocus placeholder={t("Search your messages")} aria-label={t("Search your messages")} value={query}
         onChange={event => setQuery(event.target.value)} onKeyDown={event => {
           if (event.key === "Escape" || event.key === "Tab") return;
           event.stopPropagation();
@@ -85,7 +87,7 @@ function PromptList({ rows, current, onPick }: {
             {text.slice(hit + search.length, start + 120)}</span>
         </MenuItem>;
       })}
-      {!matches.length && <p className="menu-empty">No matching messages</p>}
+      {!matches.length && <p className="menu-empty">{t("No matching messages")}</p>}
     </div>
   </>;
 }
@@ -112,6 +114,7 @@ const initial = {
 };
 
 export const PromptNavigation = memo(function PromptNavigation({ transcript, follow, hasEarlier, loadingEarlier, onEarlier }: Props) {
+  useLanguage();
   const [view, setView] = useState(initial);
   const [menu, setMenu] = useState(false);
   const target = useRef<HTMLElement | null>(null);
@@ -234,32 +237,32 @@ export const PromptNavigation = memo(function PromptNavigation({ transcript, fol
   const previous = rows[current - 1];
   const next = rows[current + 1];
   const up = previous ?? pinned;
-  const upLabel = !previous && pinned ? "Show full message" :
-    !previous && hasEarlier ? "Load earlier messages" : "Previous message from you";
-  const label = "Your messages";
+  const upLabel = !previous && pinned ? t("Show full message") :
+    !previous && hasEarlier ? t("Load earlier messages") : t("Previous message from you");
+  const label = t("Your messages");
   const count = rows.length > 99 ? String(current + 1) : (current + 1) + "/" + rows.length;
   return <>
     {pinned && <div className="prompt-pin" style={{ height: PIN_HEIGHT, right: view.scrollbar, transform: "translateY(" + view.shift + "px)" }}>
-      <button type="button" title="Show full message" onClick={() => go(pinned)}>
+      <button type="button" title={t("Show full message")} onClick={() => go(pinned)}>
         <span>{view.text}</span><Icon name="up" />
       </button>
     </div>}
     {view.overflow && (rows.length > 1 || pinned || hasEarlier || view.compact && view.latest) &&
-      <nav className="prompt-nav" aria-label="Message navigation">
+      <nav className="prompt-nav" aria-label={t("Message navigation")}>
         <button type="button" title={upLabel} aria-label={upLabel} disabled={!up && (!hasEarlier || loadingEarlier)}
           onClick={() => up ? go(up) : void older()}><Icon name="up" /></button>
         {rows.length > 0 && <ActionMenu label={label} side="left" className="prompt-menu" open={menu} onOpenChange={setMenu}
           trigger={<button type="button" className="prompt-count" title={label + " · " + (current + 1) + " / " + rows.length}
-            aria-label={label + ", " + (current + 1) + " of " + rows.length}>{count}</button>}>
+            aria-label={label + ", " + (current + 1) + t(" of ") + rows.length}>{count}</button>}>
           {menu && <PromptList rows={rows} current={current} onPick={go} />}
-          {hasEarlier && <MenuItem disabled={loadingEarlier} onSelect={() => void older()}>Load earlier messages</MenuItem>}
+          {hasEarlier && <MenuItem disabled={loadingEarlier} onSelect={() => void older()}>{t("Load earlier messages")}</MenuItem>}
         </ActionMenu>}
         {view.compact && view.latest && !next
-          ? <button type="button" title="Latest messages" aria-label="Latest messages" onClick={latest}><Icon name="latest" /></button>
-          : <button type="button" title="Next message from you" aria-label="Next message from you" disabled={!next}
+          ? <button type="button" title={t("Latest messages")} aria-label={t("Latest messages")} onClick={latest}><Icon name="latest" /></button>
+          : <button type="button" title={t("Next message from you")} aria-label={t("Next message from you")} disabled={!next}
               onClick={() => next && go(next)}><Icon name="down" /></button>}
       </nav>}
-    {view.latest && !view.compact && <button type="button" className="jump-to-latest" title="Latest messages" aria-label="Latest messages" onClick={latest}>
+    {view.latest && !view.compact && <button type="button" className="jump-to-latest" title={t("Latest messages")} aria-label={t("Latest messages")} onClick={latest}>
       <Icon name="latest" />
     </button>}
   </>;

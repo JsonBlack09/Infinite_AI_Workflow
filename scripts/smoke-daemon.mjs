@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { currentTarget } from "./daemon-targets.mjs";
 
 // Exercises the packaged binary and TypeScript wire client in disposable storage.
-// No model turns, login changes, or writes to the user's OctoAI-Infinite data.
+// No model turns, login changes, or writes to the user's Infinite AI Workflow data.
 const require = createRequire(import.meta.url);
 const { DaemonClient } = require("../out/node/daemonClient.js");
 const dataDir = await mkdtemp(path.join(os.tmpdir(), "octoai-infinite-daemon-smoke-"));

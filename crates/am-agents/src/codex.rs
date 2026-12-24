@@ -3,7 +3,7 @@
 //! Drives `codex exec --json` in the task worktree using the user's existing
 //! Codex/ChatGPT login. The Codex exec JSONL stream is already normalized by the
 //! CLI into thread/item lifecycle events; this adapter maps those events into
-//! OctoAI-Infinite's provider-independent [`NormalizedEvent`] model.
+//! Infinite AI Workflow's provider-independent [`NormalizedEvent`] model.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -56,11 +56,12 @@ impl CodexAdapter {
             match crate::codex_app_server::launch(spec.clone(), resume.clone(), approver).await {
                 Ok(handle) => return Ok(handle),
                 Err(err) => {
-                    if spec
-                        .policy
-                        .as_ref()
-                        .and_then(|policy| policy.task_budget.as_ref())
-                        .is_some_and(|budget| !budget.is_unlimited())
+                    if resume.as_ref().is_some_and(|prior| prior.require_resume)
+                        || spec
+                            .policy
+                            .as_ref()
+                            .and_then(|policy| policy.task_budget.as_ref())
+                            .is_some_and(|budget| !budget.is_unlimited())
                     {
                         return Err(AgentError::Other(err.into_message()));
                     }
@@ -251,7 +252,7 @@ fn build_args(spec: &SessionSpec, resume: Option<&SessionRef>) -> Vec<String> {
     args
 }
 
-/// Append Codex CLI `-c` overrides for OctoAI-Infinite's effective tool policy.
+/// Append Codex CLI `-c` overrides for Infinite AI Workflow's effective tool policy.
 ///
 /// Both `codex exec` and `codex app-server` accept the same config override
 /// syntax. Keeping this translation shared is important: host runs normally use
@@ -353,7 +354,7 @@ fn push_local_model_args(args: &mut Vec<String>, local: &LocalModelRuntime) {
         args.push("-c".into());
         args.push(format!(
             "model_providers.{LOCAL_PROVIDER_ID}.name={}",
-            toml_string("OctoAI-Infinite Local")
+            toml_string("Infinite AI Workflow Local")
         ));
         args.push("-c".into());
         args.push(format!(
@@ -1142,6 +1143,7 @@ mod tests {
             build_args(
                 &spec,
                 Some(&SessionRef {
+                    require_resume: false,
                     agent_session_id: "thread-123".into(),
                     fallback_context: None,
                 })

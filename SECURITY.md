@@ -1,6 +1,6 @@
 # Security Policy
 
-OctoAI-Infinite runs coding-agent CLIs, Git commands, and a local daemon against the
+Infinite AI Workflow runs coding-agent CLIs, Git commands, and a local daemon against the
 workspace you select. That is intentional local execution, so only use it with
 repositories and agent instructions you trust. Review a workspace's trust
 status before starting a session, and do not give an agent access to a
@@ -12,7 +12,7 @@ Please do not open a public issue for a suspected security vulnerability. Use
 GitHub's private vulnerability reporting or a private contact with the
 repository owner. Include:
 
-- The affected OctoAI-Infinite version or commit.
+- The affected Infinite AI Workflow version or commit.
 - Your operating system, VS Code version, and workspace type.
 - A minimal reproduction and the security impact.
 - Relevant logs with tokens, credentials, private source, and personal data
@@ -27,7 +27,7 @@ immediately, then report the incident with the smallest useful reproduction.
 
 ## Data and credentials
 
-OctoAI-Infinite keeps its daemon state in VS Code's extension storage. Provider
+Infinite AI Workflow keeps its daemon state in VS Code's extension storage. Provider
 authentication is handled through the configured agent or VS Code's
 authentication facilities; do not paste credentials into prompts, issues, or
 logs. The daemon's local transport is authenticated, but it is not a security

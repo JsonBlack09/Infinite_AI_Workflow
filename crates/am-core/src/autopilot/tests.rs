@@ -6,8 +6,11 @@ fn config() -> AutopilotConfig {
     AutopilotConfig {
         enabled: true,
         skip_questions: true,
+        approval_mode: ApprovalMode::Ask,
         follow_up: true,
         strategy: AutopilotStrategy::UntilDone,
+        on_blocked: HelpAction::Continue,
+        help_prompt: Some("finish the independent steps".into()),
         skip_prompt: "choose independently".into(),
         continue_prompt: "work on the original goal".into(),
         change_prompt: "try another method".into(),
@@ -134,6 +137,203 @@ async fn setup(cfg: AutopilotConfig) -> (Pool, AgentThread) {
     let chat = pool.chat().await;
     pool.core.set_autopilot(&chat.id, cfg, false).await.unwrap();
     (pool, chat)
+}
+
+#[tokio::test]
+async fn permission_only_mode_rechecks_pending_and_future_requests() {
+    use crate::approvals::ApprovalScope;
+    use am_agents::{ApprovalAsk, ApprovalDecision, ApprovalKind};
+    let (pool, chat) = setup(config()).await;
+    let start_request = || {
+        let core = pool.core.clone();
+        let scope = ApprovalScope {
+            thread_id: Some(chat.id.clone()),
+            session_id: Some("example-turn".into()),
+            ..Default::default()
+        };
+        let ask = ApprovalAsk {
+            kind: ApprovalKind::Command,
+            tool_name: "command".into(),
+            command: Some(vec!["example".into()]),
+            cwd: None,
+            input: json!({}),
+            reason: None,
+        };
+        tokio::spawn(async move { core.request_approval(scope, AgentKind::Codex, ask).await })
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let pending = start_request();
+        while pool.core.list_pending_approvals().await.is_empty() {
+            tokio::task::yield_now().await;
+        }
+        let mut cfg = config();
+        cfg.skip_questions = false;
+        cfg.follow_up = false;
+        cfg.approval_mode = ApprovalMode::ReadEdit;
+        pool.core
+            .set_autopilot(&chat.id, cfg.clone(), false)
+            .await
+            .unwrap();
+        assert_eq!(pool.core.list_pending_approvals().await.len(), 1);
+        cfg.approval_mode = ApprovalMode::Deny;
+        pool.core.set_autopilot(&chat.id, cfg, false).await.unwrap();
+        assert_eq!(pending.await.unwrap(), ApprovalDecision::Deny);
+        assert_eq!(start_request().await.unwrap(), ApprovalDecision::Deny);
+        assert!(pool.core.list_pending_approvals().await.is_empty());
+    })
+    .await
+    .unwrap();
+}
+
+#[test]
+fn older_chats_retry_help_requests_in_every_strategy_and_respect_limits() {
+    let mut old = json!(config());
+    old.as_object_mut().unwrap().remove("on_blocked");
+    old.as_object_mut().unwrap().remove("help_prompt");
+    let legacy: AutopilotConfig = serde_json::from_value(old).unwrap();
+    assert_eq!(legacy.on_blocked, HelpAction::Continue);
+    for strategy in [Strategy::Always, Strategy::Smart, Strategy::UntilDone] {
+        let mut p = Autopilot::new(AutopilotConfig {
+            strategy,
+            max_runs: Some(1),
+            skip_questions: false,
+            ..legacy.clone()
+        });
+        p.decide(&[], Some("BLOCKED"), false);
+        assert!(p.config.enabled && p.due());
+        assert_eq!(p.begin(false).unwrap().1, DEFAULT_HELP_PROMPT);
+        p.decide(&[], Some("BLOCKED"), false);
+        assert_eq!(p.phase, "limit");
+        assert!(!p.config.enabled);
+    }
+    let mut p = Autopilot::new(AutopilotConfig {
+        follow_up: false,
+        ..config()
+    });
+    p.decide(&[], Some("BLOCKED"), false);
+    assert!(p.config.enabled && p.due_at.is_none());
+    let mut invalid = config();
+    invalid.help_prompt = Some("  ".into());
+    assert!(invalid.validate().is_err());
+}
+
+#[tokio::test]
+async fn repeated_help_requests_use_their_own_prompt_and_wait_without_disabling() {
+    let (pool, chat) = setup(config()).await;
+    for question in [
+        "Need input",
+        "Please clarify",
+        "Still waiting",
+        "Can you help?",
+    ] {
+        pool.codex
+            .next_run_reports(vec![text(&format!("{question}\n[[OCTOAI:BLOCKED]]"))]);
+    }
+    pool.send(&chat, Some("build report")).await.unwrap();
+    for _ in 0..3 {
+        pool.settled(&chat, TaskStatus::Review).await;
+        pool.core.run_autopilots().await.unwrap();
+    }
+    let pending = pool.settled(&chat, TaskStatus::Review).await;
+    assert!(pending.active_request_id.is_some());
+    pool.core.run_autopilots().await.unwrap();
+    let runs = pool.codex.started();
+    assert_eq!(runs.len(), 4);
+    assert!(runs[1].prompt.contains("finish the independent steps"));
+    assert!(runs[3].prompt.contains("try another method"));
+    let state = pool.core.autopilot(&chat.id).await.unwrap().unwrap();
+    assert_eq!((state.runs, state.stalls), (3, 3));
+    assert!(state.waiting_for_help() && state.config.enabled && state.due_at.is_none());
+    let events = pool.core.list_thread_events(&chat.id).await.unwrap();
+    assert_eq!(events.iter().filter(|e| e.role == "user").count(), 1);
+    assert!(!format!("{events:?}").contains("[[OCTOAI:"));
+    pool.codex
+        .next_run_reports(vec![text("Next step\n[[OCTOAI:CONTINUE]]")]);
+    pool.send(&chat, Some("Use the sample file")).await.unwrap();
+    pool.settled(&chat, TaskStatus::Review).await;
+    let resumed = pool.core.autopilot(&chat.id).await.unwrap().unwrap();
+    assert_eq!(resumed.stalls, 0);
+    assert!(resumed.due());
+}
+
+#[tokio::test]
+async fn changing_help_action_replaces_the_pending_timer_and_preserves_the_queue() {
+    use crate::agent_thread::queue::{Delivery, QueueAction};
+    let (pool, chat) = setup(config()).await;
+    let id = &chat.id;
+    pool.codex
+        .next_run_reports(vec![text("Missing file\n[[OCTOAI:BLOCKED]]")]);
+    pool.send(&chat, Some("first")).await.unwrap();
+    pool.settled(&chat, TaskStatus::Review).await;
+    let wait = AutopilotConfig {
+        on_blocked: HelpAction::Wait,
+        ..config()
+    };
+    pool.core
+        .set_autopilot(id, wait.clone(), false)
+        .await
+        .unwrap();
+    let p = pool.core.autopilot(id).await.unwrap().unwrap();
+    assert!(p.config.enabled && p.waiting_for_help() && p.due_at.is_none());
+    pool.core
+        .change_chat_queue(
+            id,
+            None,
+            QueueAction::Submit {
+                delivery: Delivery::AfterTask,
+                message: "next task".into(),
+                client_message_id: "queued".into(),
+                turn: None,
+                agent: AgentKind::Codex,
+                permission: am_agents::PermissionPolicy::ReadOnly,
+            },
+        )
+        .await
+        .unwrap();
+    pool.core.run_autopilots().await.unwrap();
+    pool.core.run_chat_queues().await.unwrap();
+    assert_eq!(pool.codex.started().len(), 1);
+    let queue = pool.core.chat_queue(id).await.unwrap();
+    assert!(!queue.paused && !queue.ready);
+    pool.core.set_autopilot(id, config(), false).await.unwrap();
+    pool.codex
+        .next_run_reports(vec![text("Finished\n[[OCTOAI:DONE]]")]);
+    pool.core.run_autopilots().await.unwrap();
+    pool.settled(&chat, TaskStatus::Review).await;
+    assert!(pool.codex.started()[1]
+        .prompt
+        .contains("finish the independent steps"));
+    pool.core.run_chat_queues().await.unwrap();
+    pool.settled(&chat, TaskStatus::Review).await;
+    assert!(pool.codex.started()[2].prompt.contains("next task"));
+}
+
+#[tokio::test]
+async fn wait_for_help_sends_nothing_until_continue_now() {
+    let cfg = AutopilotConfig {
+        on_blocked: HelpAction::Wait,
+        ..config()
+    };
+    let (pool, chat) = setup(cfg.clone()).await;
+    pool.codex
+        .next_run_reports(vec![text("Missing file\n[[OCTOAI:BLOCKED]]")]);
+    pool.send(&chat, Some("first")).await.unwrap();
+    let pending = pool.settled(&chat, TaskStatus::Review).await;
+    assert!(pending.active_request_id.is_some());
+    pool.core.run_autopilots().await.unwrap();
+    let state = pool.core.autopilot(&chat.id).await.unwrap().unwrap();
+    assert_eq!(state.runs, 0);
+    assert!(state.config.enabled && state.waiting_for_help());
+    assert_eq!(pool.codex.started().len(), 1);
+    pool.core.set_autopilot(&chat.id, cfg, true).await.unwrap();
+    pool.codex
+        .next_run_reports(vec![text("Finished\n[[OCTOAI:DONE]]")]);
+    pool.core.run_autopilots().await.unwrap();
+    pool.settled(&chat, TaskStatus::Review).await;
+    assert_eq!(pool.codex.started().len(), 2);
+    assert!(pool.codex.started()[1]
+        .prompt
+        .contains("work on the original goal"));
 }
 #[tokio::test]
 async fn cancelling_a_countdown_holds_the_following_task_for_review() {

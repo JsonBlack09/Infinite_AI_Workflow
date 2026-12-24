@@ -321,7 +321,7 @@ impl AppCore {
         ) || self
             .autopilot(thread)
             .await?
-            .is_some_and(|p| p.due_at.is_some());
+            .is_some_and(|p| p.due_at.is_some() || p.waiting_for_help());
         let blocked = self.queue_blocked(thread).await;
         let agent = t
             .active_agent
@@ -839,7 +839,7 @@ impl AppCore {
             if p.config.enabled && !p.config.active() {
                 return Err(CoreError::NeedsUser("Autopilot deadline reached.".into()));
             }
-            if p.due_at.is_some() {
+            if p.due_at.is_some() || p.waiting_for_help() {
                 return Ok(());
             }
         }

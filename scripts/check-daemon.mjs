@@ -57,7 +57,11 @@ try {
 function requiredDaemonMarkers() {
   return [
     "list_autopilots",
+    "on_blocked",
+    "approval_mode",
+    "help_prompt",
     "change_chat_queue",
+    "change_turn_permission",
     "get_chat_queue",
     // Both sides must agree on the data directory variable. Older daemons
     // could otherwise silently create an empty store in the home directory.

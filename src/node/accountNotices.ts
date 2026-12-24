@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { AgentKind, AppEvent, ProviderAccountStatus } from "./types";
 
 /** An account that its provider refused, and what happens to the work it did. */
@@ -45,27 +46,27 @@ export function stoppedChat(event: AppEvent): { threadId: string; reason: string
 }
 
 export function stoppedChatText(reason: string, chatTitle?: string): string {
-  return `${chatName(chatTitle)} has stopped and waits for you. ${shorten(reason)}`;
+  return t("{0} has stopped and waits for you. {1}", chatName(chatTitle), shorten(reason));
 }
 
-const chatName = (title?: string) => (title ? `“${title}”` : "The chat");
+const chatName = (title?: string) => (title ? `“${title}”` : t("The chat"));
 
 export function accountRefusalText(refusal: AccountRefusal, chatTitle?: string): string {
   const provider = providerName(refusal.agent);
   const chat = chatName(chatTitle);
   const idle = refusal.threadId === null;
   if (refusal.reason === "sign_in") {
-    const waits = idle ? "Sign in again to use the account." : `${chat} waits until you sign in again.`;
-    return `The ${provider} sign-in of ${refusal.name} was revoked. ${refusal.next ? continues(chat, refusal) : waits}`;
+    const waits = idle ? t("Sign in again to use the account.") : t("{0} waits until you sign in again.", chat);
+    return t("The {0} sign-in of {1} was revoked. {2}", provider, refusal.name, refusal.next ? continues(chat, refusal) : waits);
   }
-  const waits = idle ? "OctoAI-Infinite uses other accounts for now." : `${chat} waits for another account.`;
-  return `${provider} refused ${refusal.name}: ${shorten(refusal.message)} ${refusal.next ? continues(chat, refusal) : waits}`;
+  const waits = idle ? t("Infinite AI Workflow uses other accounts for now.") : t("{0} waits for another account.", chat);
+  return t("{0} refused {1}: {2} {3}", provider, refusal.name, shorten(refusal.message), refusal.next ? continues(chat, refusal) : waits);
 }
 
 function continues(chat: string, refusal: AccountRefusal): string {
   const next = refusal.next!;
-  const provider = next.agent === refusal.agent ? "" : ` in ${providerName(next.agent)}`;
-  return `${chat} continues${provider} with ${next.name}.`;
+  const provider = next.agent === refusal.agent ? "" : t(" in {0}", providerName(next.agent));
+  return t("{0} continues{1} with {2}.", chat, provider, next.name);
 }
 
 function shorten(message: string): string {
@@ -74,7 +75,7 @@ function shorten(message: string): string {
   return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
-/** The number on the OctoAI-Infinite icon: accounts that work again only after a new sign-in. */
+/** The number on the Infinite AI Workflow icon: accounts that work again only after a new sign-in. */
 export function signInBadge(accounts: ProviderAccountStatus[]): { value: number; tooltip: string } | undefined {
   const waiting = accounts.filter((account) => account.enabled && account.problem?.kind === "sign_in");
   if (!waiting.length) return undefined;
@@ -82,7 +83,7 @@ export function signInBadge(accounts: ProviderAccountStatus[]): { value: number;
     value: waiting.length,
     tooltip:
       waiting.length === 1
-        ? `${waiting[0].email || waiting[0].label} needs a new sign-in`
-        : `${waiting.length} accounts need a new sign-in`,
+        ? t("{0} needs a new sign-in", waiting[0].email || waiting[0].label)
+        : t("{0} accounts need a new sign-in", waiting.length),
   };
 }

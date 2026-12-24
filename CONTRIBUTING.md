@@ -1,6 +1,6 @@
-# Contributing to OctoAI-Infinite
+# Contributing to Infinite AI Workflow
 
-Before starting a large feature, [open an issue](https://github.com/JsonBlack09/OctoAI-Infinite/issues) to discuss the approach.
+Before starting a large feature, [open an issue](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues) to discuss the approach.
 
 ## Development setup
 

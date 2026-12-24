@@ -16,7 +16,9 @@ use am_proto::{new_id, now, AgentKind, AppEvent, ApprovalRequest, ApprovalResolu
 use serde_json::json;
 use tokio::sync::{oneshot, Mutex};
 
-use crate::{AppCore, CoreError};
+use crate::{AppCore, ApprovalMode, AutopilotConfig, CoreError};
+
+mod policy;
 
 /// Run context attached to every approval so the UI can route the prompt to the
 /// right task/thread/node. Core-internal; the wire-facing shape is
@@ -145,6 +147,12 @@ impl AppCore {
             .await;
         self.events
             .publish(AppEvent::ApprovalRequested(request.clone()));
+        if let (Some(id), Some(_)) = (&request.thread_id, &request.session_id) {
+            let _guard = self.sessions.lock_start(id).await;
+            if let Ok(Some(pilot)) = self.autopilot(id).await {
+                self.apply_pilot_approvals(id, &pilot.config).await;
+            }
+        }
 
         match tokio::time::timeout(APPROVAL_TIMEOUT, rx).await {
             // `resolve_approval` already published the resolution + activity.
@@ -166,6 +174,54 @@ impl AppCore {
                     .await;
                 }
                 ApprovalDecision::Deny
+            }
+        }
+    }
+
+    pub(crate) async fn apply_pilot_approvals(&self, id: &str, config: &AutopilotConfig) {
+        if !config.active() || config.approval_mode == ApprovalMode::Ask {
+            return;
+        }
+        let requests: Vec<_> = self
+            .approvals
+            .lock()
+            .await
+            .values()
+            .filter(|p| {
+                p.request.thread_id.as_deref() == Some(id) && p.request.session_id.is_some()
+            })
+            .map(|p| p.request.clone())
+            .collect();
+        if requests.is_empty() {
+            return;
+        }
+        let roots: Vec<_> = self
+            .list_thread_repos(id)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|repo| repo.worktree_path)
+            .map(std::path::PathBuf::from)
+            .collect();
+        for request in requests {
+            let Some(turn) = request.session_id.as_deref() else {
+                continue;
+            };
+            let Some(decision) = policy::decide(&request, &roots, config.approval_mode) else {
+                continue;
+            };
+            if config.active() && self.resolve_approval(&request.id, decision).await.is_ok() {
+                self.pilot_event(
+                    id,
+                    turn,
+                    if decision.is_allow() {
+                        "approved"
+                    } else {
+                        "denied"
+                    },
+                    &request.tool_name,
+                )
+                .await;
             }
         }
     }

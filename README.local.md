@@ -1,24 +1,58 @@
-# OctoAI-Infinite
+# Infinite AI Workflow
 
-Run **Codex** and **Claude Code** in VS Code. Organize local sessions, review
-file changes and keep a task in the same editor tab when another account
-takes over. You can start with one signed-in provider.
+**Any AI. Hit a limit? Auto-switch.**
 
-By **JsonBlack Oleg Y.** · [Source and documentation](https://github.com/JsonBlack09/OctoAI-Infinite)
-· [По-русски](https://github.com/JsonBlack09/OctoAI-Infinite/blob/main/README.ru.md)
-· [MIT license](https://github.com/JsonBlack09/OctoAI-Infinite/blob/main/LICENSE)
+Chat with local and cloud models in VS Code. Turn on **Auto-switch accounts**
+for Codex or Claude Code. When one account reaches its limit, Infinite AI
+Workflow can switch to another available account and continue the task in
+the same tab. If all accounts are at their limits, the task can wait for
+the next reset. Provider limits and charges still apply.
+
+Open a tab for each task, search your conversations and review changes
+alongside the code. Choose a connection in **Settings → Providers**.
+
+By **JsonBlack Oleg Y.** · [GitHub repository](https://github.com/JsonBlack09/Infinite_AI_Workflow)
+· [MIT license](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE)
+· [Donate via Tribute](https://web.tribute.tg/d/Xmp)
+
+**Help us find bugs.** Try Infinite AI Workflow in your day-to-day work.
+If something goes wrong, [report it in GitHub Issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues).
+Include the steps to reproduce it, what you expected and what happened instead.
+Remove private code and credentials before posting.
 
 ## Open your first chat
 
-1. Open a trusted workspace and sign in to Claude Code or Codex.
-2. Select the octopus in the Activity Bar. Choose **New session** to use
-   the current workspace or **Local** to pick any folder for a new tab.
-   Empty folders work without Git.
-3. Choose a permission level. With write access to one folder, your agent
-   edits files directly in that folder.
-4. Send a request. In a Git checkout, review changes with `/diff`.
+1. Open a trusted workspace and select the Infinite AI Workflow icon in the Activity Bar.
+2. Open **☰ → Open Settings → Providers** and choose a connection below.
+3. Select **New chat** or **Save and start chat**.
 
-During a local task, **Enter** sends now and **Alt+Enter** queues a request.
+| What you want to do | What to connect | How it works |
+| --- | --- | --- |
+| Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
+| Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
+| Run a coding task with a queue and account switching | Codex CLI or Claude Code | Choose a folder, model and access level. Review diffs, set a budget and optionally continue with another account when you reach a limit. |
+
+Text chats work without Codex or Claude Code. For a custom API, choose
+OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.
+Check the endpoint before entering a key. Provider charges may apply.
+
+For Codex or Claude Code, use the folder button beside **New session**
+to pick a working folder. Empty folders work without Git. With write access
+to one folder, the agent edits that folder directly. Review Git changes
+with `/diff`.
+
+**Local** and **Cloud** switch the chat list. Use **Cloud → New session**
+or **Settings → Providers**. Under **Sign in with an account**, connect
+Google Antigravity, Mistral Vibe or Kimi Code through their installed
+ACP programs. Use OpenRouter, Hugging Face or an available VS Code model
+for a text chat. **Local models** finds Ollama and LM Studio.
+Under **API**, review the endpoint before entering its key.
+Keys stay in VS Code SecretStorage. API chats are saved locally and have
+no access to files or commands. Localhost connections appear in **Local**.
+With a compatible signed-in Claude Code extension, refresh its cloud history
+to read available conversations inside Infinite AI Workflow.
+
+In a Codex or Claude Code task, **Enter** sends now and **Alt+Enter** queues a request.
 Turn **Queue** on to swap the shortcuts. Edit, reorder, pause or delete
 pending messages above the composer. They start one at a time after the
 current task finishes. Stop pauses the list.
@@ -26,11 +60,20 @@ Structured questions from local Codex and Claude Code appear above the
 composer. Choose an option or type an answer and select **Continue**.
 The sidebar shows a **?** beside chats waiting for your answer.
 
-Use **Autopilot** below the composer to skip questions, continue after
-replies, or do both. The gear opens editable prompts, profiles, optional
-run and time limits and repeat detection. **Night** defaults to 08:00
+In project agent chats, **Autopilot** follows built-in rules and your settings to send messages to
+the model you selected. It uses no additional AI models. It can answer
+question forms with your instructions, request another step after replies,
+or do both. Hover over **Autopilot** to see what **CONTINUE**, **DONE** and
+**BLOCKED** mean at the end of a reply. A separate section explains question
+forms and permission requests. For **BLOCKED**, choose **Continue without me** (the
+default) or **Wait for my reply**. Both keep Autopilot enabled.
+Open the gear below the composer to edit the
+messages, profiles and limits. Hover over **?** or focus it with Tab for
+help. Click to keep the hint open. **Night** defaults to 08:00
 local time and prevents idle sleep on Windows. Automatic turns consume
-provider quota. Tool approvals and budgets still apply. **Stop** cancels
+provider quota. **Permission requests** defaults to **Ask me**. You can
+decline requests or approve verified reads and edits of existing project files.
+The rule also applies to pending requests. **Stop** cancels
 pending runs and disables Autopilot for the chat.
 
 Click the pinned request at the top of a long reply to see it in full.
@@ -45,12 +88,11 @@ also copy the full path, show the file in its folder or open HTML in the browser
 
 ## Find and organize sessions
 
-**Account & Usage** shows the selected chat's account. Below **Email**, the
+**Account & usage** shows the selected chat's account. Below the account name, the
 bars show the remaining five-hour and weekly quotas and their reset times
-when reported. Choose **View details** to compare and manage accounts.
-**Continuous work** estimates how long the current workload can continue
-before a pause. **Pause** and **Work** show the expected wait and the next
-stretch of work. Expand the confidence row for local times, active chats
+when reported. Choose **All accounts** to compare and manage accounts.
+The forecast shows time until a quota pause and the expected wait.
+Expand it for the next stretch of work, local times, active chats
 and consumption rates. The forecast updates when new
 accounts report their limits. Expand **At limit** in the account menu
 to see which accounts will be ready first. The estimate includes other
@@ -59,6 +101,9 @@ The first estimate needs 10 minutes of active measurements and a quota
 change. The extension keeps up to 14 days of local usage statistics and
 checks its predictions against later readings. After enough checks, a
 range shows how much forecast errors can affect the result.
+
+Changing access during a local Codex or Claude Code task interrupts the
+current step and automatically resumes the same chat with the new permissions.
 
 In **Session Manager**, select **Active** to see running and waiting sessions.
 Use the filter menu to find drafts, approvals, finished sessions or failures.
@@ -103,8 +148,37 @@ task on that account.
 ## Extension ID and storage
 
 This build uses the extension ID `Darklight.octoai-infinite`. Search for
-`@ext:Darklight.octoai-infinite` in Settings. Commands and settings still use
-the `multiagent.*` prefix. When upgrading from 0.7.x, finish active tasks,
-disable or uninstall the previous extension and restart all VS Code windows.
+`@ext:Darklight.octoai-infinite` in Settings. Commands and settings use the
+`octoaiInfinite.*` prefix. Saved preferences are still recognized. When upgrading from 0.7.x, finish active tasks,
+disable the previous extension and restart all VS Code windows.
+Keep it installed while its data directory is in use.
 Leave the previous data directory in place for chat history and account profiles.
 Installing the VSIX alone does not import accounts or chats.
+
+## Settings and language
+
+Use **☰ → Open Settings** next to Autopilot. The Command Palette opens the same
+dialog.
+
+English is the default. Click the globe beside the composer to open the
+list of 36 language options, or go to **Settings → General → Interface language**.
+Choose **Follow VS Code** to match the editor. Changes apply immediately
+to open chats and the sidebar. The Command Palette and VS Code settings
+always use the editor’s language.
+
+## Transfer accounts and settings
+
+In a trusted workspace, choose **☰ → Export Accounts and Settings…** beside
+**Autopilot**. Select individual accounts, model defaults, switching rules
+and saved Autopilot profiles in the dialog. Choose a password-
+protected `.octoai` file or readable JSON. Account labels and saved prompts
+may contain private information. Keep the password separately.
+
+On the other device, choose **Import Accounts and Settings…** to review
+changes. Existing accounts keep their settings and order. New Autopilot
+profiles start disabled. JSON from 0.9.1 still works. Use **Manage Accounts**
+to sign in. The file excludes credentials and chats.
+
+Use **⋯ → Export Chat…** on a chat row to save one part or the entire
+conversation as Markdown or JSON. The export includes attachment names
+and omits the files themselves and tool logs.

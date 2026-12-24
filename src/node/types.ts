@@ -425,10 +425,14 @@ export interface SandboxLoginPrompt {
 export type RotationStrategy = "in_order" | "weekly_balance";
 
 export interface AutopilotConfig {
+  approval_mode?: "ask" | "deny" | "read" | "edit" | "read_edit";
   enabled: boolean;
   skip_questions: boolean;
   follow_up: boolean;
   strategy: "smart" | "until_done" | "always";
+  /** Absent in profiles saved before 0.9.9. */
+  on_blocked?: "continue" | "wait";
+  help_prompt?: string;
   skip_prompt: string;
   continue_prompt: string;
   change_prompt: string;
@@ -451,7 +455,9 @@ export interface AutopilotState {
 }
 
 export interface AgentThread {
+  modelChat?: import("../modelChat").ChatModelInfo;
   autopilot_due?: boolean;
+  autopilot_waiting?: boolean;
   needs_answer?: boolean;
   needs_approval?: boolean;
   id: string;
@@ -866,6 +872,8 @@ export interface ThreadDetails {
 }
 
 export interface WorkbenchSnapshot {
+  modelConnections?: import("../modelChat").ModelConnection[];
+  claudeCloudAvailable?: boolean;
   autopilotAvailable?: boolean;
   queueAvailable?: boolean;
   canKeepAwake?: boolean;
@@ -908,6 +916,7 @@ export interface WorkbenchCollaboration extends CollaborationSnapshot {
 }
 
 export interface WorkbenchDefaults {
+  daemonPath?: string;
   agent: AgentKind;
   permission: PermissionPolicy;
   execution_backend: ExecutionBackend;

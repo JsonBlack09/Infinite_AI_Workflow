@@ -9,7 +9,7 @@ pub enum ProviderAccountAuthMode {
     IsolatedCli,
     OauthToken,
     /// The provider CLI's own default sign-in on this computer (for example
-    /// `~/.codex` or `~/.claude`). OctoAI-Infinite never signs this profile out.
+    /// `~/.codex` or `~/.claude`). Infinite AI Workflow never signs this profile out.
     System,
 }
 
@@ -22,7 +22,7 @@ pub struct ProviderAccount {
     pub agent: AgentKind,
     #[serde(default = "default_true")]
     pub enabled: bool,
-    /// Whether OctoAI-Infinite may redeem optional usage/reset credits. Off by default.
+    /// Whether Infinite AI Workflow may redeem optional usage/reset credits. Off by default.
     #[serde(default)]
     pub use_credits: bool,
     #[serde(default)]
@@ -100,7 +100,7 @@ pub struct ProviderAccountAuthLaunch {
     pub instructions: String,
 }
 
-/// Model and reasoning defaults applied whenever OctoAI-Infinite starts or switches
+/// Model and reasoning defaults applied whenever Infinite AI Workflow starts or switches
 /// to a provider. Keeping these in the fallback policy makes provider changes
 /// deterministic instead of depending on whichever CLI default happens to be
 /// active on that machine.
@@ -152,7 +152,7 @@ pub struct LimitPolicy {
     #[serde(default = "default_unknown_retry")]
     pub unknown_reset_retry_secs: u64,
     /// Compatibility field retained for clients that persist the broader
-    /// OctoAI-Infinite policy. It does not override the native power lifecycle
+    /// Infinite AI Workflow policy. It does not override the native power lifecycle
     /// monitor or cloud-continuity settings.
     #[serde(default = "default_true")]
     pub keep_awake: bool,

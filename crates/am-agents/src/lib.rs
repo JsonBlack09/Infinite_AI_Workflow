@@ -1,4 +1,4 @@
-//! Agent adapter layer — the heart of OctoAI-Infinite.
+//! Agent adapter layer — the heart of Infinite AI Workflow.
 //!
 //! Every coding agent (Claude Code, Codex, …) is driven as a subprocess in
 //! headless/streaming mode and normalized into a single [`NormalizedEvent`]
@@ -224,6 +224,8 @@ impl Default for SessionTimeouts {
 #[derive(Clone)]
 pub struct SessionRef {
     pub agent_session_id: String,
+    /// A permission switch must continue the exact same provider conversation.
+    pub require_resume: bool,
     /// Only sent if the adapter must start a fresh provider session.
     pub fallback_context: Option<String>,
 }
