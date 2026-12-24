@@ -4,31 +4,37 @@ Infinite AI Workflow ships as a **platform-specific extension**: the daemon is a
 Rust binary, so each of the six targets gets its own VSIX containing exactly one
 `am-daemon`. The Marketplace serves each user the build for their platform.
 
-Releases are cut by GitHub Actions. Publishing by hand is the fallback.
+GitHub Actions publishes the same six files to GitHub Releases and the Marketplace.
 
 ## One-time Marketplace setup
 
-1. Create the publisher at https://marketplace.visualstudio.com/manage. The
-   publisher ID must match `publisher` in `package.json` (currently
-   `Darklight`).
-2. In Azure DevOps, open your profile menu → **Personal access tokens** →
-   **New Token**. Choose **All accessible organizations**, then
-   **Custom defined → Marketplace → Manage**.
-3. In the GitHub repository, add the token as an Actions secret named
-   `VSCE_PAT` under **Settings → Secrets and variables → Actions**.
+1. Sign in to [Manage publishers](https://marketplace.visualstudio.com/manage).
+   Select **JsonBlack Oleg Y. (Darklight)**. The ID in parentheses matches
+   `publisher` in `package.json` and is part of the installed extension ID.
+2. Open **Trusted Publishing → Create**. Use these settings for the release job.
 
-This uses a Marketplace PAT for the current setup. It does not require an Azure
-subscription, resource group, managed identity, service connection, or
-federated credential.
+   | Field | Value |
+   | --- | --- |
+   | Policy name | Infinite AI Workflow |
+   | Repository owner | `JsonBlack09` |
+   | Repository | `Infinite_AI_Workflow` |
+   | Workflow | `release.yml` |
+   | Environment | Leave empty |
+
+3. Click **Create**. Only the Marketplace job requests a short-lived credential
+   through GitHub Actions OIDC. It runs with Node.js 22 and `@vscode/vsce` 4.
+   No publishing token needs to be stored. See the
+   [VS Code Trusted Publishing guide](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing).
 
 ## Cutting a release
 
 ```sh
 # 1. Bump the version and land it on main.
-npm version 0.2.0 --no-git-tag-version
+npm version patch --no-git-tag-version
 # 2. Update CHANGELOG.md, commit, and push.
 # 3. Tag. The tag must match package.json or CI fails the release.
-git tag v0.2.0 && git push origin v0.2.0
+tag="v$(node -p "require('./package.json').version")"
+git tag "$tag" && git push origin "$tag"
 ```
 
 `.github/workflows/release.yml` then:
@@ -37,12 +43,24 @@ git tag v0.2.0 && git push origin v0.2.0
 2. builds all six daemons from `crates/` on hosts that can target them,
 3. packages one VSIX per target (`check-daemon` blocks a stale or foreign binary),
 4. attaches the VSIXes to a GitHub release, and
-5. publishes all six VSIXes to the Marketplace using `VSCE_PAT`.
+5. downloads the release, checks all six package identities and platforms,
+   and publishes them with `vsce publish --oidc`.
 
-## Publishing by hand
+## Retry Marketplace publication
 
-Only when CI is unavailable. Every target must be built on a host that can
-target it; never substitute a binary built for another OS or architecture.
+If GitHub Releases already has all six files, use **Actions → Release → Run workflow**.
+Choose `main`, check **Publish the existing GitHub release matching package.json
+to Marketplace**, then click **Run workflow**. The job uses the version on
+`main`, skips packages already published for the same version and platform,
+and leaves the tag and release files intact. Verify all six targets in the
+Marketplace. Leaving the box unchecked runs only the build for manual checks.
+
+If authentication fails, compare the policy fields above with the workflow
+run. A repository rename or workflow filename change requires a policy update.
+
+## Local packaging
+
+Each target needs a compatible toolchain. The following commands build Windows x64.
 
 ```powershell
 npm ci
@@ -50,9 +68,6 @@ npm run build:daemon -- --target=win32-x64
 npm run copy-daemon -- --target=win32-x64
 npm run package:win32-x64
 
-$env:VSCE_PAT = "<paste locally; never commit or send this value>"
-npx @vscode/vsce publish --packagePath Infinite-AI-Workflow-win32-x64-<version>.vsix
-Remove-Item Env:VSCE_PAT
 ```
 
 ## Verifying a VSIX
