@@ -556,10 +556,44 @@ h3 {
 }
 
 .feature-card span,
+.rotation-examples figcaption,
 .extension-panel p {
   color: var(--muted);
   font-size: 0.95rem;
   line-height: 1.66;
+}
+
+.rotation-examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+  gap: 32px 20px;
+  margin-top: 40px;
+}
+
+.rotation-examples figure {
+  margin: 0;
+}
+
+.rotation-examples a {
+  display: block;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.rotation-examples img {
+  width: 100%;
+  height: auto;
+}
+
+.rotation-examples figcaption {
+  margin-top: 14px;
+}
+
+.rotation-examples strong {
+  color: var(--text);
+  font-weight: 560;
 }
 
 /* ---------- extension ---------- */
@@ -792,10 +826,6 @@ h3 {
 
   .hero h1 {
     font-size: clamp(2rem, 11vw, 2.9rem);
-  }
-
-  .hero h1 span {
-    white-space: nowrap;
   }
 
   .cta-row {

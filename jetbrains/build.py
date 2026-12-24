@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 src = Path(__file__).resolve().parent
@@ -37,6 +38,16 @@ def add_executable(z, name, data, target):
     entry.create_system = 3
     entry.external_attr = 0o100755 << 16
     z.writestr(entry, data, compress_type=ZIP_DEFLATED, compresslevel=5)
+
+
+def plugin_logo(icon):
+    # Marketplace requires a 40px logo. Keep the 24px tool-window icon unchanged.
+    ElementTree.register_namespace("", "http://www.w3.org/2000/svg")
+    logo = ElementTree.fromstring(icon)
+    if logo.get("viewBox") != "0 0 24 24":
+        raise ValueError("Check plugin logo padding after changing the activity icon viewBox")
+    logo.attrib.update(width="40", height="40", viewBox="-2 -2 28 28")
+    return ElementTree.tostring(logo, encoding="utf-8")
 
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -88,7 +99,7 @@ def package(work, target, source, page):
         jar.writestr("META-INF/plugin.xml", xml.replace("@VERSION@", version).replace("@TARGET@", target))
         icon = Path("media/activity.svg").read_text().replace("currentColor", "#9d83eb")
         jar.writestr("activity.svg", icon)
-        jar.writestr("META-INF/pluginIcon.svg", icon)
+        jar.writestr("META-INF/pluginIcon.svg", plugin_logo(icon))
     with ZipFile(work / archive.name, "w", ZIP_DEFLATED) as z:
         root = "InfiniteAIWorkflow/"
         z.write(work / "workflow.jar", root + "lib/workflow.jar")

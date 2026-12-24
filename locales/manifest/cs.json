@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Interval opakování v sekundách, pokud není znám čas resetování. Nastavte 0 pro nekonečné čekání.",
   "setting.daemonPath": "Volitelný vlastní spustitelný démon. Nechte prázdné pro použití dodávané verze.",
   "trust": "Infinite AI Workflow Přístup k úložišti a spuštění místního agenta vyžadují důvěryhodný pracovní prostor.Přístup k repozitáři a spuštěné lokální agenty vyžadují ověřený pracovní prostor.",
-  "description": "Libovolná AI. Došel vám limit? Přepněte účet automaticky. Ve VS Code využijte místní i cloudové modely, programovací agenty a přes 300 předvoleb API."
+  "description": "Při každém dosažení limitu se programovací agent automaticky přepne na další dostupný účet a pokračuje ve stejné úloze. Místní i cloudové modely a přes 300 předvoleb API."
 }

@@ -126,9 +126,12 @@ or provider commands. It is separate from the packaged extension. Capture the
 VS Code window, including its tabs and activity bar; do not use standalone
 browser previews or screenshots of the desktop app for this listing.
 
-Replace `media/marketplace-workbench.png` and `media/marketplace-accounts.png`.
+Save the workbench and account settings as `media/marketplace-workbench.png`
+and `media/marketplace-accounts.png`. Expand the four parts of the CSV export task
+in **Session Manager** for `media/marketplace-chat-tree.png`. Expand the forecast
+in **Account & usage** for `media/marketplace-account-quota.png`.
 Keep the example-data captions in `docs/listing/marketplace.md` and check a local
-VSIX to confirm the README and both images are included before publishing.
+VSIX to confirm the README and all four images are included before publishing.
 
 ## References
 

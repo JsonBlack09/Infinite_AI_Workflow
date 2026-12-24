@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Interval coba ulang dalam detik ketika waktu reset tidak diketahui. Tetapkan 0 untuk menunggu tanpa batas.",
   "setting.daemonPath": "Daemon custom executable yang opsional. Biarkan kosong untuk menggunakan versi terbundel.",
   "trust": "Infinite AI Workflow dapat dibuka dalam Mode Terbatas. Akses repositori dan eksekusi agen lokal memerlukan ruang kerja yang dipercaya.",
-  "description": "AI pilihan Anda. Kuota habis? Beralih akun secara otomatis. Gunakan model lokal dan cloud, agen pemrograman, serta lebih dari 300 preset API di VS Code."
+  "description": "Setiap kali batas penggunaan tercapai, agen pemrograman otomatis beralih ke akun berikutnya yang tersedia dan melanjutkan tugas yang sama. Model lokal dan cloud, 300+ preset API."
 }

@@ -15,10 +15,11 @@ npm run smoke:visual
 
 The production artifact is `landing/dist`.
 
-`npm run smoke:visual` builds the site, starts a local preview server, captures
-desktop/laptop/mobile/reduced-motion screenshots, and checks for console errors,
-horizontal overflow, missing hero render, and undersized CTAs. Screenshots are
-written to `landing/artifacts/visual-smoke/`.
+`npm run smoke:visual` builds the site, starts a local preview server and checks
+six layouts, including a 320 px viewport and reduced motion. It verifies both
+rotation screenshots and their full-size links, checks for console errors,
+overflow and undersized buttons, and saves captures in `landing/artifacts/visual-smoke/`.
+Set `CHROME_PATH` to use an installed Chrome executable with Playwright.
 
 ## Links
 
@@ -27,6 +28,7 @@ use `PROJECT_URL` in `src/content.ts`.
 
 ## Assets
 
-The site uses product-native visuals and local tool logos. No
-external photography is included. If future external imagery is added, record the
-source and license here before publishing.
+Vite bundles the two VS Code screenshots from `../media/marketplace-chat-tree.png`
+and `../media/marketplace-account-quota.png` with the site's local tool logos.
+Build from the repository so the screenshots are available. Deploy `landing/dist`
+on its own.

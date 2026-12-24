@@ -1,5 +1,12 @@
 # Infinite AI Workflow for JetBrains IDEs
 
+**Accounts switch automatically. Your task keeps going.**
+
+Each time a Codex CLI or Claude Code account reaches its usage limit,
+Infinite AI Workflow automatically switches to the next available account.
+Your task continues in the same tab without you having to restart it or
+repeat your instructions.
+
 ## Install the preview
 
 Download the `Infinite-AI-Workflow-JetBrains-…zip` for your platform from
@@ -11,6 +18,28 @@ machine running the IDE. Leave it zipped. Restart the IDE if requested, open a
 trusted local project and choose **View → Tool Windows → Infinite AI Workflow**.
 Select **New session** to open a chat. Use the tool window actions for settings,
 refresh and license management.
+
+To set up automatic rotation, connect at least two accounts in the plugin’s
+**Settings → Accounts** and enable **Auto-switch accounts** in the agent menu.
+Choose **In order** to follow your list or **Balance limits** to prefer the
+account with the most weekly quota left. The next agent receives a progress
+summary and works on the same files. If all accounts reach their limits, the
+plugin can wait and resume your task automatically when a quota resets.
+
+## One task across multiple accounts
+
+![One CSV export task with three earlier chats under the active fourth part](../media/jetbrains-chat-tree.png)
+
+*In this example, the account changed three times. Part 4 is active. Expand
+the task in **Session Manager** to read the earlier chats.*
+
+![Account and usage showing the current account, remaining quotas, reset times and rotation forecast](../media/jetbrains-account-quota.png)
+
+*In this example, **Account & usage** estimates 1 h 30 min on the current
+account alone and 14 h 48 min before a pause with rotation. The forecast
+changes with usage.*
+
+## Requirements and compatibility
 
 Each ZIP includes Node.js and the Rust service. Choose `win32` for Windows,
 `darwin` for macOS or `linux` for Linux, with `x64` or `arm64` matching the

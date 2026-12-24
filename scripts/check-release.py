@@ -45,6 +45,12 @@ def check_release(directory, stage=False):
                 raise SystemExit(f"{name}: missing execute permission on {daemon}")
             files = [daemon, "dist/extension.js", "dist/webview/assets/index.js",
                      "dist/webview/assets/index.css", "readme.md", "media/icon.png"]
+            readme = package.read("extension/readme.md").decode("utf-8")
+            for screenshot in ("workbench", "accounts", "chat-tree", "account-quota"):
+                image = f"media/marketplace-{screenshot}.png"
+                if f"/{image})" not in readme:
+                    raise SystemExit(f"{name}: listing is missing {image}")
+                files.append(image)
             for path in files:
                 data = package.read("extension/" + path)
                 if path == daemon:

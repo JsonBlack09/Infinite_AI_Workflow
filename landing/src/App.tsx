@@ -14,27 +14,30 @@ const toolLogos = [
   { name: "MCP", logo: "/logos/mcp.svg" },
 ];
 
+const taskTree = new URL("../../media/marketplace-chat-tree.png", import.meta.url).href;
+const accountQuota = new URL("../../media/marketplace-account-quota.png", import.meta.url).href;
+
 const continuityCards = [
   {
+    eyebrow: "Automatic account rotation",
+    title: "The next account takes over.",
+    body: "Connect two or more Codex CLI or Claude Code accounts and enable Auto-switch accounts. Rotation continues at every limit as long as another account is available.",
+  },
+  {
+    eyebrow: "Task progress",
+    title: "The same task continues.",
+    body: "The next agent gets your request and a progress summary, then continues on the same files. Your chat history and queued requests stay in the same tab.",
+  },
+  {
     eyebrow: "Auto resume",
-    title: "Resume after a usage limit resets.",
-    body: "When every account reaches its limit, Infinite AI Workflow can wait for the next reset. Your files, chat history and queued requests stay with the task.",
-  },
-  {
-    eyebrow: "Agent switching",
-    title: "Continue in the same tab.",
-    body: "Pick the next account in your list or the one with the most weekly quota left. A new agent receives the active request, a progress summary and access to the same files.",
-  },
-  {
-    eyebrow: "Session Manager",
-    title: "Find the chat that changed a file.",
-    body: "Group related tasks by project, search local history by title or request and filter for chats that need your attention. Open a session to review the changes.",
+    title: "Resume when a quota resets.",
+    body: "If every account reaches its limit, Infinite AI Workflow can wait for the next reset and resume the task automatically. The quota forecast shows when to expect a pause.",
   },
 ];
 
 const developerBullets = [
-  "100% free VS Code extension",
-  "No new subscription layer",
+  "Free for individuals, including independent commercial work",
+  "Search project history and group chats in Session Manager",
   "OpenRouter and Hugging Face browser sign-in",
   "Autopilot for agent chats",
   "Local-first state and reviewable diffs",
@@ -42,7 +45,7 @@ const developerBullets = [
 
 const sessionLog = [
   { time: "08:41:12", actor: "claude code", note: "usage limit reached" },
-  { time: "08:41:12", actor: "Infinite AI Workflow", note: "shared progress and 2 queued requests with Codex" },
+  { time: "08:41:12", actor: "Infinite AI Workflow", note: "automatically switched to a Codex account" },
   { time: "08:41:15", actor: "codex", note: "resumed on fix/parser-timeout" },
   { time: "08:41:58", actor: "codex", note: "diff ready for review" },
 ];
@@ -122,10 +125,12 @@ function Hero() {
       <div className="hero-aurora" aria-hidden="true" />
       <div className="hero-inner">
         <h1>
-          Any AI. Hit a limit?<br /> <span>Auto-switch.</span>
+          Accounts switch automatically.<br /> <span>Your task keeps going.</span>
         </h1>
         <p className="hero-lede">
-          Bring local and cloud models, VS Code models and coding agents into one workspace. Choose from 300+ API presets or connect your own endpoint. Supported agents can switch accounts and continue in the same tab.
+          Each time a Codex CLI or Claude Code account hits its usage limit, Infinite AI Workflow
+          automatically switches to the next available account and continues your task in the same tab.
+          You don’t have to restart the task or repeat your instructions.
         </p>
         <div className="cta-row">
           <a className="button primary" href={PROJECT_URL + "#install"}>
@@ -231,6 +236,28 @@ function ContinuitySection() {
           </article>
         ))}
       </div>
+      <div className="rotation-examples">
+        <figure data-reveal>
+          <a href={taskTree}>
+            <img src={taskTree} width="1408" height="880" loading="lazy"
+              alt="Open the full Session Manager screenshot showing the active fourth chat and its three earlier parts" />
+          </a>
+          <figcaption>
+            <strong>One task, three automatic switches.</strong> Session Manager groups all four
+            chats under the same CSV export task. Open any part to see what changed.
+          </figcaption>
+        </figure>
+        <figure data-reveal>
+          <a href={accountQuota}>
+            <img src={accountQuota} width="1460" height="915" loading="lazy"
+              alt="Open the full Account and usage screenshot showing remaining quotas, reset times and a forecast" />
+          </a>
+          <figcaption>
+            <strong>Time until the next pause.</strong> This example estimates 1 h 30 min on the
+            current account alone and 14 h 48 min with rotation. Estimates change with usage.
+          </figcaption>
+        </figure>
+      </div>
     </section>
   );
 }
@@ -246,6 +273,7 @@ function ExtensionSection() {
         <div className="extension-copy">
           <p>
             For text chats, connect Ollama, LM Studio, a VS Code model or an API.
+            Choose from 300+ API presets or connect your own endpoint.
             For project work, use Codex, Claude Code or an ACP agent such as
             Google Antigravity, Mistral Vibe or Kimi Code.
           </p>

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.17
+
+- Explain automatic account rotation in all 36 extension descriptions. Each
+  time an account reaches its usage limit, Infinite AI Workflow automatically
+  switches to the next available account and continues the same task in the
+  same tab. The switching behavior is unchanged.
+- Show how to find earlier chats after three switches and compare the quota
+  forecast for one account with the forecast for rotation. The VS Code and
+  JetBrains guides include screenshots with example data.
+- Update the JetBrains preview description and size the plugin logo at 40 × 40.
+
 ## 0.9.16
 
 - Open the model list directly when no model is selected. Show the reasoning level alongside the selected model.

@@ -33,7 +33,7 @@ await esbuild({
     export async function activate(context) {
       const idle = () => ({ dispose() {} });
       const controller = {
-        currentSnapshot: { threads: [{ id: 'session-one', title: 'I added CSV export.' }] },
+        currentSnapshot: { threads: [{ id: 'session-one', title: 'Add CSV export to the orders page · 4' }] },
         watchEditor: idle, refresh: async () => {}, selectThread: async () => {},
         onSnapshot: idle, onDetectionUpdate: idle, onThreadEvent: idle, onShowAccounts: idle, handleMessage() {}
       };

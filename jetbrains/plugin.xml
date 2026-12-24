@@ -4,10 +4,28 @@
   <version>@VERSION@</version>
   <vendor url="https://github.com/JsonBlack09/Infinite_AI_Workflow">Darklight</vendor>
   <description><![CDATA[
-    Chat with AI models and coding agents inside the IDE. Keep a project history,
-    review changes and switch providers when a limit is reached.
-    Free for individuals. Organizations require a separate paid license.
-    Local preview for @TARGET@.
+    <p><b>Accounts switch automatically. Your task keeps going.</b></p>
+
+    <p>Each time a Codex CLI or Claude Code account reaches its usage limit, Infinite AI Workflow automatically switches to the next available account. Your task continues in the same tab without you having to restart it or repeat your instructions.</p>
+
+    <h3>Automatic account rotation</h3>
+    <ul>
+      <li>Connect at least two accounts in <b>Settings → Accounts</b> and enable <b>Auto-switch accounts</b> in the agent menu.</li>
+      <li>Rotation continues as long as another account is available. Choose your own order or let the plugin pick the account with the highest percentage of weekly quota left.</li>
+      <li>The next agent works on the same files with a summary of your progress. Your queued requests stay in place.</li>
+      <li>If all accounts reach their limits, the plugin can wait and resume your task automatically when a quota resets.</li>
+    </ul>
+
+    <h3>Track one task across multiple accounts</h3>
+    <p>Expand the task in <b>Session Manager</b> to see earlier chats after each switch. In <b>Account &amp; usage</b>, check the active account, remaining quotas and reset times. Expand the forecast to see how long you can keep working with and without rotation.</p>
+
+    <p>You can also chat with local or cloud models, adjust reasoning effort on supported models, review code changes and keep a separate history for each project. Provider limits and charges still apply.</p>
+
+    <p><b>Requirements</b><br>Local preview for @TARGET@. Requires JetBrains Runtime with JCEF and the Terminal plugin enabled.</p>
+
+    <p><b>Licensing</b><br>Free for individuals, including independent commercial work. Organizations need a <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml">separate paid license</a>.</p>
+
+    <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow">GitHub</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/README.md">Documentation</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/issues">Report an issue</a></p>
   ]]></description>
   <idea-version since-build="243"/>
   <depends>com.intellij.modules.platform</depends>

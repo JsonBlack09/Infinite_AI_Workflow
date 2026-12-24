@@ -49,9 +49,9 @@ test("the public listing uses the English description and language-neutral links
   assert.equal(manifest.bugs.url, project + "/issues");
   assert.equal(manifest.homepage, project + "#readme");
   assert.equal(manifest.description, "%description%");
-  const slogan = "Any AI. Hit a limit? Auto-switch.";
+  const slogan = "Accounts switch automatically. Your task keeps going.";
   const description = require("../../package.nls.json").description;
-  assert.ok(description.startsWith(slogan));
+  assert.match(description, /^Switches accounts automatically at each usage limit .*continue the same task\./);
   assert.match(description, /local and cloud models/i);
   assert.match(description, /coding agents/i);
   assert.match(description, /300\+ API/);
@@ -60,13 +60,19 @@ test("the public listing uses the English description and language-neutral links
     const text = readFileSync(path.resolve(__dirname, "../..", name), "utf8");
     if (name !== "CHANGELOG.md") {
       const intro = text.split("\n## ")[0];
-      assert.ok(intro.includes(`**${slogan}**`), name);
       assert.match(intro, /300\+ API presets/, name);
       assert.doesNotMatch(intro, /Codex|Claude/i, name);
       assert.ok(intro.includes(`](${project})`), name);
       assert.ok(intro.includes(`](${manifest.bugs.url})`), name);
     }
     assert.doesNotMatch(text, /README\.[a-z]{2}(?:-[a-z]{2})?\.md|\p{Script=Cyrillic}/iu, name);
+  }
+  for (const name of ["README.md", "docs/README.md", "docs/listing/local.md", "docs/listing/marketplace.md", "jetbrains/README.md", "jetbrains/plugin.xml"]) {
+    const text = readFileSync(path.resolve(__dirname, "../..", name), "utf8");
+    const intro = text.split("\n## ")[0].replace(/\s+/g, " ");
+    assert.ok(intro.includes(slogan), name);
+    assert.match(intro, /Each time .*account reaches its usage limit, .*automatically switches to the next available account/, name);
+    assert.match(intro, /Your task continues in the same tab/, name);
   }
 });
 

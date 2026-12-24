@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Interwał powtarzania prób w sekundach, gdy czas resetowania jest nieznany. Ustaw 0, aby czekać w nieskończoność.",
   "setting.daemonPath": "Opcjonalny niestandardowy plik wykonywalny demonu. Pozostaw puste, aby użyć wersji dołączonej.",
   "trust": "Infinite AI Workflow działa w trybie ograniczonym. Dostęp do repozytoriów i uruchamianie lokalnych agentów wymagają zaufanego obszaru roboczego.",
-  "description": "Dowolna AI. Limit wyczerpany? Włącz automatyczną zmianę konta. Korzystaj z modeli lokalnych i chmurowych, agentów programistycznych oraz ponad 300 gotowych konfiguracji API w VS Code."
+  "description": "Po każdym osiągnięciu limitu agent programistyczny automatycznie przełącza się na kolejne dostępne konto i kontynuuje to samo zadanie. Modele lokalne i chmurowe, ponad 300 konfiguracji API."
 }

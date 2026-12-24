@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Intervalle de réessai en secondes lorsque le temps de réinitialisation est inconnu. Définir 0 pour attendre indéfiniment.",
   "setting.daemonPath": "Exécutable de démon personnalisé facultatif. Laissez vide pour utiliser la version groupée.",
   "trust": "Infinite AI Workflow L'accès au référentiel et l'exécution de l'agent local nécessitent un espace de travail approuvé.",
-  "description": "L’IA de votre choix. Limite atteinte ? Changez automatiquement de compte. Utilisez des modèles locaux et cloud, des agents de programmation et plus de 300 préréglages d’API dans VS Code."
+  "description": "À chaque limite atteinte, l’agent de programmation passe automatiquement au compte disponible suivant et poursuit la même tâche. Modèles locaux et cloud et plus de 300 préréglages d’API."
 }

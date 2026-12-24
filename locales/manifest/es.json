@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Intervalo de reintento en segundos cuando el tiempo de restablecimiento es desconocido. Establezca 0 para esperar indefinidamente.",
   "setting.daemonPath": "Deja en blanco para usar la versión incluida en el paquete.",
   "trust": "Infinite AI Workflow El acceso al repositorio y la ejecución del agente local requieren un espacio de trabajo de confianza.",
-  "description": "La IA que prefieras. ¿Alcanzaste el límite? Cambia de cuenta automáticamente. Usa modelos locales y en la nube, agentes de programación y más de 300 configuraciones de API en VS Code."
+  "description": "Cada vez que se alcanza el límite, el agente de código cambia automáticamente a la siguiente cuenta disponible y continúa la misma tarea. Modelos locales y en la nube y más de 300 ajustes de API."
 }

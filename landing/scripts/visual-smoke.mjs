@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { preview } from "vite";
 import { chromium } from "playwright";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -10,31 +10,21 @@ const port = Number(process.env.LANDING_PORT ?? "4173");
 const url = `http://127.0.0.1:${port}/`;
 const artifactDir = resolve(root, "artifacts", "visual-smoke");
 
-const server = spawn(
-  process.platform === "win32" ? "npm.cmd" : "npm",
-  ["run", "preview", "--", "--port", String(port), "--strictPort"],
-  { cwd: root, stdio: ["ignore", "pipe", "pipe"] }
-);
-
-let serverLog = "";
-server.stdout.on("data", (chunk) => {
-  serverLog += chunk.toString();
-});
-server.stderr.on("data", (chunk) => {
-  serverLog += chunk.toString();
-});
+const server = await preview({ root, preview: { host: "127.0.0.1", port, strictPort: true } });
+let browser;
 
 try {
-  await waitForPreview();
   await mkdir(artifactDir, { recursive: true });
 
-  const browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH });
   const reports = [];
 
   for (const target of [
     { name: "desktop", width: 1440, height: 1100, reducedMotion: "no-preference" },
     { name: "laptop", width: 1280, height: 900, reducedMotion: "no-preference" },
+    { name: "tablet", width: 768, height: 1024, reducedMotion: "no-preference" },
     { name: "mobile", width: 390, height: 900, reducedMotion: "no-preference" },
+    { name: "small", width: 320, height: 800, reducedMotion: "no-preference" },
     { name: "reduced-motion", width: 1280, height: 900, reducedMotion: "reduce" },
   ]) {
     const page = await browser.newPage({
@@ -101,6 +91,15 @@ try {
       };
     });
 
+    const examples = page.locator(".rotation-examples");
+    await examples.scrollIntoViewIfNeeded();
+    const screenshots = await examples.locator("a img").evaluateAll(async images => {
+      await Promise.all(images.map(image => image.decode()));
+      return images.filter(image => image.naturalWidth && image.closest("a").href === image.currentSrc).length;
+    });
+    assert(screenshots === 2, `${target.name}: expected two full-size rotation screenshots`);
+    await examples.screenshot({ path: resolve(artifactDir, `${target.name}-rotation.png`), animations: "disabled" });
+
     assert(messages.length === 0, `${target.name}: console/page errors:\n${messages.join("\n")}`);
     assert(report.overflowX === 0, `${target.name}: horizontal overflow ${report.overflowX}px`);
     assert(report.heroHeight && report.heroHeight > 420, `${target.name}: hero did not render`);
@@ -125,24 +124,10 @@ try {
     await page.close();
   }
 
-  await browser.close();
   console.log(JSON.stringify(reports, null, 2));
 } finally {
-  server.kill("SIGTERM");
-}
-
-async function waitForPreview() {
-  const started = Date.now();
-  while (Date.now() - started < 15_000) {
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {
-      await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
-    }
-  }
-
-  throw new Error(`Preview server did not start at ${url}\n${serverLog}`);
+  await browser?.close();
+  await server.close();
 }
 
 function assert(condition, message) {

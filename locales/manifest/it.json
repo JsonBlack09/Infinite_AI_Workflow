@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Intervallo di riprova in secondi quando il tempo di reset è sconosciuto. Impostare 0 per attendere a tempo indeterminato.",
   "setting.daemonPath": "Eseguibile facoltativo del demone personalizzato. Lasciare vuoto per utilizzare la versione in bundle.",
   "trust": "Infinite AI Workflow L'accesso al repository e l'esecuzione dell'agente locale richiedono un'area di lavoro attendibile.",
-  "description": "L’IA che preferisci. Hai raggiunto il limite? Cambia account in automatico. Usa modelli locali e cloud, agenti di programmazione e oltre 300 configurazioni API in VS Code."
+  "description": "Ogni volta che raggiunge il limite, l’agente di programmazione passa automaticamente al prossimo account disponibile e continua la stessa attività. Modelli locali e cloud, oltre 300 preset API."
 }

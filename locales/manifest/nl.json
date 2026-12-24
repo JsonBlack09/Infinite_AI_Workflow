@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Herhaalinterval in seconden wanneer de resettijd onbekend is. Stel 0 in om voor onbepaalde tijd te wachten.",
   "setting.daemonPath": "Optionele aangepaste daemon uitvoerbaar. Laat leeg om de gebundelde versie te gebruiken.",
   "trust": "Infinite AI Workflow Voor toegang tot de opslagplaats en het uitvoeren van lokale agents is een vertrouwde werkruimte vereist.",
-  "description": "Kies je eigen AI. Limiet bereikt? Wissel automatisch van account. Gebruik lokale modellen en cloudmodellen, programmeeragents en meer dan 300 API-voorinstellingen in VS Code."
+  "description": "Zodra een account de limiet bereikt, schakelt de programmeeragent automatisch over naar het volgende beschikbare account en gaat verder met dezelfde taak. Lokale en cloudmodellen, 300+ API-presets."
 }

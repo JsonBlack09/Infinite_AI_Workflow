@@ -69,20 +69,33 @@ if (params.has("single-effort")) { snapshot.modelCatalog![1].models[0].reasoning
 // Stable example data for Marketplace screenshots, rendered by the real UI.
 // No provider calls or real account information are used by this fixture.
 if (params.has("marketplace")) {
+  const at = (minutes: number) => new Date(Date.parse(now) + minutes * 60_000).toISOString();
+  const title = "Add CSV export to the orders page";
   snapshot.providerAccounts = [
-    { ...accounts[0], label: "Personal", email: "alex@example.com", plan: "pro", availability: "limited", reset_at: new Date(Date.now() + 3600000).toISOString() },
+    { ...accounts[0], label: "Personal", email: "dev@example.com", plan: "pro", availability: "limited", reset_at: at(221) },
     { ...accounts[2], label: "Claude", email: "alex@example.com", plan: "max" },
-    { ...accounts[1], label: "Work", email: "alex@acme.example", plan: "business", availability: "available", reset_at: null },
+    { ...accounts[1], label: "Work", email: "alex@acme.example", reset_at: at(84) },
+    { ...accounts[4], label: "Studio", email: "studio@example.com", availability: "limited", reset_at: at(176) },
+    { ...accounts[4], id: "team", label: "Team", email: "team@example.com" },
   ];
+  const earlier = (part: number, minutes: number, account: ProviderAccountStatus): AgentThread => ({
+    ...thread("csv-" + part, part === 1 ? title : title + " · " + part, "paused"),
+    provider_account_id: account.id, active_agent: account.agent, handoff_state: "continued",
+    continued_from: part === 1 ? null : "csv-" + (part - 1), updated_at: at(-minutes), created_at: at(-minutes - 12),
+  });
   snapshot.threads = [
-    { ...thread("session-one", "I added CSV export.", "review"), active_agent: "claude_code", original_agent: "codex", fallback_agent: "claude_code", model: "claude-sonnet-5", reasoning: "high", provider_account_id: "system-claude_code", handoff_state: "fallback_active" },
-    thread("session-two", "Fix sign-in redirect", "waiting_for_limit"),
-    thread("session-three", "Add keyboard shortcuts", "running"),
+    { ...thread("session-one", title + " · 4", "review"), active_agent: "claude_code", original_agent: "codex", fallback_agent: "claude_code", model: "claude-sonnet-5", reasoning: "high", provider_account_id: "system-claude_code", handoff_state: "fallback_active", continued_from: "csv-3", rotate_accounts: true },
+    earlier(3, 12, snapshot.providerAccounts[0]),
+    earlier(2, 56, snapshot.providerAccounts[3]),
+    earlier(1, 83, snapshot.providerAccounts[2]),
+    { ...thread("session-two", "Keep filters when switching pages", "done"), updated_at: at(-139) },
+    { ...thread("session-three", "Group orders by delivery date", "done"), updated_at: at(-222) },
   ];
   snapshot.repos = [{ ...snapshot.repos[0], name: "acme-web", local_path: "/Projects/acme-web" }];
   snapshot.agents = snapshot.agents.map((agent) => ({ ...agent, usage: {
-    five_hour: { used_percent: agent.kind === "codex" ? 100 : 18, reset_at: new Date(Date.now() + 3600000).toISOString() },
-    weekly: { used_percent: agent.kind === "codex" ? 61 : 27, reset_at: new Date(Date.now() + 86400000 * 3).toISOString() },
+    five_hour: { used_percent: agent.kind === "codex" ? 100 : 28, reset_at: at(agent.kind === "codex" ? 221 : 242), percent_per_hour: 48 },
+    weekly: { used_percent: agent.kind === "codex" ? 61 : 42, reset_at: at(3000), percent_per_hour: 8 },
+    checked_at: now,
   } }));
 }
 for (const account of snapshot.providerAccounts) {
@@ -165,7 +178,9 @@ window.acquireVsCodeApi = () => ({ getState: () => state, setState: (next) => { 
         event("test-file", "assistant", "file_changed", "Modified src/orders/export.test.ts", 10),
         event("claude-result", "assistant", "message", "CSV export is ready.\n\n- Uses the selected filters.\n- Handles empty results and quoted values.\n- Added 6 tests. All 42 tests pass.\n\nChanges are ready to review.", 12),
       ];
-      snapshot.details.activities = [{ id: "provider-switch", project_id: "project-one", task_id: null, kind: "thread.fallback_started", payload: { from: "codex", to: "claude_code" }, ts: at(4) }];
+      snapshot.details.activities = [{ id: "account-switch", project_id: "project-one", task_id: null, kind: "thread.account_switched", payload: {
+        from_agent: "codex", from_name: "dev@example.com", to_agent: "claude_code", to_name: "alex@example.com", reason: "limit",
+      }, ts: at(4) }];
       snapshot.details.repos = [{ repo_id: "repo-one", repo_name: "acme-web", worktree_path: "/Projects/.octoai-infinite/worktrees/csv-export", branch: "am/csv-export", workspace_backend: "host" }] as any;
     }
     if (message.type === "loadDiff" && snapshot.details) {

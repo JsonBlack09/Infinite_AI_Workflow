@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "當重置時間未知時的重試間隔(秒) 。設定 0 無限等待。",
   "setting.daemonPath": "可選自定義守護程序可執行檔案。留空以使用捆綁版本。",
   "trust": "Infinite AI Workflow 可以在受限模式下打開。存儲庫訪問和本地代理執行需要信任的工作區。",
-  "description": "自由選擇 AI。達到用量上限？自動切換帳號。在 VS Code 中使用本機與雲端模型、程式設計代理程式和超過 300 種 API 預設。"
+  "description": "每次達到用量上限時，程式設計代理都會自動切換到下一個可用帳號，繼續執行同一項工作，無須重新提交。支援本機與雲端模型，提供 300 多種 API 預設。"
 }

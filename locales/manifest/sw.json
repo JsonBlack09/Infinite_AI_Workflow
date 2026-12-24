@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Retry muda wa kati katika sekunde wakati reset muda ni haijulikani. Kuweka 0 kusubiri indefinitely.",
   "setting.daemonPath": "Njia ya programu ya huduma ya chinichini. Acha wazi ili kutumia toleo lililojumuishwa.",
   "trust": "Infinite AI Workflow inaweza kufunguliwa katika hali yenye vizuizi. Ufikiaji wa hazina na uendeshaji wa mawakala wa ndani unahitaji eneo la kazi linaloaminika.",
-  "description": "Chagua AI yoyote. Umefikia kikomo? Badilisha akaunti kiotomatiki. Tumia modeli za ndani na za wingu, mawakala wa uandishi wa msimbo na mipangilio zaidi ya 300 ya API katika VS Code."
+  "description": "Kila akaunti inapofikia kikomo, wakala wa uandishi wa msimbo huhamia kiotomatiki kwenye akaunti inayofuata inayopatikana na kuendelea na kazi ileile. Modeli za ndani na za wingu, mipangilio 300+ ya API."
 }

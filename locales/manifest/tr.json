@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Geri yükleme zamanı bilinmediği zaman saniyede tekrar deneme aralığı. Sonsuza kadar beklemek için 0'ı seçin.",
   "setting.daemonPath": "Opsiyonel özel daemon yürütüleci. Paketlenmiş sürümü kullanmak için boş bırakın.",
   "trust": "Infinite AI Workflow Kısıtlı Modu'nda açılamaz. Depo erişimi ve yerel ajan yürütme güvenilir bir çalışma alanına ihtiyaç duyar.",
-  "description": "İstediğiniz yapay zekâyı seçin. Limite mi ulaştınız? Hesap otomatik olarak değişir. VS Code’da yerel ve bulut modellerini, kodlama aracılarını ve 300’den fazla hazır API ayarını kullanın."
+  "description": "Kullanım sınırına her ulaşıldığında kodlama ajanı otomatik olarak bir sonraki kullanılabilir hesaba geçer ve aynı görevi sürdürür. Yerel ve bulut modelleri, 300’den fazla API ön ayarı."
 }

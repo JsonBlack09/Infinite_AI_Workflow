@@ -1,6 +1,10 @@
 # Infinite AI Workflow
 
-**Any AI. Hit a limit? Auto-switch.**
+**Accounts switch automatically. Your task keeps going.**
+
+Each time an account reaches its usage limit, Infinite AI Workflow
+automatically switches to the next available account. Your task continues
+in the same tab without you having to restart it or repeat your instructions.
 
 Use local and cloud models, VS Code models and coding agents in one workspace.
 Choose from 300+ API presets or connect your own compatible endpoint.
@@ -14,9 +18,9 @@ Found a bug? Tell us how to reproduce it.
 
 **[💜 Donate via Tribute][donate]** · **[🐛 Report a bug][bug]** · **[💡 Suggest a feature][feature]**
 
-Keep each task in its own tab. With **Auto-switch accounts** enabled for
-a supported agent, another available account can pick up the task in the
-same tab. If all accounts reach their limits, the task can wait for a reset.
+With **Auto-switch accounts** enabled for a supported agent, rotation
+continues as long as another account is available. If all accounts reach
+their limits, the task can wait and resume automatically after a reset.
 Provider limits and charges still apply.
 
 By **JsonBlack Oleg Y.** · [GitHub repository](https://github.com/JsonBlack09/Infinite_AI_Workflow)
@@ -41,7 +45,7 @@ and review its changes in VS Code.
 | --- | --- | --- |
 | Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
 | Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
-| Run a coding task with a queue and account switching | Codex CLI or Claude Code | Choose a folder, model and access level. Review diffs, set a budget and optionally continue with another account when you reach a limit. |
+| Keep a coding task running across usage limits | Codex CLI or Claude Code | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
 
 Open **Settings → Providers** to get started. For a custom API, choose
 OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.
@@ -129,7 +133,9 @@ VS Code workspace. **Ungroup sessions** removes the group and keeps its chats.
 
 ## Choose how a task continues
 
-Arrange accounts in **Settings → Accounts**. In the chat's agent menu, select
+Connect at least two Codex CLI or Claude Code accounts in **Settings → Accounts**.
+Enable **Auto-switch accounts** to continue the task automatically each time
+an account reaches its limit. In the chat's agent menu, select
 **Auto** for Codex or Claude Code, or pick a specific starting account.
 With **Auto-switch accounts** off, Auto picks the first available account
 for that provider and stays with it. With switching on, Auto uses the

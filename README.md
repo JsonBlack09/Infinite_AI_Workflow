@@ -1,6 +1,10 @@
 # Infinite AI Workflow
 
-**Any AI. Hit a limit? Auto-switch.**
+**Accounts switch automatically. Your task keeps going.**
+
+Each time an account reaches its usage limit, Infinite AI Workflow
+automatically switches to the next available account. Your task continues
+in the same tab without you having to restart it or repeat your instructions.
 
 Use local and cloud models, VS Code models and coding agents in one workspace.
 Choose from 300+ API presets or connect your own compatible endpoint.
@@ -59,8 +63,28 @@ under the employer's paid agreement.
 | Queue coding tasks and automatically switch accounts | Codex CLI or Claude Code |
 
 Text chats receive the conversation. To read or edit project files, choose a coding agent and review its permissions.
-When a supported account reaches a limit, **Auto-switch accounts** can continue the task in the same tab with another available account.
-If every account is at its limit, the task can wait for a reset. Provider quotas and fees still apply.
+
+## Set up automatic account rotation
+
+1. Connect at least two Codex CLI or Claude Code accounts in **Settings → Accounts**.
+2. In the chat’s agent menu, enable **Auto-switch accounts**.
+3. Choose **In order** to follow your list or **Balance limits** to prefer the account with the most weekly quota left.
+
+Rotation continues as long as another account is available. The next agent
+gets a progress summary and works on the same files. Queued requests stay
+in place. If all accounts reach their limits, the task can wait and resume
+automatically after a reset. Provider quotas and fees still apply.
+
+![One CSV export task in VS Code with its three earlier chats expanded](media/marketplace-chat-tree.png)
+
+*In this example, three switches created four parts of one task. Open any
+earlier chat in **Session Manager** to see how the work progressed.*
+
+![Active account, remaining five-hour and weekly quotas, and rotation forecast](media/marketplace-account-quota.png)
+
+*In this example, **Account & usage** estimates 1 h 30 min on the current
+account alone and 14 h 48 min before a pause with rotation. The forecast
+changes with usage.*
 
 ## Development
 

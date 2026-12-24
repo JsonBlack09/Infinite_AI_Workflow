@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Intervalul de reîncercare în secunde când timpul de resetare este necunoscut. Setați 0 pentru a aștepta pe termen nelimitat.",
   "setting.daemonPath": "Executable opțional personalizat daemon. Lăsați necompletat pentru a utiliza versiunea bundled.",
   "trust": "Infinite AI Workflow se poate deschide în modul restricționat. Accesarea depozitului și executarea agentului local necesită un spațiu de lucru de încredere.",
-  "description": "Orice model AI. Ai atins limita? Schimbă automat contul. Folosește modele locale și în cloud, agenți de programare și peste 300 de configurări API în VS Code."
+  "description": "De fiecare dată când atinge limita, agentul de programare trece automat la următorul cont disponibil și continuă aceeași sarcină. Modele locale și în cloud, peste 300 de configurări API."
 }

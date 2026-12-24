@@ -1,15 +1,19 @@
 # Infinite AI Workflow project guide
 
-**Any AI. Hit a limit? Auto-switch.**
+**Accounts switch automatically. Your task keeps going.**
+
+Each time an account reaches its usage limit, Infinite AI Workflow
+automatically switches to the next available account. Your task continues
+in the same tab without you having to restart it or repeat your instructions.
 
 Use local and cloud models, VS Code models and coding agents in one workspace.
 Choose from 300+ API presets or connect your own compatible endpoint.
 Ask a model to explain a code snippet, or give a coding agent a project folder
 and review its changes in VS Code.
 
-Keep each task in its own tab. With **Auto-switch accounts** enabled for
-a supported agent, another available account can pick up the task in the
-same tab. If all accounts reach their limits, the task can wait for a reset.
+With **Auto-switch accounts** enabled for a supported agent, rotation
+continues as long as another account is available. If all accounts reach
+their limits, the task can wait and resume automatically after a reset.
 Provider limits and charges still apply.
 
 [Overview](../README.md) · [Connections](#choose-a-connection) · [Account switching](#automatic-account-switching) ·
@@ -21,7 +25,7 @@ Provider limits and charges still apply.
 | --- | --- | --- |
 | Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
 | Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
-| Run a coding task with a queue and account switching | Codex CLI or Claude Code | Choose a folder, model and access level. Review diffs, set a budget and optionally continue with another account when you reach a limit. |
+| Keep a coding task running across usage limits | Codex CLI or Claude Code | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
 
 Open **Settings → Providers** to get started. For a custom API, choose
 OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.
@@ -34,9 +38,9 @@ Claude Code continues on the same files and reports the test results.*
 
 ## Continue a task after a usage limit
 
-For Codex and Claude Code, start with one signed-in account. For automatic switching, add another
-under **Settings → Accounts** and enable **Auto-switch accounts**
-in the chat’s agent menu.
+Connect at least two Codex CLI or Claude Code accounts under **Settings → Accounts**.
+Enable **Auto-switch accounts** in the chat’s agent menu. At every usage
+limit, the extension automatically moves the task to the next available account.
 
 - **Continue in the same tab.** The next agent works on the same files with
   a summary of the task. Earlier conversations remain in history.
@@ -47,6 +51,11 @@ in the chat’s agent menu.
   available again, and switch back to the original provider when configured.
 - Review earlier parts of the conversation in the sidebar. Your draft,
   queued requests and working files stay with the task.
+
+![One CSV export task in VS Code with its three earlier chats expanded](../media/marketplace-chat-tree.png)
+
+*In this example, the account changed three times. Select any of the three
+earlier chats under part 4 in **Session Manager** to review that step.*
 
 ## What Infinite AI Workflow provides
 
@@ -230,6 +239,10 @@ the current reasoning choice, Infinite AI Workflow repairs the choice to a suppo
 
 ### Automatic account switching
 
+With **Auto-switch accounts** enabled, each time an account reaches its
+usage limit the next available account automatically continues the same
+task. Rotation repeats until the task finishes or no account is available.
+
 Arrange accounts in **Settings → Accounts**. In the chat's agent menu, choose
 **Auto** for a provider or pick a specific starting account. With **Auto-switch
 accounts** on, Auto applies the chat's strategy to the first message. With
@@ -280,6 +293,11 @@ providers. An account waiting for a reset counts toward the total. Paused,
 signed-out, blocked and unavailable installations are excluded. Sign-ins
 without quota readings can still be ready. A repeated sign-in with the
 same provider and email counts once.
+
+![Active account, remaining five-hour and weekly quotas, and rotation forecast](../media/marketplace-account-quota.png)
+
+*The example shows 1 h 30 min on this account alone and an estimated
+14 h 48 min before a pause with rotation. Two of five accounts are ready.*
 
 **Until a quota pause** estimates how much work remains at the current pace.
 **Expected pause** shows how long you'll wait. Expand the forecast for local

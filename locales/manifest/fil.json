@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Muling subukan ang pagitan sa segundo kapag ang oras ng reset ay hindi kilala. Itakda ang0upang maghintay nang walang hanggan.",
   "setting.daemonPath": "Opsyonal na custom daemon executable. Mag-iwan ng walang laman upang gamitin ang bundled bersyon.",
   "trust": "Ang Infinite AI Workflow ay maaaring buksan sa Restricted Mode. Ang pag-access sa repositoryo at lokal na pagpapatupad ng ahente ay nangangailangan ng isang pinagkakatiwalaang workspace.",
-  "description": "Kahit anong AI. Naabot na ang limitasyon? Awtomatikong lumipat ng account. Gumamit ng mga lokal at cloud na modelo, coding agent at 300+ API preset sa VS Code."
+  "description": "Tuwing naaabot ang limitasyon, awtomatikong lilipat ang coding agent sa susunod na available na account at itutuloy ang parehong gawain. Mga lokal at cloud na modelo at 300+ API preset."
 }

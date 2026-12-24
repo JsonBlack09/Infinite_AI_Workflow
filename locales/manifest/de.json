@@ -26,5 +26,5 @@
   "setting.unknownLimitRetrySeconds": "Wiederholungsintervall in Sekunden, wenn die Zurücksetzungszeit unbekannt ist. Setzen Sie 0, um unbegrenzt zu warten.",
   "setting.daemonPath": "Optionale benutzerdefinierte Daemon-Ausführungsdatei. Lassen Sie leer, um die gebündelte Version zu verwenden.",
   "trust": "Infinite AI Workflow kann im eingeschränkten Modus geöffnet werden. Für den Zugriff auf Repositories und die Ausführung lokaler Agenten ist ein vertrauenswürdiger Arbeitsbereich erforderlich.",
-  "description": "KI nach Wahl. Limit erreicht? Automatisch wechseln. Nutze lokale und cloudbasierte Modelle, Coding-Agenten und über 300 API-Voreinstellungen in VS Code."
+  "description": "Bei jedem Nutzungslimit wechselt der Coding-Agent automatisch zum nächsten verfügbaren Konto und setzt dieselbe Aufgabe fort. Lokale und Cloud-Modelle, über 300 API-Voreinstellungen."
 }
