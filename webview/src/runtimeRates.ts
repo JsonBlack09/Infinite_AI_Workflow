@@ -125,6 +125,5 @@ export function preparePool(accounts: ProviderAccountStatus[], current: Provider
     level: Math.min(...w.rates.map(r => r.level)),
   })) ?? [];
   const positions = workload.chats.map(c => Math.max(0, pool.findIndex(a => a.id === c.account)));
-  const ready = eligible.filter(a => a.availableAt === 0 && a.windows.every(w => w.remaining > 0)).length;
-  return { pool, positions, partial, provisional, level, active, history, checks, consumption, ready };
+  return { pool, positions, partial, provisional, level, active, history, checks, consumption };
 }

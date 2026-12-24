@@ -4,6 +4,7 @@ import { Fragment, memo, useEffect, useMemo, useState } from "react";
 import type { AgentStatus, AgentThread, ProviderAccountStatus, ProviderUsage, RotationStrategy } from "./types";
 import { runtimeForecast, formatRuntime } from "./runtimeEstimate";
 import { levels, runtimeWorkload } from "./runtimeRates";
+import { rotationCounts } from "./accounts";
 import { Icon, ProviderLogo } from "./icons";
 import { Spinner } from "./loading";
 import { shortTime, usageWindows } from "./usageData";
@@ -30,13 +31,13 @@ export const RuntimeEstimate = memo(function RuntimeEstimate({ accounts, current
     return () => clearTimeout(timer);
   }, [accounts, current, rotate, revision]);
   const workload = runtimeWorkload(threads, selected, current, rotate);
-  const { estimate, range, active, history, level, checks, consumption, partial, provisional, ready, pool } =
+  const { estimate, range, active, history, level, checks, consumption, partial, provisional, pool } =
     runtimeForecast(accounts, current, rotate, strategy, now, workload, expanded);
   const at = (hours: number) => shortTime(new Date(now + hours * 3_600_000), new Date(now));
   const pause = estimate?.pauseHours;
   const next = estimate?.nextHours;
   const paused = estimate?.hours === 0;
-  const provider = current.agent === "codex" ? "Codex" : "Claude";
+  const rotation = rotate ? rotationCounts(accounts, now) : null;
   const noPause = estimate?.capped && pause == null;
   const note = [
     !level ? t("Needs 10 active minutes and a quota change.") : "",
@@ -67,14 +68,14 @@ export const RuntimeEstimate = memo(function RuntimeEstimate({ accounts, current
         {estimate?.currentHours != null && estimate.currentHours < estimate.hours && pool.length > 1 && !paused && <>
           <dt>{t("On this account alone")}</dt><dd>{formatRuntime(estimate.currentHours)}</dd>
         </>}
-        {rotate ? <><dt>{t("{0} accounts ready", provider)}</dt><dd>{ready} {t("of")} {pool.length}</dd></>
+        {rotation ? <><dt>{t("In rotation")}</dt><dd>{rotation.ready} {t("of")} {rotation.total}</dd></>
           : <><dt>{t("Forecast for")}</dt><dd>{t("This account")}</dd></>}
         {level > 0 && <><dt>{t("Confidence")}</dt><dd>{t(levels[level])}</dd></>}
         {range && <><dt>{t("Time before pause")}</dt><dd>{duration(range.low)} – {duration(range.high)}</dd></>}
       </dl>
       <details className="forecast-data">
       <summary>{t("How this is calculated")}</summary>
-      <p>{rotate ? t("We estimate when all eligible accounts will reach a limit at the current usage rate.") : t("We estimate when this account will reach a limit at the current usage rate.")}</p>
+      <p>{rotate ? t("Rotation includes all providers. The time estimate uses usage data from the current provider.") : t("We estimate when this account will reach a limit at the current usage rate.")}</p>
       <dl>
         {consumption.map(w => <Fragment key={w.label}>
           <dt>{w.label}</dt>

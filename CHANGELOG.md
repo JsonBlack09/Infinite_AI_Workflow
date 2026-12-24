@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.13
+
+- Show ready accounts across providers under **In rotation**, including
+  accounts without usage samples. Keep time estimates provider-specific.
+- Describe local models, cloud services, VS Code models, coding agents and
+  300+ API presets in the extension listing and all 36 localized descriptions.
+- Document connection setup, permissions, account switching, data storage,
+  troubleshooting, development and release checks.
+
 ## 0.9.12
 
 - Rename the extension to Infinite AI Workflow. The extension ID,

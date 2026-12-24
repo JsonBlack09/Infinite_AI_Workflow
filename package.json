@@ -2,7 +2,7 @@
   "name": "octoai-infinite",
   "displayName": "Infinite AI Workflow",
   "description": "%description%",
-  "version": "0.9.12",
+  "version": "0.9.13",
   "publisher": "Darklight",
   "license": "MIT",
   "author": {
@@ -355,7 +355,8 @@
   },
   "scripts": {
     "clean": "node scripts/clean.mjs",
-    "compile": "tsc -p tsconfig.json",
+    "compile": "node scripts/manifest-locales.mjs && tsc -p tsconfig.json",
+    "docs": "npm run compile && node scripts/docs-reference.mjs",
     "typecheck:webview": "tsc -p webview/tsconfig.json",
     "build:extension": "node scripts/esbuild.mjs --production",
     "build:webview": "vite build --config webview/vite.config.ts",
@@ -370,7 +371,7 @@
     "dev:reload": "node scripts/dev-reload.mjs",
     "dev:sync": "node scripts/dev-reload.mjs --no-reload",
     "vscode:prepublish": "npm run build",
-    "package": "vsce package --readme-path README.marketplace.md",
+    "package": "node scripts/package-target.mjs",
     "package:darwin-arm64": "node scripts/package-target.mjs darwin-arm64",
     "package:darwin-x64": "node scripts/package-target.mjs darwin-x64",
     "package:linux-x64": "node scripts/package-target.mjs linux-x64",

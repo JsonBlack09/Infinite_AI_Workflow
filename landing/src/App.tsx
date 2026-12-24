@@ -125,7 +125,7 @@ function Hero() {
           Any AI. Hit a limit?<br /> <span>Auto-switch.</span>
         </h1>
         <p className="hero-lede">
-          Use local and cloud models in VS Code. If a Codex or Claude Code account reaches its limit, Infinite AI Workflow can switch to another available account and continue the task in the same tab.
+          Bring local and cloud models, VS Code models and coding agents into one workspace. Choose from 300+ API presets or connect your own endpoint. Supported agents can switch accounts and continue in the same tab.
         </p>
         <div className="cta-row">
           <a className="button primary" href={PROJECT_URL + "#install"}>
@@ -218,7 +218,7 @@ function ContinuitySection() {
     <section id="continuity" className="section">
       <div className="section-head" data-reveal>
         <p className="kicker">Continuity</p>
-        <h2>What happens when Codex or Claude Code reaches a limit?</h2>
+        <h2>What happens when an account reaches its limit?</h2>
       </div>
       <div className="feature-grid">
         {continuityCards.map((card) => (

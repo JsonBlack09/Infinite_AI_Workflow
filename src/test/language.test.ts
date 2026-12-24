@@ -16,6 +16,7 @@ test("language changes notify once and preserve user text and placeholders", () 
     setLanguage("ru");
     setLanguage("ru");
     assert.equal(t("Settings"), "Настройки");
+    assert.equal(t("In rotation"), "В ротации");
     assert.ok(t("Options for {0}", "Work {1}").includes("Work {1}"));
     setLanguage("en");
     assert.equal(t("Settings"), "Settings");
@@ -49,12 +50,19 @@ test("the public listing uses the English description and language-neutral links
   assert.equal(manifest.homepage, project + "#readme");
   assert.equal(manifest.description, "%description%");
   const slogan = "Any AI. Hit a limit? Auto-switch.";
-  assert.ok(require("../../package.nls.json").description.startsWith(slogan));
-  for (const name of ["README.md", "README.local.md", "README.marketplace.md", "CHANGELOG.md"]) {
+  const description = require("../../package.nls.json").description;
+  assert.ok(description.startsWith(slogan));
+  assert.match(description, /local and cloud models/i);
+  assert.match(description, /coding agents/i);
+  assert.match(description, /300\+ API/);
+  assert.doesNotMatch(description, /Codex|Claude/i);
+  for (const name of ["README.md", "docs/listing/local.md", "docs/listing/marketplace.md", "CHANGELOG.md"]) {
     const text = readFileSync(path.resolve(__dirname, "../..", name), "utf8");
-    if (name.startsWith("README")) {
+    if (name !== "CHANGELOG.md") {
       const intro = text.split("\n## ")[0];
       assert.ok(intro.includes(`**${slogan}**`), name);
+      assert.match(intro, /300\+ API presets/, name);
+      assert.doesNotMatch(intro, /Codex|Claude/i, name);
       assert.ok(intro.includes(`](${project})`), name);
       assert.ok(intro.includes(`](${manifest.bugs.url})`), name);
     }
@@ -85,6 +93,9 @@ test("every locale covers the interface, commands and settings and preserves int
     for (const lang of Object.keys(languageNames) as Language[]) {
       if (lang === "en") continue;
       const labels = require(`../../package.nls.${lang}.json`);
+      assert.deepEqual(labels, require(`../../locales/manifest/${lang}.json`), lang);
+      assert.doesNotMatch(labels.description, /Codex|Claude/i, lang);
+      assert.match(labels.description, /300/, lang);
       const messages = lang === "ru" ? russian : require(`../../locales/${lang}.json`);
       assert.deepEqual(Object.keys(labels).sort(), Object.keys(en).sort(), lang);
       assert.deepEqual(Object.keys(messages).sort(), keys, lang);

@@ -3,14 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
-import { readArg, TARGETS, targetTriple } from "./daemon-targets.mjs";
+import { binaryName, currentTarget, readArg, targetTriple } from "./daemon-targets.mjs";
 
 const args = process.argv.slice(2);
-const target = readArg(args, "--target") ?? args.find((arg) => !arg.startsWith("--"));
-if (!target) {
-  console.error("Missing target. Usage: node scripts/package-target.mjs <target>");
-  process.exit(1);
-}
+const target = readArg(args, "--target") ?? args.find((arg) => !arg.startsWith("--")) ?? currentTarget();
 targetTriple(target);
 const { displayName, version } = JSON.parse(await readFile("package.json", "utf8"));
 
@@ -20,18 +16,9 @@ const tempDir = await mkdtemp(path.join(os.tmpdir(), "multiagent-vscodeignore-")
 const ignoreFile = path.join(tempDir, ".vscodeignore");
 try {
   const baseIgnore = await readFile(".vscodeignore", "utf8");
-  const ignoredTargetFolders = Object.keys(TARGETS)
-    .filter((candidate) => candidate !== target)
-    .map((candidate) => `bin/${candidate}/**`)
-    .join("\n");
-  await writeFile(
-    ignoreFile,
-    `${baseIgnore.trimEnd()}
-
-# Target-specific daemon packaging. Exclude daemon folders for other VSIX targets.
-${ignoredTargetFolders}
-`,
-  );
+  // vsce treats negated ignore patterns as unconditional inclusions.
+  // Select exactly one native executable, even after building other targets.
+  await writeFile(ignoreFile, `${baseIgnore.trimEnd()}\n!bin/${target}/${binaryName(target)}\n`);
 
   run(process.execPath, [
     vsceEntrypoint(),
@@ -43,7 +30,7 @@ ${ignoredTargetFolders}
     "--readme-path",
     // VS Code cannot show package-relative images on the extension details page.
     // Local builds have no published screenshots to link to.
-    args.includes("--local") ? "README.local.md" : "README.marketplace.md",
+    args.includes("--local") ? "docs/listing/local.md" : "docs/listing/marketplace.md",
     "--ignoreFile",
     ignoreFile,
   ]);

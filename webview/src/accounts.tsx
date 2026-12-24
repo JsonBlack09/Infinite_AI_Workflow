@@ -102,6 +102,15 @@ export function groupAccountChoices(accounts: ProviderAccountStatus[], now = Dat
   return { ready, limited };
 }
 
+/** Availability spans providers, even when an account has no quota samples yet. */
+export function rotationCounts(accounts: ProviderAccountStatus[], now = Date.now()) {
+  const { ready, limited } = groupAccountChoices(accounts, now);
+  return {
+    ready: uniqueAccountChoices(ready).length,
+    total: uniqueAccountChoices([...ready, ...limited.map(item => item.account)]).length,
+  };
+}
+
 function AccountOptions({ accounts, pinned, busy, checking, onPick }: {
   accounts: ProviderAccountStatus[]; pinned: string | null; busy: boolean; checking: boolean;
   onPick(agent: AgentKind, id: string): void;

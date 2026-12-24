@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/SECURITY.md
+    url: https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/.github/SECURITY.md
     about: Report privately. Do not open a public issue for a vulnerability.
   - name: Question or support
-    url: https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/SUPPORT.md
+    url: https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/.github/SUPPORT.md
     about: Usage questions and setup help.

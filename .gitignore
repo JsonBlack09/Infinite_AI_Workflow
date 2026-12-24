@@ -1,12 +1,56 @@
+# Dependencies and build output
 node_modules/
 out/
 dist/
 target/
 *.vsix
+/bin/
+/package.nls.*.json
+/landing/artifacts/
+
+# Editor, local tests and incoming chat attachments
 .vscode-test/
 *-upload-*/
+/docs/local-acceptance-*.md
+coverage/
+playwright-report/
+test-results/
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/extensions.json
 
-# Compiled daemons are build output, not source. Release CI builds each target
-# from crates/ on a host that can target it; locally, `npm run build:daemon`
-# followed by `npm run copy-daemon` puts one here.
-/bin/
+# Local configuration, credentials and settings exports
+.env
+.env.*
+!.env.example
+!.env.sample
+.npmrc
+*.pem
+*.key
+*.pfx
+*.p12
+*.octoai
+Infinite-AI-Workflow-settings-*.json
+OctoAI-Infinite-settings-*.json
+
+# Runtime data and private development files
+.codex/
+.claude/
+.agents/
+.octoai-infinite/
+daemon-data/
+provider-accounts/
+daemon.json
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal

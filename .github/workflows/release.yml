@@ -157,7 +157,7 @@ jobs:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
           if [ -z "$VSCE_PAT" ]; then
-            echo "Missing the VSCE_PAT GitHub Actions secret." >&2
+            echo "::error::Marketplace publishing requires the VSCE_PAT Actions secret. Configure it and re-run the failed job."
             exit 1
           fi
 

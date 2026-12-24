@@ -25,5 +25,5 @@
   "setting.unknownLimitRetrySeconds": "Retry interval in seconds when the reset time is unknown. Set 0 to wait indefinitely.",
   "setting.daemonPath": "Optional custom daemon executable. Leave empty to use the bundled version.",
   "trust": "Infinite AI Workflow can open in Restricted Mode. Repository access and local agent execution require a trusted workspace.",
-  "description": "Any AI. Hit a limit? Auto-switch. If another Codex or Claude Code account is available, your task continues in the same tab."
+  "description": "Any AI. Hit a limit? Auto-switch. Use local and cloud models, coding agents and 300+ API presets in VS Code."
 }

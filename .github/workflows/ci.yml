@@ -35,6 +35,7 @@ jobs:
       # Compiles the extension host, typechecks the webview, and runs the
       # transcript/model/slash suites against the real webview sources.
       - run: npm test
+      - run: node scripts/docs-reference.mjs --check
 
       - name: Build extension and webview bundles
         run: npm run build

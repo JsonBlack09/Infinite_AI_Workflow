@@ -186,6 +186,20 @@ test("the switcher groups exhausted accounts by next usable time and releases th
   assert.deepEqual(groupAccountChoices(all, Date.parse(inHours(3))).ready, [active, limited, short]);
 });
 
+test("rotation counts ready sign-ins across providers independently of forecast samples", async () => {
+  const { rotationCounts } = await bundle("webview/src/accounts.tsx");
+  const other = { ...account, id: "other", agent: "claude_code" };
+  const reset = measured("waiting", 100, 30, 2);
+  const accounts = [account, other, reset, { ...account, id: "alias", email: "WORK@example.test" },
+    { ...measured("paused", 10, 10), enabled: false },
+    { ...measured("missing", 10, 10), installed: false },
+    { ...revoked, id: "revoked", email: null }, { ...blocked, id: "blocked", email: null }];
+  assert.deepEqual(rotationCounts(accounts, measuredAt), { ready: 2, total: 3 });
+  assert.deepEqual(rotationCounts(accounts, Date.parse(inHours(2))), { ready: 3, total: 3 });
+  assert.deepEqual(rotationCounts([reset], measuredAt), { ready: 0, total: 1 });
+  assert.deepEqual(rotationCounts([], measuredAt), { ready: 0, total: 0 });
+});
+
 test("runtime never infers active consumption from a single wall-clock reading", async () => {
   const { estimateRuntime, formatRuntime } = await bundle("webview/src/runtimeEstimate.ts");
   const forecast = (a: any) => estimateRuntime([a], a, false, "in_order", measuredAt);
