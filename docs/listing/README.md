@@ -27,6 +27,12 @@
 
 ## JetBrains Custom Pages
 
+В поле **License** для версии на модерации закреплён
+[текст из e623703](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/e623703b31817a49b7bbdee3a908cc41e0e4a0ae/LICENSE).
+В [данных карточки](https://plugins.jetbrains.com/api/plugins/37714) это
+`urls.licenseUrl`. Во вкладке Licensing ссылка ведёт на текущий LICENSE в main.
+При следующем выпуске сравни содержимое обеих ссылок с лицензией в архиве.
+
 Публичное [описание](jetbrains/description.html) и [инструкция](jetbrains/getting-started.html)
 сохранены отдельно от дескриптора. Включено сохранение изменений из редактора
 Marketplace. При обновлении ZIP сверь поля с этими файлами. В описании и во
