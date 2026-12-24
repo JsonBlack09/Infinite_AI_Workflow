@@ -1,4 +1,5 @@
 {
+  "command.license": "Lisans",
   "command.openWorkbench": "Sohbeti aç",
   "command.newSession": "Yeni sohbet",
   "command.refresh": "Yenile",

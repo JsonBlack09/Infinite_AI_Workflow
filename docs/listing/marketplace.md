@@ -5,6 +5,10 @@
 Use local and cloud models, VS Code models and coding agents in one workspace.
 Choose from 300+ API presets or connect your own compatible endpoint.
 
+**Free for individuals, including commercial work.** Organizations need a
+[paid license](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml)
+before use. Donations do not buy a license.
+
 <img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/banner.png" width="860" alt="Free to use. Powered by your support. Every donation helps. Every bug report matters.">
 
 If Infinite AI Workflow saves you time, consider donating via Tribute.
@@ -15,7 +19,7 @@ Found a bug? Tell us how to reproduce it.
 [<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/suggest-feature.png" width="150" alt="Suggest a feature">][feature]
 
 By **JsonBlack Oleg Y.** · [GitHub repository](https://github.com/JsonBlack09/Infinite_AI_Workflow)
-· [MIT license](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE)
+· [License](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE)
 · [Known issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues)
 
 ![Infinite AI Workflow in VS Code showing a task, its chat history and changes for review](https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/marketplace-workbench.png)
@@ -142,6 +146,10 @@ review the changes in the same workbench.
   `/model` and `/permissions`.
 
 ## Get started
+
+Before your first task, confirm your use in **Infinite AI Workflow: License**.
+You can change or clear your choice there. The extension stores it in your
+VS Code profile without sending a license check to a server.
 
 1. Install the **Infinite AI Workflow** VSIX (`Darklight.octoai-infinite`) for your
    platform and open a trusted workspace. If upgrading from 0.7.x, disable the

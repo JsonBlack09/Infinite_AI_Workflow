@@ -15,6 +15,7 @@ Look for **Infinite AI Workflow** in the Command Palette. Labels follow VS Code'
 | Refresh | `octoaiInfinite.refresh` | — |
 | Select Working Folder | `octoaiInfinite.connectLocalRepo` | — |
 | Open Settings | `octoaiInfinite.openSettings` | — |
+| License | `octoaiInfinite.license` | — |
 | Manage Accounts | `octoaiInfinite.openAccounts` | — |
 | Export Accounts and Settings… | `octoaiInfinite.exportAccountSettings` | — |
 | Import Accounts and Settings… | `octoaiInfinite.importAccountSettings` | — |

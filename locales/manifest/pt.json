@@ -1,4 +1,5 @@
 {
+  "command.license": "Licen?a",
   "command.openWorkbench": "Abrir conversa",
   "command.newSession": "Nova conversa",
   "command.refresh": "Atualizar",

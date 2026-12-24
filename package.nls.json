@@ -4,6 +4,7 @@
   "command.refresh": "Refresh",
   "command.connectLocalRepo": "Select Working Folder",
   "command.openSettings": "Open Settings",
+  "command.license": "License",
   "command.openAccounts": "Manage Accounts",
   "command.exportAccountSettings": "Export Accounts and Settings…",
   "command.importAccountSettings": "Import Accounts and Settings…",

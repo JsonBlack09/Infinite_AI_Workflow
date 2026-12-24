@@ -1,4 +1,12 @@
 {
+  "License": "Leseni",
+  "Read license": "Soma leseni",
+  "I accept the license as an individual": "Ninakubali leseni kama mtu binafsi",
+  "Independent work is free, including paid projects.": "Matumizi kwa kazi binafsi ni bure, hata kwa miradi inayolipwa.",
+  "My organization has a paid license for this use": "Shirika langu lina leseni ya kulipia kwa matumizi haya",
+  "Request an organization license on GitHub": "Omba leseni ya shirika kwenye GitHub",
+  "Clear confirmation": "Futa uthibitisho",
+  "License confirmation required.": "Uthibitisho wa leseni unahitajika.",
   "Autopilot can send your instructions in a single text field. You answer forms with multiple fields or fixed choices.": "Otomatiki unaweza kutuma maelekezo yako katika uwanja mmoja maandishi. Unaweza kujibu fomu na mashamba mengi au uchaguzi imara.",
   "Autopilot stops asking your model to continue this task.": "Otomatiki inaacha kuuliza mfano wako kuendelea na kazi hii.",
   "Agent stopped before completing the reply.": "Mtu huyo aliondoka kabla ya kumaliza jibu.",

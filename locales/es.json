@@ -1,4 +1,12 @@
 {
+  "License": "Licencia",
+  "Read license": "Leer la licencia",
+  "I accept the license as an individual": "Acepto la licencia como persona f?sica",
+  "Independent work is free, including paid projects.": "El uso independiente es gratuito, incluso en proyectos remunerados.",
+  "My organization has a paid license for this use": "Mi organizaci?n tiene una licencia de pago para este uso",
+  "Request an organization license on GitHub": "Solicitar una licencia para organizaciones en GitHub",
+  "Clear confirmation": "Borrar confirmaci?n",
+  "License confirmation required.": "Debes confirmar la licencia.",
   "Autopilot can send your instructions in a single text field. You answer forms with multiple fields or fixed choices.": "El piloto automático puede rellenar un único campo de texto. Tú respondes a los formularios con varios campos u opciones fijas.",
   "Autopilot stops asking your model to continue this task.": "El piloto automático deja de pedirle al modelo que continúe con esta tarea.",
   "Agent stopped before completing the reply.": "El agente se detuvo antes de completar la respuesta.",

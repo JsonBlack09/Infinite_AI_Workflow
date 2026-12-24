@@ -1,4 +1,5 @@
 {
+  "command.license": "?????",
   "command.openWorkbench": "チャットを開く",
   "command.newSession": "新しいチャット",
   "command.refresh": "更新",

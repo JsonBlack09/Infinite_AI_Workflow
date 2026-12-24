@@ -1,4 +1,5 @@
 {
+  "command.license": "Licenza",
   "command.openWorkbench": "Apri chat",
   "command.newSession": "Nuova chat",
   "command.refresh": "Aggiorna",

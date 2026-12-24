@@ -126,6 +126,8 @@ jobs:
         with:
           name: Infinite AI Workflow ${{ github.ref_name }}
           body: |
+            [Individual use is free, including commercial projects. Organizations need a paid license.](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/LICENSE)
+
             Download the VSIX for your operating system and processor, then choose **Extensions → Install from VSIX…** in VS Code.
 
             [What's new](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md) · [Installation guide](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md#install)

@@ -285,7 +285,8 @@ async function providerWithCache() {
     get: (key: string, fallback: unknown) => saved.get(key) ?? fallback,
     update: async (key: string, value: unknown) => { saved.set(key, value); },
   };
-  const provider = new WorkbenchWebviewProvider({ extensionUri: { fsPath: "/ext" }, workspaceState }, controller, { appendLine() {} });
+  const globalState = { get: (key: string) => key === "infiniteAI.license.v1" ? "individual" : undefined };
+  const provider = new WorkbenchWebviewProvider({ extensionUri: { fsPath: "/ext" }, workspaceState, globalState }, controller, { appendLine() {} });
   return { provider, controller, cache, handlers, snapshot, calls: vscodeCalls, saved };
 }
 function makePanel(window: ReturnType<typeof fakeView>) {

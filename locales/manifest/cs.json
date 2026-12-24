@@ -1,4 +1,5 @@
 {
+  "command.license": "Licence",
   "command.openWorkbench": "Otevřít chat",
   "command.newSession": "Nový chat",
   "command.refresh": "Aktualizovat",

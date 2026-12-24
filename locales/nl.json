@@ -1,4 +1,12 @@
 {
+  "License": "Licentie",
+  "Read license": "Licentie lezen",
+  "I accept the license as an individual": "Ik accepteer de licentie als particulier",
+  "Independent work is free, including paid projects.": "Zelfstandig gebruik is gratis, ook voor betaalde opdrachten.",
+  "My organization has a paid license for this use": "Mijn organisatie heeft een betaalde licentie voor dit gebruik",
+  "Request an organization license on GitHub": "Organisatielicentie aanvragen op GitHub",
+  "Clear confirmation": "Bevestiging wissen",
+  "License confirmation required.": "Bevestig de licentie.",
   "Autopilot can send your instructions in a single text field. You answer forms with multiple fields or fixed choices.": "Autopilot kan één tekstveld invullen, formulieren met meerdere velden of vaste keuzes moet je zelf beantwoorden.",
   "Autopilot stops asking your model to continue this task.": "Autopilot vraagt uw model niet meer om deze taak voort te zetten.",
   "Agent stopped before completing the reply.": "Agent stopte voordat hij het antwoord voltooide.",

@@ -2,9 +2,9 @@
   "name": "octoai-infinite",
   "displayName": "Infinite AI Workflow",
   "description": "%description%",
-  "version": "0.9.14",
+  "version": "0.9.15",
   "publisher": "Darklight",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": {
     "name": "JsonBlack Oleg Y."
   },
@@ -117,6 +117,11 @@
         "icon": "$(settings-gear)"
       },
       {
+        "command": "octoaiInfinite.license",
+        "title": "%command.license%",
+        "category": "Infinite AI Workflow"
+      },
+      {
         "command": "octoaiInfinite.openAccounts",
         "title": "%command.openAccounts%",
         "category": "Infinite AI Workflow",
@@ -153,6 +158,9 @@
         },
         {
           "command": "octoaiInfinite.openSettings"
+        },
+        {
+          "command": "octoaiInfinite.license"
         },
         {
           "command": "octoaiInfinite.openAccounts"

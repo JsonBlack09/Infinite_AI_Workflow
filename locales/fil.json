@@ -1,4 +1,12 @@
 {
+  "License": "Lisensya",
+  "Read license": "Basahin ang lisensya",
+  "I accept the license as an individual": "Tinatanggap ko ang lisensya bilang indibidwal",
+  "Independent work is free, including paid projects.": "Libre ang paggamit sa sariling gawain, pati sa mga bayad na proyekto.",
+  "My organization has a paid license for this use": "May bayad na lisensya ang organisasyon ko para sa paggamit na ito",
+  "Request an organization license on GitHub": "Humiling ng lisensya para sa organisasyon sa GitHub",
+  "Clear confirmation": "Alisin ang kumpirmasyon",
+  "License confirmation required.": "Kailangang kumpirmahin ang lisensya.",
   "Autopilot can send your instructions in a single text field. You answer forms with multiple fields or fixed choices.": "Maaaring ipadala ng Autopilot ang iyong mga tagubilin sa isang solong patlang ng teksto. Sinasagot mo ang mga form na may maraming mga patlang o nakapirming mga pagpipilian.",
   "Autopilot stops asking your model to continue this task.": "Ang Autopilot ay tumitigil sa paghingi sa iyong modelo na magpatuloy sa gawaing ito.",
   "Agent stopped before completing the reply.": "Agent tumigil bago makumpleto ang sagot.",

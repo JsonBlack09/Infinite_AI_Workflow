@@ -5,6 +5,10 @@
 Use local and cloud models, VS Code models and coding agents in one workspace.
 Choose from 300+ API presets or connect your own compatible endpoint.
 
+**Free for individuals, including commercial work.** Organizations need a
+[paid license](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml)
+before use. Donations do not buy a license.
+
 <img src="media/support/banner.png" width="860" alt="Free to use. Powered by your support. Every donation helps. Every bug report matters.">
 
 If Infinite AI Workflow saves you time, consider donating via Tribute.
@@ -32,6 +36,14 @@ and review its changes in VS Code.
 
 The extension ID remains `Darklight.octoai-infinite` so your existing settings and history remain available.
 
+Before your first task, confirm your use in **Infinite AI Workflow: License**.
+You can change or clear your choice there. The extension stores it in your
+VS Code profile without sending a license check to a server.
+
+The [free individual license](LICENSE) covers freelancers who sell their
+work to companies. Employees working for their employer need coverage
+under the employer's paid agreement.
+
 ## Choose a connection
 
 | Goal | Options |
@@ -54,7 +66,7 @@ If every account is at its limit, the task can wait for a reset. Provider quotas
 [Settings and commands](docs/REFERENCE.md) · [Troubleshooting](docs/README.md#troubleshooting) ·
 [Support](.github/SUPPORT.md) · [Report a security issue privately](.github/SECURITY.md)
 
-By **JsonBlack Oleg Y.** · [MIT license](LICENSE) · [Third-party notices](licenses/NOTICE.md)
+By **JsonBlack Oleg Y.** · [License](LICENSE) · [Third-party notices](licenses/NOTICE.md)
 
 ---
 

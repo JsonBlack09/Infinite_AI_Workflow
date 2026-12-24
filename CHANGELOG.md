@@ -1,7 +1,13 @@
 # Changelog
 
-## 0.9.14
+## 0.9.15
 
+- Individuals can use Infinite AI Workflow for free, including for commercial
+  work. Organizations need a separate paid agreement before use. The new
+  [license](LICENSE) preserves existing rights to previously licensed material.
+- Confirm use once before starting a task. Run **Infinite AI Workflow: License**
+  to read the license, change the selection or request terms for an organization.
+  The extension stores the choice locally.
 - Add a support banner to the README and Marketplace listing, with direct
   links to donate via Tribute, report a bug or suggest a feature.
 - Keep the same links available as text in the offline extension guide.

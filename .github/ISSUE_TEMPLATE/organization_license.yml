@@ -1,0 +1,20 @@
+name: Organization license
+description: Request terms for a paid organization license for Infinite AI Workflow.
+title: "Organization license inquiry"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Do not include personal or billing details, email
+        addresses, company names, private code or credentials. The maintainer
+        will reply with next steps. Opening an issue does not grant a license.
+  - type: dropdown
+    id: request
+    attributes:
+      label: What do you need?
+      options:
+        - Pricing and terms
+        - A private discussion about a license
+        - Help with an existing license
+    validations:
+      required: true

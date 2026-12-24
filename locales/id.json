@@ -1,4 +1,12 @@
 {
+  "License": "Lisensi",
+  "Read license": "Baca lisensi",
+  "I accept the license as an individual": "Saya menerima lisensi sebagai individu",
+  "Independent work is free, including paid projects.": "Penggunaan mandiri gratis, termasuk untuk proyek berbayar.",
+  "My organization has a paid license for this use": "Organisasi saya memiliki lisensi berbayar untuk penggunaan ini",
+  "Request an organization license on GitHub": "Minta lisensi organisasi di GitHub",
+  "Clear confirmation": "Hapus konfirmasi",
+  "License confirmation required.": "Konfirmasi lisensi diperlukan.",
   "Autopilot can send your instructions in a single text field. You answer forms with multiple fields or fixed choices.": "Autopilot dapat mengirimkan instruksi Anda dalam satu bidang teks. Anda menjawab formulir dengan banyak bidang atau pilihan tetap.",
   "Autopilot stops asking your model to continue this task.": "Autopilot berhenti meminta model Anda untuk melanjutkan tugas ini.",
   "Agent stopped before completing the reply.": "Agen berhenti sebelum menyelesaikan jawabannya.",

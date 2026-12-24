@@ -1,4 +1,5 @@
 {
+  "command.license": "Licencja",
   "command.openWorkbench": "Otwórz czat",
   "command.newSession": "Nowy czat",
   "command.refresh": "Odśwież",

@@ -1,4 +1,12 @@
 {
+  "License": "Licence",
+  "Read license": "P?e??st licenci",
+  "I accept the license as an individual": "P?ij?m?m licenci jako fyzick? osoba",
+  "Independent work is free, including paid projects.": "Samostatn? pr?ce je zdarma, v?etn? placen?ch zak?zek.",
+  "My organization has a paid license for this use": "Moje organizace m? pro toto pou?it? placenou licenci",
+  "Request an organization license on GitHub": "Po??dat na GitHubu o licenci pro organizaci",
+  "Clear confirmation": "Zru?it potvrzen?",
+  "License confirmation required.": "Potvr?te licenci.",
   "Autopilot can send your instructions in a single text field. You answer forms with multiple fields or fixed choices.": "Autopilot může vyplnit jedno textové pole, formuláře s více poli nebo pevnými volbami musíte odpovědět sami.",
   "Autopilot stops asking your model to continue this task.": "Autopilot přestane žádat model, aby pokračoval v této úloze.",
   "Agent stopped before completing the reply.": "Agent se zastavil, než dokončil odpověď.",

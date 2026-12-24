@@ -5,7 +5,9 @@
 Use local and cloud models, VS Code models and coding agents in one workspace.
 Choose from 300+ API presets or connect your own compatible endpoint.
 
-**Free to use. Powered by your support.**
+**Free for individuals, including commercial work.** Organizations need a
+[paid license](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml)
+before use. Donations do not buy a license.
 
 If Infinite AI Workflow saves you time, consider donating via Tribute.
 Found a bug? Tell us how to reproduce it.
@@ -19,10 +21,14 @@ Provider limits and charges still apply.
 
 By **JsonBlack Oleg Y.** · [GitHub repository](https://github.com/JsonBlack09/Infinite_AI_Workflow)
 · [Project guide](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/docs/README.md)
-· [MIT license](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE)
+· [License](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE)
 · [Known issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues)
 
 ## Open your first chat
+
+Before your first task, confirm your use in **Infinite AI Workflow: License**.
+You can change or clear your choice there. The extension stores it in your
+VS Code profile without sending a license check to a server.
 
 1. Open a trusted workspace and select the Infinite AI Workflow icon in the Activity Bar.
 2. Open **☰ → Open Settings → Providers** and choose a connection below.

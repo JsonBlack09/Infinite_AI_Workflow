@@ -1,4 +1,12 @@
 {
+  "License": "Lisans",
+  "Read license": "Lisans? oku",
+  "I accept the license as an individual": "Lisans? birey olarak kabul ediyorum",
+  "Independent work is free, including paid projects.": "?cretli projeler dahil ba??ms?z ?al??malar i?in kullan?m ?cretsizdir.",
+  "My organization has a paid license for this use": "Kurulu?umun bu kullan?m i?in ?cretli lisans? var",
+  "Request an organization license on GitHub": "GitHub ?zerinden kurulu? lisans? iste",
+  "Clear confirmation": "Onay? temizle",
+  "License confirmation required.": "Lisans onay? gerekiyor.",
   "Autopilot can send your instructions in a single text field. You answer forms with multiple fields or fixed choices.": "Otopilot tek bir metin alanını doldurabilir. Çok alanlı veya sabit seçimli formlara kendi kendiniz cevap vermelisiniz.",
   "Autopilot stops asking your model to continue this task.": "Otopilot, modelinizin bu görevi devam ettirmesini istemeyi durdurdu.",
   "Agent stopped before completing the reply.": "Ajan cevabı tamamlamadan durdu.",

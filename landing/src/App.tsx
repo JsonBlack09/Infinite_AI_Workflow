@@ -134,7 +134,9 @@ function Hero() {
           </a>
         </div>
         <p className="availability">
-          Free and open source. No extension quotas. Provider limits and charges still apply.
+          Free for individuals, including commercial work. Organizations need a{" "}
+          <a href={PROJECT_URL + "/issues/new?template=organization_license.yml"}>paid license</a>.
+          {" "}Provider limits and charges still apply.
         </p>
         <SessionCard />
       </div>
@@ -297,7 +299,7 @@ function Footer() {
     <footer className="footer">
       <span>Infinite AI Workflow by JsonBlack Oleg Y.</span>
       <a href={PROJECT_URL + "/issues"}>Report a bug on GitHub</a>
-      <a href={PROJECT_URL + "/blob/main/LICENSE"}>MIT license</a>
+      <a href={PROJECT_URL + "/blob/main/LICENSE"}>License</a>
     </footer>
   );
 }

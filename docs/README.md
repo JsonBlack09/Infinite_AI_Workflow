@@ -604,9 +604,18 @@ platform-specific packaging notes.
 
 ## License
 
-The [MIT license](../LICENSE) permits commercial use, modification and redistribution
-of Infinite AI Workflow. Include both copyright notices and the MIT permission notice
-with copies or substantial portions of the software.
+From 0.9.15, [individual use](../LICENSE) is free, including commercial
+projects and freelance work. Use by or on behalf of an organization requires
+a [paid agreement](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml)
+in advance. This includes nonprofits, education and government. Only discuss
+non-sensitive information in the public issue. Donations are voluntary.
+
+The extension asks for confirmation before your first task. Run
+**Infinite AI Workflow: License** to read the bundled terms, change the
+selection or clear it. Only the choice is stored in this VS Code profile.
+There is no online activation or automatic organization detection.
+Previous MIT grants and the [original notices](../licenses/legacy-mit.txt)
+remain in effect for the material they cover.
 
 See [NOTICE.md](../licenses/NOTICE.md) for third-party credits and [PUBLISHING.md](development/publishing.md)
 for release and Marketplace packaging notes.

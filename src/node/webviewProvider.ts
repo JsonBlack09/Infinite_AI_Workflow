@@ -12,6 +12,7 @@ import type { AgentThreadEvent, WorkbenchSnapshot } from "./types";
 import { TranscriptCache } from "./transcriptCache";
 import { modelActions } from "../modelChat";
 import { isModelChat, ModelChats } from "./modelChats";
+import { needsLicense, UsageLicense } from "./usageLicense";
 import type { ChatEditor, WorkbenchController } from "./workbenchController";
 
 const VIEW_ID = "multiagent.workbench";
@@ -68,6 +69,7 @@ type View = {
 };
 
 export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
+  readonly license: UsageLicense;
   private readonly models: ModelChats;
   private readonly views = new Set<View>();
   private readonly disposables: vscode.Disposable[] = [];
@@ -88,6 +90,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     private readonly controller: WorkbenchController,
     private readonly output: Pick<vscode.OutputChannel, "appendLine">
   ) {
+    this.license = new UsageLicense(context);
     this.models = new ModelChats(context, () => {
       const snapshot = this.controller.currentSnapshot;
       if (!snapshot || this.disposed) return;
@@ -550,9 +553,21 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     };
     this.views.add(view);
     view.disposables.push(
-      webview.onDidReceiveMessage((message) => {
+      webview.onDidReceiveMessage(async (message) => {
         view.unanswered = 0;
         if (message?.type === "pong") return;
+        if (message && needsLicense(message) && !this.license.confirmed) {
+          // Don't start a stale request after the webview's 90-second deadline.
+          const started = Date.now();
+          const accepted = await this.license.manage().catch(() => false);
+          if (!this.views.has(view)) return;
+          if (!accepted || Date.now() - started >= 80_000) {
+            const error = t("License confirmation required.");
+            return this.post(view, message.requestId
+              ? { type: "operationResult", requestId: message.requestId, error }
+              : { type: "error", message: error });
+          }
+        }
         if (message?.type === "dialogAnswer") {
           if (this.dialog?.view === view && this.dialog.id === message.id) {
             this.dialog.resolve(message.answer);

@@ -1,22 +1,68 @@
-MIT License
+Infinite AI Workflow License, version 1.0
+Copyright (c) 2026 JsonBlack Oleg Y.
 
-Copyright (c) 2026 JsonBlack Oleg Y. (OctoAI-Infinite)
-Copyright (c) 2026 Perpetual
+1. Scope
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+These terms cover the author's contributions to the Infinite AI Workflow
+extension, its bundled service, source code and documentation distributed
+under this license, starting with release 0.9.15 (the Software). You may
+inspect this license and the source before deciding whether to use the
+Software. By confirming individual use or using the Software under the
+individual grant, you accept these terms. If you do not accept them, do
+not use the Software unless a separate license permits that use.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. Free individual license
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+The author grants each natural person a worldwide, non-exclusive,
+royalty-free license for the duration of copyright to install, run, copy,
+build and privately modify the Software for their own independent work,
+including commercial work. This covers freelancers, self-employed people
+and sole proprietors acting in their own name. There is no revenue limit.
+
+You may use the Software as an independent professional to create and sell
+products or deliver paid work to clients, including organizations. A client
+receiving your work does not need a license merely to receive it. This
+license imposes no conditions on your output unless it includes parts of
+the Software itself. Other services and materials may have their own terms.
+
+3. Paid organization license
+
+Organizations have no free right to use the Software. Any use by or on
+behalf of an organization requires a separate paid written license from
+the author covering that use in advance. This applies regardless of size
+or profit status, including companies, nonprofits, educational institutions,
+public bodies and other organized entities. It includes employees performing
+their duties, contractors acting as part of the organization's workforce
+and deployments or services operated for the organization. A personal
+device or account does not make this use individual. A person working
+independently for a client as described in section 2 remains eligible.
+
+The paid agreement sets the scope, fees and term of organizational use.
+Selecting an option in the extension, sending a request or making a
+donation does not grant an organization a license. To request terms, visit
+https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml
+
+4. Copies and distribution
+
+Retain the license and notices in copies. You may submit proposed changes
+to the upstream project and use the repository hosting service's built-in
+viewing and forking features under its terms. Except as allowed above, by
+separate agreement or by applicable law, no permission is granted to
+redistribute, sublicense, resell or offer the Software itself as a service.
+Rights not expressly granted are reserved.
+
+5. Prior versions and other authors
+
+These terms do not withdraw or restrict rights already granted under MIT
+or any other license. Earlier MIT releases and independently licensed
+material, including the original Perpetual code, retain their licenses.
+See licenses/legacy-mit.txt and licenses/NOTICE.md. Those licenses govern
+their respective materials wherever included.
+
+6. Warranty and liability
+
+To the extent permitted by law, the Software is provided as is, without
+warranties of any kind, including merchantability, fitness for a particular
+purpose or non-infringement. To that extent the author is not liable for
+claims, damages or other liability arising from use of the Software.
+Nothing in this license limits rights that cannot be excluded by law.

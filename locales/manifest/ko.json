@@ -1,4 +1,5 @@
 {
+  "command.license": "????",
   "command.openWorkbench": "채팅 열기",
   "command.newSession": "새 채팅",
   "command.refresh": "새로 고침",

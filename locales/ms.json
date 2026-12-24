@@ -1,4 +1,12 @@
 {
+  "License": "Lesen",
+  "Read license": "Baca lesen",
+  "I accept the license as an individual": "Saya menerima lesen sebagai individu",
+  "Independent work is free, including paid projects.": "Penggunaan untuk kerja sendiri adalah percuma, termasuk projek berbayar.",
+  "My organization has a paid license for this use": "Organisasi saya mempunyai lesen berbayar untuk penggunaan ini",
+  "Request an organization license on GitHub": "Mohon lesen organisasi di GitHub",
+  "Clear confirmation": "Kosongkan pengesahan",
+  "License confirmation required.": "Pengesahan lesen diperlukan.",
   "Autopilot can send your instructions in a single text field. You answer forms with multiple fields or fixed choices.": "Autopilot boleh menghantar arahan anda dalam medan teks tunggal. Anda menjawab borang dengan medan berbilang atau pilihan tetap.",
   "Autopilot stops asking your model to continue this task.": "Autopilot berhenti meminta model anda untuk meneruskan tugas ini.",
   "Agent stopped before completing the reply.": "Agen berhenti sebelum menyelesaikan jawapan.",

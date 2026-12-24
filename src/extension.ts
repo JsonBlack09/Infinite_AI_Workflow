@@ -58,6 +58,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (initialRepoId) provider.openChat(null, { initialRepoIds: [initialRepoId] });
     }),
     vscode.commands.registerCommand("octoaiInfinite.openSettings", () => provider.showSettings()),
+    vscode.commands.registerCommand("octoaiInfinite.license", () => provider.license.manage()),
     vscode.commands.registerCommand("octoaiInfinite.openAccounts", () => provider.showSettings("accounts")),
     vscode.commands.registerCommand("octoaiInfinite.exportAccountSettings", () => controller.handleMessage({ type: "exportAccountSettings" })),
     vscode.commands.registerCommand("octoaiInfinite.importAccountSettings", () => controller.handleMessage({ type: "importAccountSettings" })),

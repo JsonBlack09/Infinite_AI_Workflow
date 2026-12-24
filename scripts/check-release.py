@@ -28,6 +28,10 @@ def check_release(directory):
                     raise SystemExit(f"{name}: mismatched {key}")
             if identity.get("TargetPlatform") != target:
                 raise SystemExit(f"{name}: mismatched platform")
+            for path, source in [("LICENSE.txt", "LICENSE"), ("licenses/legacy-mit.txt", "licenses/legacy-mit.txt")]:
+                actual_text = package.read(f"extension/{path}").decode("utf-8").splitlines()
+                if actual_text != Path(source).read_text(encoding="utf-8").splitlines():
+                    raise SystemExit(f"{name}: mismatched {source}")
             print(f"Verified {name}")
 
 

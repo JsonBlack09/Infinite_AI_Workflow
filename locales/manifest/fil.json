@@ -1,4 +1,5 @@
 {
+  "command.license": "Lisensya",
   "command.openWorkbench": "Buksan ang chat",
   "command.newSession": "Bagong chat",
   "command.refresh": "I-refresh",

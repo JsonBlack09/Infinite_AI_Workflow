@@ -1,4 +1,12 @@
 {
+  "License": "Licen??",
+  "Read license": "Cite?te licen?a",
+  "I accept the license as an individual": "Accept licen?a ca persoan? fizic?",
+  "Independent work is free, including paid projects.": "Utilizarea independent? este gratuit?, inclusiv pentru proiecte pl?tite.",
+  "My organization has a paid license for this use": "Organiza?ia mea are o licen?? pl?tit? pentru aceast? utilizare",
+  "Request an organization license on GitHub": "Solicit? o licen?? pentru organiza?ie pe GitHub",
+  "Clear confirmation": "?terge confirmarea",
+  "License confirmation required.": "Este necesar? confirmarea licen?ei.",
   "Autopilot can send your instructions in a single text field. You answer forms with multiple fields or fixed choices.": "Pilotul automat poate completa un câmp de text, iar formularele cu mai multe câmpuri sau cu opțiuni fixe trebuie completate de dvs.",
   "Autopilot stops asking your model to continue this task.": "Pilotul automat nu mai solicită modelului dvs. să continue această sarcină.",
   "Agent stopped before completing the reply.": "Agentul s-a oprit înainte de a completa răspunsul.",

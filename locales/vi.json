@@ -1,4 +1,12 @@
 {
+  "License": "Gi?y ph?p",
+  "Read license": "??c gi?y ph?p",
+  "I accept the license as an individual": "T?i ch?p nh?n gi?y ph?p v?i t? c?ch c? nh?n",
+  "Independent work is free, including paid projects.": "Mi?n ph? cho c?ng vi?c ??c l?p, k? c? d? ?n c? tr? ph?.",
+  "My organization has a paid license for this use": "T? ch?c c?a t?i c? gi?y ph?p tr? ph? cho m?c ??ch n?y",
+  "Request an organization license on GitHub": "Y?u c?u gi?y ph?p t? ch?c tr?n GitHub",
+  "Clear confirmation": "X?a x?c nh?n",
+  "License confirmation required.": "C?n x?c nh?n gi?y ph?p.",
   "Autopilot can send your instructions in a single text field. You answer forms with multiple fields or fixed choices.": "Tự động có thể gửi lệnh của bạn trong một ô văn bản duy nhất. Bạn trả lời các mẫu với nhiều ô hoặc các lựa chọn cố định.",
   "Autopilot stops asking your model to continue this task.": "Tự động ngừng yêu cầu mô hình của bạn tiếp tục nhiệm vụ này.",
   "Agent stopped before completing the reply.": "Đặc vụ dừng lại trước khi hoàn thành câu trả lời.",

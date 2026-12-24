@@ -4,7 +4,10 @@
 JsonBlack Oleg Y. It includes the VS Code extension and the bundled `am-daemon`
 service built from this source tree.
 
-The [MIT license](../LICENSE) includes the original and current copyright notices.
+The [Infinite AI Workflow License](../LICENSE) applies to the author's new
+contributions from 0.9.15. The [original MIT text and both copyright
+notices](legacy-mit.txt) remain in effect for the earlier MIT material,
+including the code from Perpetual. The licenses below remain unchanged.
 
 The provider presets include data from [Models.dev](https://models.dev/),
 copyright (c) 2025 models.dev, used under the [MIT license](models-dev.txt).
