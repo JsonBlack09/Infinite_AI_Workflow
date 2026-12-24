@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.14
+
+- Add a support banner to the README and Marketplace listing, with direct
+  links to donate via Tribute, report a bug or suggest a feature.
+- Keep the same links available as text in the offline extension guide.
+
 ## 0.9.13
 
 - Show ready accounts across providers under **In rotation**, including

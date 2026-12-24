@@ -4,19 +4,25 @@
 
 Use local and cloud models, VS Code models and coding agents in one workspace.
 Choose from 300+ API presets or connect your own compatible endpoint.
-Ask a model to explain a code snippet, or give a coding agent a project folder
-and review its changes in VS Code.
+
+<img src="media/support/banner.png" width="860" alt="Free to use. Powered by your support. Every donation helps. Every bug report matters.">
+
+If Infinite AI Workflow saves you time, consider donating via Tribute.
+Found a bug? Tell us how to reproduce it.
+
+[<img src="media/support/donate.png" width="102" alt="Donate via Tribute">][donate]
+[<img src="media/support/report-bug.png" width="136" alt="Report a bug">][bug]
+[<img src="media/support/suggest-feature.png" width="170" alt="Suggest a feature">][feature]
 
 [Download the latest VSIX](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) ·
 [Project guide](docs/README.md) · [API catalog](docs/REFERENCE.md#api-presets) ·
-[GitHub repository](https://github.com/JsonBlack09/Infinite_AI_Workflow)
-
-**Help us find bugs.** Try the extension on a real task and
-[report problems in GitHub Issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues).
-Include the steps to reproduce the issue, what you expected and what happened.
-Remove private code and credentials before posting.
+[Known issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues) ·
+[⭐ Star on GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow)
 
 ![Infinite AI Workflow in VS Code with a coding task, chat history and changes for review](media/marketplace-workbench.png)
+
+Ask a model to explain a code snippet, or give a coding agent a project folder
+and review its changes in VS Code.
 
 ## Install
 
@@ -48,4 +54,19 @@ If every account is at its limit, the task can wait for a reset. Provider quotas
 [Settings and commands](docs/REFERENCE.md) · [Troubleshooting](docs/README.md#troubleshooting) ·
 [Support](.github/SUPPORT.md) · [Report a security issue privately](.github/SECURITY.md)
 
-By **JsonBlack Oleg Y.** · [MIT license](LICENSE) · [Third-party notices](licenses/NOTICE.md) · [Donate via Tribute](https://web.tribute.tg/d/Xmp)
+By **JsonBlack Oleg Y.** · [MIT license](LICENSE) · [Third-party notices](licenses/NOTICE.md)
+
+---
+
+**Every donation helps. Every bug report matters.**
+
+Include the steps to reproduce a bug, what you expected and what happened.
+Remove private code and credentials before posting.
+
+[<img src="media/support/donate.png" width="90" alt="Donate via Tribute">][donate]
+[<img src="media/support/report-bug.png" width="120" alt="Report a bug">][bug]
+[<img src="media/support/suggest-feature.png" width="150" alt="Suggest a feature">][feature]
+
+[donate]: https://web.tribute.tg/d/Xmp
+[bug]: https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=bug_report.yml
+[feature]: https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=feature_request.yml

@@ -4,24 +4,29 @@
 
 Use local and cloud models, VS Code models and coding agents in one workspace.
 Choose from 300+ API presets or connect your own compatible endpoint.
-Ask a model to explain a code snippet, or give a coding agent a project folder
-and review its changes in VS Code.
 
-Keep each task in its own tab. With **Auto-switch accounts** enabled for
-a supported agent, another available account can pick up the task in the
-same tab. If all accounts reach their limits, the task can wait for a reset.
-Provider limits and charges still apply.
+<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/banner.png" width="860" alt="Free to use. Powered by your support. Every donation helps. Every bug report matters.">
+
+If Infinite AI Workflow saves you time, consider donating via Tribute.
+Found a bug? Tell us how to reproduce it.
+
+[<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/donate.png" width="90" alt="Donate via Tribute">][donate]
+[<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/report-bug.png" width="120" alt="Report a bug">][bug]
+[<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/suggest-feature.png" width="150" alt="Suggest a feature">][feature]
 
 By **JsonBlack Oleg Y.** · [GitHub repository](https://github.com/JsonBlack09/Infinite_AI_Workflow)
 · [MIT license](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE)
-· [Donate via Tribute](https://web.tribute.tg/d/Xmp)
+· [Known issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues)
 
-**Help us find bugs.** Try Infinite AI Workflow in your day-to-day work.
-If something goes wrong, [report it in GitHub Issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues).
-Include the steps to reproduce it, what you expected and what happened instead.
-Remove private code and credentials before posting.
+![Infinite AI Workflow in VS Code showing a task, its chat history and changes for review](https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/marketplace-workbench.png)
+
+*Example task and accounts. When one account reaches its limit, another
+continues the task in the same tab.*
 
 ## Choose a connection
+
+Ask a model to explain a code snippet, or give a coding agent a project folder
+and review its changes in VS Code.
 
 | What you want to do | What to connect | How it works |
 | --- | --- | --- |
@@ -41,10 +46,8 @@ gets a locally generated summary. If work never started, the full request
 is retried. Earlier parts stay in the sidebar under the current chat.
 Use **Open current chat** to return from an earlier part.
 
-![A task continues from Codex to Claude in the Infinite AI Workflow workbench, with the same conversation and changed files](https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/marketplace-workbench.png)
-
-*The VS Code extension with an example task and accounts. Codex reaches its
-limit and Claude continues the work in the same tab.*
+If all accounts reach their limits, the task can wait for a reset.
+Provider limits and charges still apply.
 
 ### Choose how accounts rotate
 
@@ -168,6 +171,21 @@ credentials and session history. Codex reset credits are off by default, and
 Infinite AI Workflow does not enable Claude paid extra usage.
 
 [Project guide](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/docs/README.md)
-· [Report an issue](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues)
 · [Support](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/.github/SUPPORT.md)
-· [Source code](https://github.com/JsonBlack09/Infinite_AI_Workflow)
+· [Report a security issue privately](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/.github/SECURITY.md)
+· [⭐ Star on GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow)
+
+---
+
+**Every donation helps. Every bug report matters.**
+
+Include the steps to reproduce a bug, what you expected and what happened.
+Remove private code and credentials before posting.
+
+[<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/donate.png" width="90" alt="Donate via Tribute">][donate]
+[<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/report-bug.png" width="120" alt="Report a bug">][bug]
+[<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/suggest-feature.png" width="150" alt="Suggest a feature">][feature]
+
+[donate]: https://web.tribute.tg/d/Xmp
+[bug]: https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=bug_report.yml
+[feature]: https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=feature_request.yml

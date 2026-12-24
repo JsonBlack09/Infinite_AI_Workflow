@@ -4,8 +4,13 @@
 
 Use local and cloud models, VS Code models and coding agents in one workspace.
 Choose from 300+ API presets or connect your own compatible endpoint.
-Ask a model to explain a code snippet, or give a coding agent a project folder
-and review its changes in VS Code.
+
+**Free to use. Powered by your support.**
+
+If Infinite AI Workflow saves you time, consider donating via Tribute.
+Found a bug? Tell us how to reproduce it.
+
+**[💜 Donate via Tribute][donate]** · **[🐛 Report a bug][bug]** · **[💡 Suggest a feature][feature]**
 
 Keep each task in its own tab. With **Auto-switch accounts** enabled for
 a supported agent, another available account can pick up the task in the
@@ -15,18 +20,16 @@ Provider limits and charges still apply.
 By **JsonBlack Oleg Y.** · [GitHub repository](https://github.com/JsonBlack09/Infinite_AI_Workflow)
 · [Project guide](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/docs/README.md)
 · [MIT license](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE)
-· [Donate via Tribute](https://web.tribute.tg/d/Xmp)
-
-**Help us find bugs.** Try Infinite AI Workflow in your day-to-day work.
-If something goes wrong, [report it in GitHub Issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues).
-Include the steps to reproduce it, what you expected and what happened instead.
-Remove private code and credentials before posting.
+· [Known issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues)
 
 ## Open your first chat
 
 1. Open a trusted workspace and select the Infinite AI Workflow icon in the Activity Bar.
 2. Open **☰ → Open Settings → Providers** and choose a connection below.
 3. Select **New chat** or **Save and start chat**.
+
+Ask a model to explain a code snippet, or give a coding agent a project folder
+and review its changes in VS Code.
 
 | What you want to do | What to connect | How it works |
 | --- | --- | --- |
@@ -184,3 +187,19 @@ to sign in. The file excludes credentials and chats.
 Use **⋯ → Export Chat…** on a chat row to save one part or the entire
 conversation as Markdown or JSON. The export includes attachment names
 and omits the files themselves and tool logs.
+
+[Report a security issue privately](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/.github/SECURITY.md)
+· [⭐ Star on GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow)
+
+---
+
+**Every donation helps. Every bug report matters.**
+
+Include the steps to reproduce a bug, what you expected and what happened.
+Remove private code and credentials before posting.
+
+**[💜 Donate via Tribute][donate]** · **[🐛 Report a bug][bug]** · **[💡 Suggest a feature][feature]**
+
+[donate]: https://web.tribute.tg/d/Xmp
+[bug]: https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=bug_report.yml
+[feature]: https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=feature_request.yml
