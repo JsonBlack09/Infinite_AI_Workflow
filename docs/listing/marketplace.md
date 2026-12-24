@@ -40,7 +40,7 @@ and review its changes in VS Code.
 | --- | --- | --- |
 | Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
 | Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
-| Keep a coding task running across usage limits | Codex CLI or Claude Code | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
+| Keep a coding task running across usage limits | Two or more accounts in **Settings → Accounts** | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
 
 Open **Settings → Providers** to get started. For a custom API, choose
 OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.
@@ -48,7 +48,7 @@ Check the endpoint before entering a key. Provider charges may apply.
 
 ## Continue a task after a usage limit
 
-Connect at least two Codex CLI or Claude Code accounts in **Settings → Accounts**
+Connect at least two accounts in **Settings → Accounts**
 and enable **Auto-switch accounts** in the chat’s agent menu. Each time an
 account hits a limit, the extension automatically moves the task to the next
 available account.
@@ -82,14 +82,14 @@ Workflow tracks each account separately and skips accounts at their limit.
 Choose a strategy for each chat under **Auto-switch accounts** in the agent menu.
 Choose **Auto** to apply that strategy from the first message, or pick a
 specific starting account. Follow-up messages keep the current account.
-You can use multiple accounts from one provider or a mix of both.
+You can use multiple accounts from one provider or combine accounts from different providers.
 
 ![Active account, remaining five-hour and weekly quotas, and rotation forecast](https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/marketplace-account-quota.png)
 
 *In this example, **Account & usage** estimates 1 h 30 min on the current account
 alone and 14 h 48 min before a pause with rotation. The forecast changes with usage.*
 
-![Infinite AI Workflow account settings showing Codex and Claude accounts, remaining quotas and the reset time for a limited account](https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/marketplace-accounts.png)
+![Infinite AI Workflow account settings showing example accounts, remaining quotas and the reset time for a limited account](https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/marketplace-accounts.png)
 
 *Example accounts in the extension’s VS Code settings panel. Each account has its own
 sign-in, usage state, and place in the rotation.*

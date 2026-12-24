@@ -34,6 +34,9 @@ try {
     await page.emulateMedia({ reducedMotion: target.reducedMotion });
 
     const messages = [];
+    page.on("response", response => {
+      if (response.status() >= 400) messages.push(`${response.status()} ${response.url()}`);
+    });
     page.on("console", (message) => {
       if (["error", "warning"].includes(message.type())) {
         messages.push(`${message.type()}: ${message.text()}`);
@@ -44,6 +47,13 @@ try {
     });
 
     await page.goto(url, { waitUntil: "networkidle" });
+    const main = await page.locator("main").innerText();
+    assert(!/\b(?:Codex|Claude|ChatGPT)\b/i.test(main), "Describe rotation with accounts, not a provider pair");
+    const rootPaths = await page.locator("img, video, script[src], link[href]").evaluateAll(elements =>
+      elements.flatMap(element => ["src", "poster", "href"].map(key => element.getAttribute(key)))
+        .filter(path => path?.startsWith("/"))
+    );
+    assert(!rootPaths.length, `Assets must work under a project subdirectory: ${rootPaths.join(", ")}`);
     await page.waitForTimeout(300);
     await page.screenshot({
       path: resolve(artifactDir, `${target.name}.png`),
@@ -100,6 +110,31 @@ try {
     assert(screenshots === 2, `${target.name}: expected two full-size rotation screenshots`);
     await examples.screenshot({ path: resolve(artifactDir, `${target.name}-rotation.png`), animations: "disabled" });
 
+    const demo = page.locator("#jetbrains video");
+    await demo.scrollIntoViewIfNeeded();
+    const video = await demo.evaluate(async player => {
+      const poster = new Image();
+      poster.src = player.poster;
+      await poster.decode();
+      return { poster: poster.naturalWidth, src: player.currentSrc || player.src, controls: player.controls };
+    });
+    assert(video.poster === 1920 && video.controls, `${target.name}: demo poster or controls missing`);
+    const response = await page.request.head(video.src);
+    assert(response.ok() && response.headers()["content-type"] === "video/mp4", "Missing rotation video");
+    await page.locator("#jetbrains").screenshot({
+      path: resolve(artifactDir, `${target.name}-jetbrains.png`), animations: "disabled"
+    });
+    const example = page.locator(".rotation-example");
+    for (const [label, next] of [["In order", 2], ["Balance limits", 3]]) {
+      await example.getByRole("button", { name: label }).click();
+      const selected = await example.locator('[data-next="true"] span').first().textContent();
+      assert(selected === "Account " + next, `${label}: wrong next account`);
+      assert((await example.getByRole("status").innerText()).includes(selected), "Wrong strategy explanation");
+    }
+    await page.locator("#extension").screenshot({
+      path: resolve(artifactDir, `${target.name}-selection.png`), animations: "disabled"
+    });
+
     assert(messages.length === 0, `${target.name}: console/page errors:\n${messages.join("\n")}`);
     assert(report.overflowX === 0, `${target.name}: horizontal overflow ${report.overflowX}px`);
     assert(report.heroHeight && report.heroHeight > 420, `${target.name}: hero did not render`);
@@ -122,6 +157,13 @@ try {
 
     reports.push({ target, ...report });
     await page.close();
+    if (["desktop", "mobile"].includes(target.name)) {
+      const direct = await browser.newPage({ viewport: { width: target.width, height: target.height } });
+      await direct.goto(url + "#jetbrains", { waitUntil: "networkidle" });
+      const section = await direct.locator("#jetbrains").boundingBox();
+      assert(section && Math.abs(section.y) < 160, `${target.name}: direct link missed the video`);
+      await direct.close();
+    }
   }
 
   console.log(JSON.stringify(reports, null, 2));

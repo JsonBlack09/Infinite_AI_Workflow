@@ -1,4 +1,4 @@
-<idea-plugin>
+<idea-plugin url="https://jsonblack09.github.io/Infinite_AI_Workflow/">
   <id>com.darklight.infiniteAIWorkflow</id>
   <name>Infinite AI Workflow</name>
   <version>@VERSION@</version>
@@ -6,7 +6,7 @@
   <description><![CDATA[
     <p><b>Accounts switch automatically. Your task keeps going.</b></p>
 
-    <p>Each time a Codex CLI or Claude Code account reaches its usage limit, Infinite AI Workflow automatically switches to the next available account. Your task continues in the same tab without you having to restart it or repeat your instructions.</p>
+    <p>Each time an account reaches its usage limit, Infinite AI Workflow automatically switches to the next available account. Your task continues in the same tab without you having to restart it or repeat your instructions.</p>
 
     <h3>Automatic account rotation</h3>
     <ul>
@@ -21,12 +21,17 @@
 
     <p>You can also chat with local or cloud models, adjust reasoning effort on supported models, review code changes and keep a separate history for each project. Provider limits and charges still apply.</p>
 
-    <p><b>Requirements</b><br>Local preview for @TARGET@. Requires JetBrains Runtime with JCEF and the Terminal plugin enabled.</p>
+    <p><b>Requirements</b><br>@EDITION@ Requires JetBrains Runtime with JCEF and the Terminal plugin enabled.</p>
 
     <p><b>Licensing</b><br>Free for individuals, including independent commercial work. Organizations need a <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml">separate paid license</a>.</p>
 
-    <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow">GitHub</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/README.md">Documentation</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/issues">Report an issue</a></p>
+    <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow">GitHub</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/README.md">Documentation</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/PRIVACY.md">Privacy policy</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/issues">Report an issue</a></p>
   ]]></description>
+  <change-notes><![CDATA[
+    <p>Follow one task across three account switches in the updated guide. Expand earlier chats in Session Manager and compare the estimated time left on one account with the forecast for rotation in Account &amp; usage.</p>
+    <p>The plugin manager now displays the full-color logo. The tool window button keeps its compact icon.</p>
+    <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/CHANGELOG.md">Full changelog</a></p>
+  ]]></change-notes>
   <idea-version since-build="243"/>
   <depends>com.intellij.modules.platform</depends>
   <depends>org.jetbrains.plugins.terminal</depends>

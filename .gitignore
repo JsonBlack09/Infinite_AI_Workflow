@@ -26,6 +26,7 @@ Thumbs.db
 !.vscode/extensions.json
 
 # Local configuration, credentials and settings exports
+/CREDS.md
 .env
 .env.*
 !.env.example

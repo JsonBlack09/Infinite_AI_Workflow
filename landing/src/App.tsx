@@ -7,11 +7,10 @@ const navItems = [
 ];
 
 const toolLogos = [
-  { name: "Claude Code", logo: "/logos/claude.svg" },
-  { name: "Codex", logo: "/logos/openai.svg" },
-  { name: "VS Code", logo: "/logos/vscode.svg" },
-  { name: "GitHub", logo: "/logos/github.svg" },
-  { name: "MCP", logo: "/logos/mcp.svg" },
+  { name: "VS Code", logo: "./logos/vscode.svg" },
+  { name: "Ollama", logo: "./logos/ollama.svg" },
+  { name: "GitHub", logo: "./logos/github.svg" },
+  { name: "MCP", logo: "./logos/mcp.svg" },
 ];
 
 const taskTree = new URL("../../media/marketplace-chat-tree.png", import.meta.url).href;
@@ -21,7 +20,7 @@ const continuityCards = [
   {
     eyebrow: "Automatic account rotation",
     title: "The next account takes over.",
-    body: "Connect two or more Codex CLI or Claude Code accounts and enable Auto-switch accounts. Rotation continues at every limit as long as another account is available.",
+    body: "Connect at least two accounts from one or more providers and enable Auto-switch accounts. Rotation continues as long as another account is available.",
   },
   {
     eyebrow: "Task progress",
@@ -44,15 +43,22 @@ const developerBullets = [
 ];
 
 const sessionLog = [
-  { time: "08:41:12", actor: "claude code", note: "usage limit reached" },
-  { time: "08:41:12", actor: "Infinite AI Workflow", note: "automatically switched to a Codex account" },
-  { time: "08:41:15", actor: "codex", note: "resumed on fix/parser-timeout" },
-  { time: "08:41:58", actor: "codex", note: "diff ready for review" },
+  { time: "08:41:12", actor: "Account 1", note: "usage limit reached" },
+  { time: "08:41:12", actor: "Infinite AI Workflow", note: "automatically switched to Account 2" },
+  { time: "08:41:15", actor: "Account 2", note: "resumed work on fix/parser-timeout" },
+  { time: "08:41:58", actor: "Account 2", note: "diff ready for review" },
 ];
 
 export function App() {
   const hasScrolled = useHasScrolled();
   useScrollReveal();
+  useEffect(() => {
+    // On a direct link the browser can seek the anchor before React mounts.
+    const section = document.getElementById(window.location.hash.slice(1));
+    if (!section) return;
+    const frame = requestAnimationFrame(() => section.scrollIntoView({ behavior: "instant" }));
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   return (
     <div className="site-shell">
@@ -61,6 +67,24 @@ export function App() {
         <Hero />
         <LogoBand />
         <ContinuitySection />
+        <section id="jetbrains" className="section" data-reveal>
+          <div className="section-head">
+            <p className="kicker">JetBrains preview</p>
+            <h2>Follow one task across four chats.</h2>
+          </div>
+          <figure className="rotation-demo">
+            <video controls playsInline preload="none" poster="./rotation.jpg"
+              src="./rotation.mp4" aria-label="Automatic account rotation in the JetBrains plugin">
+              <a href="./rotation.mp4">Download the demo</a>
+            </video>
+            <figcaption>
+              In this example, one account reaches its limit and the next agent finishes the CSV export tests.
+              The accounts and quota estimates are simulated.{" "}
+              <a href={PROJECT_URL + "/blob/main/jetbrains/README.md"}>Install the JetBrains preview</a>
+              {" · "}<a href={PROJECT_URL + "/blob/main/jetbrains/PRIVACY.md"}>Privacy policy</a>
+            </figcaption>
+          </figure>
+        </section>
         <ExtensionSection />
         <FinalCta />
       </main>
@@ -128,7 +152,7 @@ function Hero() {
           Accounts switch automatically.<br /> <span>Your task keeps going.</span>
         </h1>
         <p className="hero-lede">
-          Each time a Codex CLI or Claude Code account hits its usage limit, Infinite AI Workflow
+          Each time an account reaches its usage limit, Infinite AI Workflow
           automatically switches to the next available account and continues your task in the same tab.
           You don’t have to restart the task or repeat your instructions.
         </p>
@@ -162,28 +186,26 @@ function SessionCard() {
         ))}
       </div>
       <div className="handoff-agents">
-        <AgentPill logo="/logos/claude.svg" name="Claude Code" state="limit hit" />
-        <AgentPill logo="/logos/openai.svg" name="Codex" state="active" tone="active" />
-        <AgentPill logo="/logos/vscode.svg" name="VS Code" state="diff ready" />
+        <AgentPill name="Account 1" state="at limit" tone="limited" />
+        <AgentPill name="Account 2" state="active" tone="active" />
+        <AgentPill name="Account 3" state="ready" />
       </div>
     </div>
   );
 }
 
 function AgentPill({
-  logo,
   name,
   state,
   tone,
 }: {
-  logo: string;
   name: string;
   state: string;
-  tone?: "active";
+  tone?: "active" | "limited";
 }) {
   return (
     <div className="agent-pill" data-tone={tone}>
-      <img src={logo} alt="" decoding="async" />
+      <i aria-hidden="true" />
       <div>
         <strong>{name}</strong>
         <span>{state}</span>
@@ -274,8 +296,8 @@ function ExtensionSection() {
           <p>
             For text chats, connect Ollama, LM Studio, a VS Code model or an API.
             Choose from 300+ API presets or connect your own endpoint.
-            For project work, use Codex, Claude Code or an ACP agent such as
-            Google Antigravity, Mistral Vibe or Kimi Code.
+            For project work, connect a coding agent, choose a working folder
+            and decide which file changes and commands to allow.
           </p>
           <ul>
             {developerBullets.map((bullet) => (
@@ -283,21 +305,34 @@ function ExtensionSection() {
             ))}
           </ul>
         </div>
-        <div className="extension-support" aria-label="Agents with account switching">
-          <p className="extension-support-label">Automatic account switching</p>
-          <ul className="support-agents">
-            <li className="support-agent">
-              <img src="/logos/claude.svg" alt="" decoding="async" />
-              <span>Claude Code</span>
-            </li>
-            <li className="support-agent">
-              <img src="/logos/openai.svg" alt="" decoding="async" />
-              <span>Codex</span>
-            </li>
-          </ul>
-        </div>
+        <RotationExample />
       </div>
     </section>
+  );
+}
+
+function RotationExample() {
+  const [balance, setBalance] = useState(true);
+  const next = balance ? 3 : 2;
+  return (
+    <div className="rotation-example">
+      <h3>Which account takes over?</h3>
+      <p>Try a strategy with these example weekly quotas.</p>
+      <div role="group" aria-label="Account selection strategy">
+        <button aria-pressed={!balance} onClick={() => setBalance(false)}>In order</button>
+        <button aria-pressed={balance} onClick={() => setBalance(true)}>Balance limits</button>
+      </div>
+      {[0, 38, 84].map((left, index) => (
+        <div className="quota-row" data-next={next === index + 1} key={index}>
+          <span>Account {index + 1}</span>
+          <div aria-hidden="true"><div style={{ width: left + "%" }} /></div>
+          <span>{left ? left + "% left" : "At limit"}</span>
+        </div>
+      ))}
+      <p role="status">Account {next} continues the task. {balance
+        ? "It has the most weekly quota left."
+        : "It’s next in your list."}</p>
+    </div>
   );
 }
 

@@ -45,7 +45,7 @@ and review its changes in VS Code.
 | --- | --- | --- |
 | Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
 | Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
-| Keep a coding task running across usage limits | Codex CLI or Claude Code | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
+| Keep a coding task running across usage limits | Two or more accounts in **Settings → Accounts** | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
 
 Open **Settings → Providers** to get started. For a custom API, choose
 OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.
@@ -133,10 +133,10 @@ VS Code workspace. **Ungroup sessions** removes the group and keeps its chats.
 
 ## Choose how a task continues
 
-Connect at least two Codex CLI or Claude Code accounts in **Settings → Accounts**.
+Connect at least two accounts in **Settings → Accounts**.
 Enable **Auto-switch accounts** to continue the task automatically each time
 an account reaches its limit. In the chat's agent menu, select
-**Auto** for Codex or Claude Code, or pick a specific starting account.
+**Auto** for a provider, or pick a specific starting account.
 With **Auto-switch accounts** off, Auto picks the first available account
 for that provider and stays with it. With switching on, Auto uses the
 selected strategy from the first message.

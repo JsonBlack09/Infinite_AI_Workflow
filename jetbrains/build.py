@@ -11,6 +11,7 @@ import sys
 import tarfile
 import tempfile
 from xml.etree import ElementTree
+from xml.dom import minidom
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 src = Path(__file__).resolve().parent
@@ -40,18 +41,45 @@ def add_executable(z, name, data, target):
     z.writestr(entry, data, compress_type=ZIP_DEFLATED, compresslevel=5)
 
 
-def plugin_logo(icon):
-    # Marketplace requires a 40px logo. Keep the 24px tool-window icon unchanged.
-    ElementTree.register_namespace("", "http://www.w3.org/2000/svg")
-    logo = ElementTree.fromstring(icon)
-    if logo.get("viewBox") != "0 0 24 24":
-        raise ValueError("Check plugin logo padding after changing the activity icon viewBox")
-    logo.attrib.update(width="40", height="40", viewBox="-2 -2 28 28")
-    return ElementTree.tostring(logo, encoding="utf-8")
+def plugin_logo():
+    # Marketplace and the IDE plugin manager share a full-color 40px logo.
+    data = (src / "pluginIcon.svg").read_bytes()
+    logo = ElementTree.fromstring(data)
+    if logo.tag != "{http://www.w3.org/2000/svg}svg" or (logo.get("width"), logo.get("height")) != ("40", "40"):
+        raise ValueError("jetbrains/pluginIcon.svg must be a 40 × 40 SVG")
+    return data
+
+
+def descriptor(target, version, marketplace):
+    template = (src / "plugin.xml").read_text(encoding="utf-8")
+    if not marketplace:
+        return version, template.replace("@VERSION@", version).replace("@EDITION@", f"Local preview for {target}.")
+
+    platform, cpu = target.split("-")
+    system = {"win32": "windows", "darwin": "mac", "linux": "linux"}[platform]
+    arch = {"x64": "x86_64", "arm64": "arm64"}[cpu]
+    variant = f"{version}-{system}-{arch}"
+    edition = "Marketplace preview for local projects in IntelliJ-based IDEs 2026.1 or later."
+    # Keep the HTML in CDATA and share all common plugin dependencies with manual builds.
+    doc = minidom.parseString(template.replace("@VERSION@", variant).replace("@EDITION@", edition))
+    root = doc.documentElement
+    root.getElementsByTagName("idea-version")[0].setAttribute("since-build", "261")
+    legacy = list(root.getElementsByTagName("depends"))
+    dependencies = doc.createElement("dependencies")
+    root.insertBefore(dependencies, legacy[0])
+    ids = [dep.firstChild.data.strip() for dep in legacy]
+    for dep in legacy:
+        root.removeChild(dep)
+    for plugin_id in [*ids, f"com.intellij.modules.os.{system}", f"com.intellij.modules.arch.{arch}"]:
+        plugin = doc.createElement("plugin")
+        plugin.setAttribute("id", plugin_id)
+        dependencies.appendChild(plugin)
+    return variant, root.toxml()
 
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--runtimes", type=Path, help="Build all targets using official Node archives in this directory")
+parser.add_argument("--marketplace", action="store_true", help="Build OS/CPU-specific Marketplace ZIPs for IDEs 2026.1+")
 args = parser.parse_args()
 os.chdir(src.parent)
 if not os.environ.get("IDE_HOME"):
@@ -81,7 +109,7 @@ else:
     if not node_license.is_file():
         raise SystemExit("Set NODE_LICENSE to the LICENSE file for the installed Node.js distribution.")
     runtimes = {current: None}
-out = Path("dist/jetbrains")
+out = Path("dist/jetbrains-marketplace") / version if args.marketplace else Path("dist/jetbrains")
 out.mkdir(parents=True, exist_ok=True)
 
 
@@ -89,17 +117,18 @@ def package(work, target, source, page):
     subprocess.run([node, "scripts/check-daemon.mjs", "--target=" + target], check=True)
     suffix = ".exe" if target.startswith("win32-") else ""
     daemon = Path("bin") / target / ("am-daemon" + suffix)
-    archive = out / f"Infinite-AI-Workflow-JetBrains-{target}-{version}.zip"
+    variant, xml = descriptor(target, version, args.marketplace)
+    archive = out / (f"Infinite-AI-Workflow-{variant}.zip" if args.marketplace
+                     else f"Infinite-AI-Workflow-JetBrains-{target}-{version}.zip")
     binary, license_text = read_node(*source) if source else (node.read_bytes(), node_license.read_bytes())
     classes = work / "classes"
     with ZipFile(work / "workflow.jar", "w", ZIP_DEFLATED) as jar:
         for cls in classes.rglob("*.class"):
             jar.write(cls, cls.relative_to(classes))
-        xml = (src / "plugin.xml").read_text(encoding="utf-8")
-        jar.writestr("META-INF/plugin.xml", xml.replace("@VERSION@", version).replace("@TARGET@", target))
+        jar.writestr("META-INF/plugin.xml", xml)
         icon = Path("media/activity.svg").read_text().replace("currentColor", "#9d83eb")
         jar.writestr("activity.svg", icon)
-        jar.writestr("META-INF/pluginIcon.svg", plugin_logo(icon))
+        jar.writestr("META-INF/pluginIcon.svg", plugin_logo())
     with ZipFile(work / archive.name, "w", ZIP_DEFLATED) as z:
         root = "InfiniteAIWorkflow/"
         z.write(work / "workflow.jar", root + "lib/workflow.jar")

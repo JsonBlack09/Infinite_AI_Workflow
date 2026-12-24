@@ -4,9 +4,9 @@ Open the plugin's **Settings → Providers**. The models you see depend on the p
 
 ### Edit code and run tests
 
-Install **Codex CLI** or **Claude Code**, sign in and open a trusted local project. Choose a model in the chat and adjust reasoning effort if the model offers it. Check the permission mode before allowing file changes or commands.
+Install a supported coding agent, sign in and open a trusted local project. Choose a model in the chat and adjust reasoning effort if the model offers it. Check the permission mode before allowing file changes or commands.
 
-These two agents support automatic account rotation. Connect at least two eligible accounts and enable **Auto-switch accounts** to continue the same task when an account reaches its limit.
+For automatic rotation, connect at least two accounts in **Settings → Accounts**. Enable **Auto-switch accounts** to continue the same task when an account reaches its limit.
 
 ### Ask a question with a local model
 

@@ -4,7 +4,7 @@ Check that the plugin is enabled for your OS and CPU. The Marketplace packages r
 
 ## Why did my task pause?
 
-Check **Account & usage** for the next reset. Rotation needs at least two eligible Codex CLI or Claude Code accounts, **Auto-switch accounts** enabled and an available alternative. A weekly percentage budget disables rotation. The task can also pause for approval or when it reaches its budget.
+Check **Account & usage** for the next reset. Rotation needs at least two eligible accounts, **Auto-switch accounts** enabled and an available alternative. A weekly percentage budget disables rotation. The task can also pause for approval or when it reaches its budget.
 
 ## Where did the earlier messages go?
 

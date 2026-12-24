@@ -23,6 +23,7 @@ Found a bug? Tell us how to reproduce it.
 [<img src="media/support/suggest-feature.png" width="170" alt="Suggest a feature">][feature]
 
 [Download the latest VSIX](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) ·
+[Website and demo](https://jsonblack09.github.io/Infinite_AI_Workflow/) ·
 [JetBrains preview](jetbrains/README.md) ·
 [JetBrains privacy policy](jetbrains/PRIVACY.md) ·
 [Discussions](https://github.com/JsonBlack09/Infinite_AI_Workflow/discussions) ·
@@ -62,13 +63,13 @@ under the employer's paid agreement.
 | Use an existing cloud service | VS Code models, OpenRouter, Hugging Face or a [provider from the catalog](docs/REFERENCE.md#api-presets) |
 | Connect your own API | OpenAI Chat Completions, OpenAI Responses or Anthropic Messages |
 | Work on project files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code |
-| Queue coding tasks and automatically switch accounts | Codex CLI or Claude Code |
+| Queue coding tasks and automatically switch accounts | Two or more accounts in **Settings → Accounts** |
 
 Text chats receive the conversation. To read or edit project files, choose a coding agent and review its permissions.
 
 ## Set up automatic account rotation
 
-1. Connect at least two Codex CLI or Claude Code accounts in **Settings → Accounts**.
+1. Connect at least two accounts in **Settings → Accounts**.
 2. In the chat’s agent menu, enable **Auto-switch accounts**.
 3. Choose **In order** to follow your list or **Balance limits** to prefer the account with the most weekly quota left.
 

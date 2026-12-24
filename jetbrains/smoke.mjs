@@ -10,7 +10,13 @@ import { createInterface } from "node:readline";
 import { currentTarget } from "../scripts/daemon-targets.mjs";
 
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
-const zip = "dist/jetbrains/Infinite-AI-Workflow-JetBrains-" + currentTarget() + "-" + version + ".zip";
+const marketplace = process.argv.includes("--marketplace");
+const platform = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform];
+const cpu = process.arch === "x64" ? "x86_64" : process.arch;
+const variant = `${version}-${platform}-${cpu}`;
+const zip = marketplace
+  ? `dist/jetbrains-marketplace/${version}/Infinite-AI-Workflow-${variant}.zip`
+  : `dist/jetbrains/Infinite-AI-Workflow-JetBrains-${currentTarget()}-${version}.zip`;
 const temp = await mkdtemp(join(tmpdir(), "iaw-plugin-test-"));
 const project = join(temp, "project");
 const runtime = join(temp, "InfiniteAIWorkflow", "runtime");
@@ -27,6 +33,26 @@ let child;
 try {
   await mkdir(project);
   execFileSync(process.env.PYTHON || "python", ["-m", "zipfile", "-e", zip, temp]);
+  const jar = join(temp, "InfiniteAIWorkflow", "lib", "workflow.jar");
+  const resources = join(temp, "resources");
+  execFileSync(process.env.PYTHON || "python", ["-m", "zipfile", "-e", jar, resources]);
+  const xml = await readFile(join(resources, "META-INF", "plugin.xml"), "utf8");
+  assert.ok(xml.includes('<idea-plugin url="https://jsonblack09.github.io/Infinite_AI_Workflow/">'));
+  assert.ok(xml.includes(`<version>${marketplace ? variant : version}</version>`));
+  assert.ok(xml.includes(`since-build="${marketplace ? "261" : "243"}"`));
+  assert.match(xml, /<change-notes>[\s\S]+<\/change-notes>/);
+  assert.doesNotMatch(xml, /@[A-Z]+@/);
+  if (marketplace) {
+    assert.ok(xml.includes(`id="com.intellij.modules.os.${platform}"`));
+    assert.ok(xml.includes(`id="com.intellij.modules.arch.${cpu}"`));
+  } else {
+    assert.doesNotMatch(xml, /com\.intellij\.modules\.(os|arch)\./);
+  }
+  assert.deepEqual(
+    await readFile(join(resources, "META-INF", "pluginIcon.svg")),
+    await readFile("jetbrains/pluginIcon.svg"),
+    "The plugin manager must use the dedicated logo",
+  );
   const node = join(runtime, process.platform === "win32" ? "node.exe" : "node");
   if (process.platform !== "win32") await chmod(node, 0o700);
   server.listen(0, "127.0.0.1");

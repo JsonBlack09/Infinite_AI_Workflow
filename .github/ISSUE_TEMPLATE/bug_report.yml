@@ -29,16 +29,17 @@ body:
   - type: input
     id: versions
     attributes:
-      label: Infinite AI Workflow and VS Code versions
-      placeholder: "Infinite AI Workflow 0.9.12, VS Code 1.151.0, Windows x64"
+      label: Infinite AI Workflow version, editor or IDE build, OS and CPU
+      placeholder: "Infinite AI Workflow 0.9.17, IntelliJ IDEA 2026.1.5.3, Windows x64"
     validations:
       required: true
 
   - type: textarea
     id: logs
     attributes:
-      label: Output channel
+      label: Relevant error or log excerpt
       description: >
-        Output → Infinite AI Workflow. Remove private paths and sensitive information
-        before posting this public issue.
+        In VS Code, check Output → Infinite AI Workflow. In JetBrains IDEs, include
+        the error shown in the tool window. Remove private paths, code, account
+        details and credentials before posting this public issue.
       render: text

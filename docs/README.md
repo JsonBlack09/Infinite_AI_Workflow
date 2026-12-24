@@ -25,20 +25,20 @@ Provider limits and charges still apply.
 | --- | --- | --- |
 | Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
 | Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
-| Keep a coding task running across usage limits | Codex CLI or Claude Code | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
+| Keep a coding task running across usage limits | Two or more accounts in **Settings → Accounts** | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
 
 Open **Settings → Providers** to get started. For a custom API, choose
 OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.
 Check the endpoint before entering a key. Provider charges may apply.
 
-![Infinite AI Workflow workbench with a task continuing from Codex to Claude](../media/marketplace-workbench.png)
+![Infinite AI Workflow workbench with a task continuing on the next account](../media/marketplace-workbench.png)
 
-*Example project in VS Code. Codex reaches its limit while adding CSV export.
-Claude Code continues on the same files and reports the test results.*
+*Example project in VS Code. The first account reaches its limit while adding CSV export.
+The next agent continues on the same files and reports the test results.*
 
 ## Continue a task after a usage limit
 
-Connect at least two Codex CLI or Claude Code accounts under **Settings → Accounts**.
+Connect at least two accounts under **Settings → Accounts**.
 Enable **Auto-switch accounts** in the chat’s agent menu. At every usage
 limit, the extension automatically moves the task to the next available account.
 
@@ -157,6 +157,7 @@ assignment, progress, provider session identifiers, and transcript.
 ### Connecting models and agents
 
 Open **Settings → Providers** or **Cloud → New session**.
+To see which accounts are available for automatic rotation, open **Settings → Accounts**.
 
 - **Sign in with an account** includes Codex, Claude Code and three ACP
   agents. Install Google Antigravity, Mistral Vibe or Kimi Code, choose
@@ -164,7 +165,7 @@ Open **Settings → Providers** or **Cloud → New session**.
   Select **New chat** to work in a trusted local folder inside Infinite AI Workflow.
   The agent controls file and command access. Infinite AI Workflow handles permission
   requests, question forms and Autopilot. Restarting VS Code pauses ACP
-  automation. Account rotation is available for Codex and Claude Code.
+  automation.
 - For text chats, sign in to OpenRouter or Hugging Face in a local VS Code
   window using your browser. If automatic registration fails, enter a public
   Hugging Face client ID under **Advanced**. **Find VS Code models** lists
@@ -226,7 +227,7 @@ them in provider-specific command lines.
 
 - Select a discovered provider model or use the provider default.
 - Set reasoning effort when the selected model supports it.
-- Save independent Claude and Codex profiles so manual and automatic provider
+- Save separate profiles for your providers so manual and automatic provider
   switches use the intended model and effort every time.
 - Choose `Read only`, `Workspace`, or `Full access` for local runs.
 
@@ -323,7 +324,7 @@ would affect the estimate when the difference exceeds a minute. It is
 an indication of variability. The forecast stops at one week and excludes
 paid credits.
 
-Add Codex and Claude subscription accounts in **Settings → Accounts**.
+Add the accounts you want to use in **Settings → Accounts**.
 In the chat's account menu, expand **At limit** for the accounts waiting
 on quota, sorted by when they can work again.
 Infinite AI Workflow tracks limits separately. If every account is exhausted, it can
@@ -547,6 +548,19 @@ The repository is intentionally split into small Rust crates:
 | `am-daemon` | Headless process management and authenticated local transport. |
 
 ## Repository layout
+
+### Project documentation
+
+| Topic | Start here |
+|---|---|
+| Workspace instructions and current work | [AGENTS.md](../AGENTS.md), [rules](../RULES.md), [context](../CONTEXT.md), [next session](../prompt-next-session.md) |
+| Product, decisions and release history | [Product guide](product/README.md), [decisions](product/decisions.md), [project history](project-history.md) |
+| Known issues and open work | [Issue index](../ISSUES.md), [backlog](backlog/README.md) |
+| Development and publishing | [Checks by component](development/README.md), [scripts](../scripts/README.md), [publishing](development/publishing.md) |
+| Store descriptions and screenshots | [Listing sources](listing/README.md), [JetBrains](../jetbrains/README.md), [website](../landing/README.md) |
+| Russian guides | [Project guide](ru/README.md), [usage](ru/usage.md) |
+
+### Source files
 
 The root README is the quick start. The [reference](REFERENCE.md) lists all command IDs, settings, ACP programs and API presets. Run `npm run docs` to refresh it after changing the manifest or catalog.
 

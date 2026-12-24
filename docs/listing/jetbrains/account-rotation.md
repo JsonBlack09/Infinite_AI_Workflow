@@ -1,6 +1,8 @@
 ## Keep one task going across usage limits
 
-Each time a Codex CLI or Claude Code account reaches its limit, Infinite AI Workflow automatically picks the next available account and continues the task in the same tab. You can leave the request in place, including any follow-up messages in the queue.
+Each time an account reaches its limit, Infinite AI Workflow automatically picks the next available account and continues the task in the same tab. You can leave the request in place, including any follow-up messages in the queue.
+
+[Watch the 55-second demo](https://jsonblack09.github.io/Infinite_AI_Workflow/#jetbrains) · [Open the video directly](https://jsonblack09.github.io/Infinite_AI_Workflow/rotation.mp4)
 
 ### Set up rotation
 

@@ -2,7 +2,7 @@
 
 **Accounts switch automatically. Your task keeps going.**
 
-Each time a Codex CLI or Claude Code account reaches its usage limit,
+Each time an account reaches its usage limit,
 Infinite AI Workflow automatically switches to the next available account.
 Your task continues in the same tab without you having to restart it or
 repeat your instructions.
@@ -27,6 +27,10 @@ summary and works on the same files. If all accounts reach their limits, the
 plugin can wait and resume your task automatically when a quota resets.
 
 ## One task across multiple accounts
+
+[Watch the 55-second demo](https://jsonblack09.github.io/Infinite_AI_Workflow/#jetbrains)
+or [open the MP4](https://jsonblack09.github.io/Infinite_AI_Workflow/rotation.mp4).
+The demo uses the plugin interface with simulated messages, test results and quotas.
 
 ![One CSV export task with three earlier chats under the active fourth part](../media/jetbrains-chat-tree.png)
 
@@ -93,9 +97,14 @@ directory, and build each matching daemon in `bin/<target>`. Then run
 archive digests and native architectures, then writes six ZIPs and
 `SHA256SUMS` to `dist/jetbrains`. Run the smoke test on each target host.
 
-These local previews use manual platform selection. JetBrains Marketplace
+These local previews use manual platform selection. For JetBrains Marketplace
 [platform-specific distribution](https://plugins.jetbrains.com/docs/marketplace/os-architecture-specific-plugin-versions.html)
-requires a separate 2026.1+ build with explicit OS and architecture dependencies.
+run `npm run jetbrains:build -- --marketplace --runtimes <directory>`.
+The separate ZIPs in `dist/jetbrains-marketplace/<version>/` target build 261
+or later. Their descriptors specify the OS and CPU. Run
+`npm run jetbrains:smoke -- --marketplace` on the matching host. Check the
+IDE separately with Plugin Verifier and an isolated local project. Neither
+command uploads a package. Update the change notes in `plugin.xml` for each release.
 
 The Java tool window owns the child process and uses its standard streams for
 private JSON messages. Each embedded browser sends workbench events through a

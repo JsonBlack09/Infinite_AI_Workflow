@@ -1,0 +1,52 @@
+# Материалы каталогов
+
+| Где виден текст | Что редактировать |
+|---|---|
+| GitHub | [README.md](../../README.md). Короткий текст About хранится в настройках репозитория |
+| Visual Studio Marketplace и Open VSX | [Публичное описание](marketplace.md), [локальный вариант](local.md) |
+| Короткие описания | [Английское](../../package.nls.json) и [переводы](../../locales/manifest/). Проверка в [language.test.ts](../../src/test/language.test.ts) |
+| JetBrains | [Дескриптор](../../jetbrains/plugin.xml), [руководство](../../jetbrains/README.md), [Privacy Policy](../../jetbrains/PRIVACY.md) и поля Description, Getting Started, Plugin Screenshots в [кабинете](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/edit) |
+| Сайт | [Заголовок и метаданные](../../landing/index.html), [содержимое](../../landing/src/App.tsx) |
+| Справка на русском | [Обзор](../ru/README.md), [работа с интерфейсом](../ru/usage.md) |
+
+В начале опиши, как при каждом достижении лимита расширение автоматически
+переключается на следующий доступный аккаунт и продолжает ту же задачу.
+При исчерпании всех квот возможна пауза. Прогноз времени обозначай как оценку.
+По [П16](../rules/language.md#ротация-аккаунтов) описывай общий список
+аккаунтов одного или разных провайдеров. Отдельно проверяй About и текст
+выпуска на GitHub, поля и вкладки JetBrains, сайт и подписи к ролику.
+
+| Снимок | VS Code | JetBrains |
+|---|---|---|
+| Четыре части одной задачи | [Дерево](../../media/marketplace-chat-tree.png) | [Дерево](../../media/jetbrains-chat-tree.png) |
+| Активный аккаунт и прогноз | [Квоты](../../media/marketplace-account-quota.png) | [Квоты](../../media/jetbrains-account-quota.png) |
+
+Публичный VSIX загружает изображения по ссылкам GitHub. Проверь их после
+публикации. JetBrains хранит галерею отдельно. Сверяй видимые поля и порядок
+изображений после сохранения. См. [подготовку снимков](../development/publishing.md#updating-the-marketplace-screenshots).
+
+## JetBrains Custom Pages
+
+Публичное [описание](jetbrains/description.html) и [инструкция](jetbrains/getting-started.html)
+сохранены отдельно от дескриптора. Включено сохранение изменений из редактора
+Marketplace. При обновлении ZIP сверь поля с этими файлами. В описании и во
+[вкладке о ротации](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/account-rotation)
+есть ссылка на [видео](https://jsonblack09.github.io/Infinite_AI_Workflow/#jetbrains).
+Поле Preview Video требует ссылку YouTube. Адрес сайта из `idea-plugin url`
+будет доступен для проверки после одобрения новой версии.
+
+| Текст вкладки | Адрес в карточке |
+|---|---|
+| [Account Rotation](jetbrains/account-rotation.md) | `account-rotation` |
+| [Supported Models](jetbrains/supported-models.md) | `supported-models` |
+| [FAQ](jetbrains/faq.md) | `faq` |
+| [Licensing](jetbrains/licensing.md) | `licensing` |
+| [Changelog](jetbrains/changelog.md) | `changelog` |
+
+Перед правкой сверь [список вкладок](https://plugins.jetbrains.com/api/plugins/37714/content-pages)
+и текст в кабинете. Обновляй существующие страницы по адресу. Проверь предпросмотр,
+затем сравни опубликованные страницы с исходным Markdown и убедись, что оба
+изображения открываются без входа. У [вкладок](https://plugins.jetbrains.com/docs/marketplace/how-to-add-custom-pages.html)
+отдельный статус публикации. Одобрение самого плагина проверяется по списку версий.
+При выпуске обнови Changelog и `change-notes` в дескрипторе. Ссылка Tribute
+хранится только в Donation Links. См. [требования к карточке](https://plugins.jetbrains.com/docs/marketplace/best-practices-for-listing.html).
