@@ -13,6 +13,7 @@ const toolLogos = [
   { name: "MCP", logo: "./logos/mcp.svg" },
 ];
 
+const brandIcon = new URL("../../media/icon.png", import.meta.url).href;
 const taskTree = new URL("../../media/marketplace-chat-tree.png", import.meta.url).href;
 const accountQuota = new URL("../../media/marketplace-account-quota.png", import.meta.url).href;
 
@@ -98,7 +99,7 @@ function Header({ hasScrolled }: { hasScrolled: boolean }) {
     <header className={`topbar${hasScrolled ? " is-scrolled" : ""}`}>
       <div className="topbar-inner">
         <a className="brand" href="#top" aria-label="Infinite AI Workflow home">
-          <BrandMark />
+          <img className="brand-mark" src={brandIcon} alt="" width="34" height="34" />
           <span>Infinite AI Workflow</span>
         </a>
         <nav className="nav-links" aria-label="Primary navigation">
@@ -113,24 +114,6 @@ function Header({ hasScrolled }: { hasScrolled: boolean }) {
         </a>
       </div>
     </header>
-  );
-}
-
-function BrandMark() {
-  return (
-    <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M12 4.25v5.6M12 14.15v5.6M7.15 16.55l3.85-3.6M13 12.95l3.85 3.6M7.15 7.45 11 11.05M13 11.05l3.85-3.6"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.8"
-      />
-      <circle cx="12" cy="12" r="2.35" fill="currentColor" />
-      <circle cx="12" cy="3.5" r="2.2" fill="currentColor" />
-      <circle cx="5.75" cy="17.75" r="2.2" fill="currentColor" />
-      <circle cx="18.25" cy="17.75" r="2.2" fill="currentColor" />
-    </svg>
   );
 }
 

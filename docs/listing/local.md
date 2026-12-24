@@ -166,10 +166,10 @@ task on that account.
 
 This build uses the extension ID `Darklight.octoai-infinite`. Search for
 `@ext:Darklight.octoai-infinite` in Settings. Commands and settings use the
-`octoaiInfinite.*` prefix. Saved preferences are still recognized. When upgrading from 0.7.x, finish active tasks,
-disable the previous extension and restart all VS Code windows.
-Keep it installed while its data directory is in use.
-Leave the previous data directory in place for chat history and account profiles.
+`octoaiInfinite.*` prefix. Saved preferences are still recognized. When upgrading
+from 0.7.x, finish active tasks, disable 0.7.x and restart all VS Code windows.
+Keep that version installed while its data directory holds your chat history
+and account profiles. Leave the directory in place.
 Installing the VSIX alone does not import accounts or chats.
 
 ## Settings and language

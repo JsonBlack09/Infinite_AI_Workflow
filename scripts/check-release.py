@@ -59,7 +59,9 @@ def check_release(directory, stage=False):
                     raise SystemExit(f"{name}: missing or stale {path}")
             if manifest.get("license") != project["license"] or manifest["engines"] != project["engines"]:
                 raise SystemExit(f"{name}: mismatched license or engines")
-            for path, source in [("LICENSE.txt", "LICENSE"), ("licenses/legacy-mit.txt", "licenses/legacy-mit.txt")]:
+            for path, source in [("LICENSE.txt", "LICENSE"),
+                                 ("licenses/NOTICE.md", "licenses/NOTICE.md"),
+                                 ("licenses/legacy-mit.txt", "licenses/legacy-mit.txt")]:
                 actual_text = package.read(f"extension/{path}").decode("utf-8").splitlines()
                 if actual_text != Path(source).read_text(encoding="utf-8").splitlines():
                     raise SystemExit(f"{name}: mismatched {source}")

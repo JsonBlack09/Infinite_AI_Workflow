@@ -171,10 +171,8 @@ h3 {
 }
 
 .brand-mark {
-  width: 21px;
-  height: 21px;
   flex: 0 0 auto;
-  color: #fff;
+  object-fit: contain;
 }
 
 .nav-links {
@@ -948,6 +946,11 @@ h3 {
   .brand {
     font-size: 0.86rem;
     gap: 5px;
+  }
+
+  .brand-mark {
+    width: 28px;
+    height: 28px;
   }
 
   .nav-cta {

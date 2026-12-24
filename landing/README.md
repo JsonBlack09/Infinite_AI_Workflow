@@ -21,6 +21,7 @@ paths so the app also works under the project prefix.
 six layouts, including a 320 px viewport and reduced motion. It verifies both
 rotation screenshots and their full-size links, checks for console errors,
 overflow and undersized buttons, and saves captures in `landing/artifacts/visual-smoke/`.
+It compares the header image and favicon with the extension icon byte for byte.
 It also checks the demo poster, controls, MP4 response, direct link,
 asset paths and the two strategies in the [interactive example](https://jsonblack09.github.io/Infinite_AI_Workflow/#extension).
 The example shows three fictional accounts. When the first reaches its limit,
@@ -34,6 +35,10 @@ The links to the repository, installation guide, build instructions and license
 use `PROJECT_URL` in `src/content.ts`.
 
 ## Assets
+
+The header and browser tab share [the extension icon](../media/icon.png).
+Vite emits one hashed PNG for both. In development the favicon uses Vite's
+file URL because the shared image lives outside the site root.
 
 Vite bundles the two VS Code screenshots from `../media/marketplace-chat-tree.png`
 and `../media/marketplace-account-quota.png` with the site's local tool logos.

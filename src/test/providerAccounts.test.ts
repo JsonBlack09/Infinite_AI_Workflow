@@ -326,7 +326,7 @@ test("the chat tells why it changed its account and what it waits for", async ()
   // The limit and the switch it caused are one piece of news.
   const limited = { id: "l", kind: "thread.agent_limited", ts: "2026-12-22T00:00:04Z", payload: { agent: "codex" } };
   assert.equal(texts(rows([limited, switched({})])).length, 1);
-  // Notices of the original extension carry no names.
+  // Older switch events can omit both account labels and the reason.
   assert.deepEqual(texts(rows([switched({ from_name: undefined, to_name: undefined, reason: undefined })])), ["The Codex account reached its usage limit, continuing with another account"]);
 
   const refusal = rejected({ next: null }).data;

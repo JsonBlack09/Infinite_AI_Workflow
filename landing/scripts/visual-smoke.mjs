@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { preview } from "vite";
@@ -9,6 +9,7 @@ const root = resolve(__dirname, "..");
 const port = Number(process.env.LANDING_PORT ?? "4173");
 const url = `http://127.0.0.1:${port}/`;
 const artifactDir = resolve(root, "artifacts", "visual-smoke");
+const extensionIcon = await readFile(resolve(root, "../media/icon.png"));
 
 const server = await preview({ root, preview: { host: "127.0.0.1", port, strictPort: true } });
 let browser;
@@ -47,6 +48,11 @@ try {
     });
 
     await page.goto(url, { waitUntil: "networkidle" });
+    const logo = await page.locator(".brand img").evaluate(img => img.naturalWidth && img.currentSrc);
+    const favicon = await page.locator('link[rel="icon"]').evaluate(link => link.href);
+    assert(logo && logo === favicon, "The header and browser tab must use the same icon");
+    const iconResponse = await page.request.get(logo);
+    assert(iconResponse.ok() && extensionIcon.equals(await iconResponse.body()), "Use the extension icon from media/icon.png");
     const main = await page.locator("main").innerText();
     assert(!/\b(?:Codex|Claude|ChatGPT)\b/i.test(main), "Describe rotation with accounts, not a provider pair");
     const rootPaths = await page.locator("img, video, script[src], link[href]").evaluateAll(elements =>
