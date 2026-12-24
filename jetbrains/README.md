@@ -59,6 +59,11 @@ directory. API keys go through JetBrains Password Safe. Profiles and history
 are separate from VS Code. Installed system CLIs may still discover existing
 sign-ins. The [license](../LICENSE) applies to both editions.
 
+Read the [privacy policy](PRIVACY.md) before connecting accounts. A switch
+can send the original request, attachments and a progress summary to a
+different provider. The policy explains how to remove conversations,
+profiles and stored credentials.
+
 ## Build and test
 
 Run from the repository root with the usual Node dependencies installed,

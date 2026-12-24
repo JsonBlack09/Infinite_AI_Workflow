@@ -24,6 +24,8 @@ Found a bug? Tell us how to reproduce it.
 
 [Download the latest VSIX](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) ·
 [JetBrains preview](jetbrains/README.md) ·
+[JetBrains privacy policy](jetbrains/PRIVACY.md) ·
+[Discussions](https://github.com/JsonBlack09/Infinite_AI_Workflow/discussions) ·
 [Project guide](docs/README.md) · [API catalog](docs/REFERENCE.md#api-presets) ·
 [Known issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues) ·
 [⭐ Star on GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow)

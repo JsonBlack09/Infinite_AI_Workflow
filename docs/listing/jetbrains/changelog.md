@@ -1,0 +1,18 @@
+## JetBrains preview history
+
+These entries describe the project's releases. Availability in Marketplace depends on review and the IDE platform. Check **Versions** for packages offered through Marketplace.
+
+### 0.9.17
+
+- Follow a single CSV export task through three account switches in the updated guide.
+- Compare estimated working time on the active account and with rotation in **Account & usage**. The examples use demonstration data.
+- The guide explains the existing switching behavior. No changes to the rotation algorithm are required.
+
+[0.9.17 release and manual installation ZIPs](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.17)
+
+### 0.9.16
+
+- Open Infinite AI Workflow in a JetBrains tool window for trusted local projects.
+- Open the model list directly when no model is selected and see the reasoning level beside the chosen model.
+
+[0.9.16 release](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.16) · [Full project changelog](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/CHANGELOG.md)
