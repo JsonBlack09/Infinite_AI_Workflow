@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,7 +19,8 @@ const variant = `${version}-${platform}-${cpu}`;
 const zip = marketplace
   ? `dist/jetbrains-marketplace/${version}/Infinite-AI-Workflow-${variant}.zip`
   : `dist/jetbrains/Infinite-AI-Workflow-JetBrains-${currentTarget()}-${version}.zip`;
-const temp = await mkdtemp(join(tmpdir(), "iaw-plugin-test-"));
+// The IDE supplies a canonical project path. On macOS /var is a symlink.
+const temp = await mkdtemp(join(await realpath(tmpdir()), "iaw-plugin-test-"));
 const project = join(temp, "project");
 const runtime = join(temp, "InfiniteAIWorkflow", "runtime");
 let requests = 0;
@@ -112,16 +113,23 @@ try {
   const reader = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const send = (packet) => child.stdin.write(JSON.stringify(packet) + "\n");
   const ui = (id, message, op = "message") => send({ kind: "ui", data: { id, op, message } });
+  const hasText = (packet, text) => (packet.message?.type === "threadEvents"
+    ? packet.message.events : packet.message?.snapshot?.details?.events)?.some(e => e.text === text);
   async function until(match) {
     let timeout;
+    const observed = new Set();
+    const caller = new Error().stack?.split("\n")[2]?.trim();
     const deadline = new Promise((_, reject) => {
-      timeout = setTimeout(() => reject(new Error("Timed out after " + routes.length + " rotation requests")), 30000);
+      timeout = setTimeout(() => reject(new Error(
+        `Timed out ${caller} after ${requests} requests (${routes.length} rotation). Seen: ${[...observed].join(", ")}`,
+      )), 30000);
     });
     try {
       for (;;) {
         const { value, done } = await Promise.race([reader.next(), deadline]);
         assert(!done, "Host exited before expected response");
         const packet = JSON.parse(value);
+        observed.add([packet.kind, packet.op, packet.message?.type, packet.message?.snapshot?.loadState].filter(Boolean).join("/"));
         if (packet.kind === "error") throw Error(packet.text);
         if (packet.message?.type === "error") throw Error(packet.message.message);
         if (packet.message?.type === "ping") ui(packet.id, { type: "pong" });
@@ -173,7 +181,7 @@ try {
   const license = await until((p) => p.op === "choose");
   assert.match(license.labels[1], /individual/);
   send({ kind: "reply", id: license.id, value: 1 });
-  await until((p) => p.message?.snapshot?.details?.events.some((e) => e.text === "Local test reply"));
+  await until(p => p.id === id && hasText(p, "Local test reply"));
   assert.equal(requests, 1);
   ui(id, { type: "setLanguage", language: "ru" });
   await until((p) => p.id === id && p.message?.type === "language" && p.message.language === "ru");
@@ -202,8 +210,7 @@ try {
       const approval = pending.message.snapshot.details.approvals[0];
       assert.deepEqual(approval.command, ["git", "--version"]);
       ui(tab, { type: "resolveApproval", id: approval.id, decision: "allow" });
-      await until(p => p.id === tab && (p.message?.type === "threadEvents"
-        ? p.message.events : p.message?.snapshot?.details?.events)?.some(e => e.text === "Rotation reply"));
+      await until(p => p.id === tab && hasText(p, "Rotation reply"));
       assert.deepEqual(routes, [...Array(2).fill("/rotation/chat/completions"), ...Array(5).fill("/rotation/messages")]);
       ui(tab, null, "close");
       await until(p => p.kind === "focus" && p.id === 0);
