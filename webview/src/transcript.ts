@@ -1,3 +1,4 @@
+import { accountProviders, isAccountProvider } from "../../src/accountProviders";
 import { getLanguage, t } from "../../src/i18n";
 import { assistantMessageText } from "../../src/chatMessage";
 import type {
@@ -687,13 +688,12 @@ function eventClientMessageId(event: AgentThreadEvent): string | null {
 }
 
 function parseAgent(value: unknown): AgentKind | null {
-  return value === "codex" || value === "claude_code" ? value : null;
+  return isAccountProvider(value) ? value : null;
 }
 
 function labelAgent(agent: AgentKind | null | undefined): string {
-  if (agent === "codex") return "Codex";
   if (agent === "claude_code") return "Claude";
-  return t("Agent");
+  return agent ? accountProviders[agent].name : t("Agent");
 }
 
 function formatReset(value: string): string {

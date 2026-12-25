@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "المرفقات غير متاحة لحسابات Model API.",
+  "The provider receives file contents and command output.": "يتلقى المزوّد محتويات الملفات ومخرجات الأوامر.",
+  "This account receives the task summary during rotation.": "عند تبديل الحسابات، يتلقى هذا الحساب ملخص المهمة.",
   "License": "???????",
   "Read license": "????? ???????",
   "I accept the license as an individual": "????? ??? ??????? ????? ?????",

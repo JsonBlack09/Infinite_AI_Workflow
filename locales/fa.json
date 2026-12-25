@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "پیوست‌ها برای حساب‌های Model API در دسترس نیستند.",
+  "The provider receives file contents and command output.": "ارائه‌دهنده محتوای فایل‌ها و خروجی دستورها را دریافت می‌کند.",
+  "This account receives the task summary during rotation.": "هنگام جابه‌جایی بین حساب‌ها، این حساب خلاصهٔ کار را دریافت می‌کند.",
   "License": "????",
   "Read license": "?????? ????",
   "I accept the license as an individual": "???? ?? ???????? ??? ????? ????????",

@@ -2,6 +2,15 @@
 
 These entries describe the project's releases. Availability in Marketplace depends on review and the IDE platform. Check **Versions** for packages offered through Marketplace.
 
+### 0.9.18
+
+Add an account under **Settings → Accounts → Model API**. For coding tasks,
+enable **Agent · Project files** on a trusted provider with tool support.
+After a limit, the next available account can read the saved edits and continue
+the task. The chat permission setting controls edits and commands.
+
+[Release notes and manual installation ZIPs](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.18)
+
 ### 0.9.17
 
 - Follow a single CSV export task through three account switches in the updated guide.

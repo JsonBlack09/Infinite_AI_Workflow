@@ -8,13 +8,15 @@ pub enum ProviderAccountAuthMode {
     #[default]
     IsolatedCli,
     OauthToken,
+    /// A model endpoint, model ID and optional key stored together in the OS vault.
+    ApiKey,
     /// The provider CLI's own default sign-in on this computer (for example
     /// `~/.codex` or `~/.claude`). Infinite AI Workflow never signs this profile out.
     System,
 }
 
 /// Non-secret account metadata. Array order is the global failover order and
-/// may freely interleave Codex and Claude accounts.
+/// may freely interleave profiles from different providers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProviderAccount {
     pub id: String,

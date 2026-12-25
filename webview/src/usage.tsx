@@ -1,10 +1,10 @@
 import { useLanguage } from "./language";
 import { t } from "../../src/i18n";
 import { Fragment, memo, useEffect, useMemo, useState } from "react";
-import type { AgentStatus, AgentThread, ProviderAccountStatus, ProviderUsage, RotationStrategy } from "./types";
+import type { AgentKind, AgentStatus, AgentThread, ProviderAccountStatus, ProviderUsage, RotationStrategy } from "./types";
 import { runtimeForecast, formatRuntime } from "./runtimeEstimate";
 import { levels, runtimeWorkload } from "./runtimeRates";
-import { rotationCounts } from "./accounts";
+import { rotationCounts, providerName } from "./accounts";
 import { Icon, ProviderLogo } from "./icons";
 import { Spinner } from "./loading";
 import { shortTime, usageWindows } from "./usageData";
@@ -131,11 +131,11 @@ export const UsageMeters = memo(function UsageMeters({ usage, loading, empty = t
 });
 
 export const UsageLimits = memo(function UsageLimits({ provider, agent, usage, account, loading = false, error = false }: {
-  provider?: AgentStatus; agent: "codex" | "claude_code"; usage: ProviderUsage | null; account?: string; loading?: boolean; error?: boolean;
+  provider?: Pick<AgentStatus, "authenticated">; agent: AgentKind; usage: ProviderUsage | null; account?: string; loading?: boolean; error?: boolean;
 }) {
   useLanguage();
-  return <section className="usage-panel" aria-label={t("{0} usage limits", agent === "codex" ? "Codex" : "Claude Code")}>
-    <div className="usage-heading"><ProviderLogo agent={agent} /><strong>{agent === "codex" ? "Codex" : "Claude Code"}</strong><span>{t("Usage limits")}</span></div>
+  return <section className="usage-panel" aria-label={t("{0} usage limits", providerName(agent))}>
+    <div className="usage-heading"><ProviderLogo agent={agent} /><strong>{providerName(agent)}</strong><span>{t("Usage limits")}</span></div>
     {account && <p className="usage-account" title={account}>{account}</p>}
     <UsageMeters usage={usage} loading={loading}
       empty={error ? t("Couldn’t check usage") : !provider?.authenticated ? t("Sign in to check usage") : t("Usage not reported by this provider")} />

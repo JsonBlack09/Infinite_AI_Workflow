@@ -170,6 +170,15 @@ fn system_account_id(agent: AgentKind) -> String {
     format!("system-{}", agent.as_str())
 }
 
+const SYSTEM_AGENTS: &[AgentKind] = &[AgentKind::Codex, AgentKind::ClaudeCode];
+
+pub(crate) fn supports_account(agent: AgentKind, auth: ProviderAccountAuthMode) -> bool {
+    if agent == AgentKind::ModelApi {
+        return auth == ProviderAccountAuthMode::ApiKey;
+    }
+    SYSTEM_AGENTS.contains(&agent) && auth != ProviderAccountAuthMode::ApiKey
+}
+
 fn cli_name(agent: AgentKind) -> &'static str {
     if agent == AgentKind::Codex {
         "codex"
@@ -260,8 +269,9 @@ impl AppCore {
         only: Option<AgentKind>,
     ) -> Result<(), CoreError> {
         let policy = self.get_limit_policy().await?;
-        let candidates: Vec<_> = [AgentKind::Codex, AgentKind::ClaudeCode]
-            .into_iter()
+        let candidates: Vec<_> = SYSTEM_AGENTS
+            .iter()
+            .copied()
             .filter(|agent| only.is_none_or(|selected| selected == *agent))
             .filter(|agent| !policy.dismissed_system_accounts.contains(agent))
             .filter(|agent| {
@@ -301,9 +311,9 @@ impl AppCore {
     /// Adds the provider CLI's default sign-in to the pool (again) and returns
     /// its account id. Used by "Sign in" for a provider with no accounts.
     pub async fn add_system_provider_account(&self, agent: AgentKind) -> Result<String, CoreError> {
-        if !matches!(agent, AgentKind::Codex | AgentKind::ClaudeCode) {
+        if !SYSTEM_AGENTS.contains(&agent) {
             return Err(CoreError::Other(
-                "Only Codex and Claude accounts are supported".into(),
+                "This provider does not use a system CLI sign-in".into(),
             ));
         }
         let _guard = sync_lock().lock().await;
@@ -359,7 +369,7 @@ impl AppCore {
             ),
             _ => {
                 return Err(CoreError::Other(
-                    "Only Codex and Claude accounts are supported".into(),
+                    "This provider does not use a system CLI sign-in".into(),
                 ))
             }
         };
@@ -414,25 +424,31 @@ impl AppCore {
 
     pub async fn set_provider_account_token(&self, id: &str, token: &str) -> Result<(), CoreError> {
         let account = self.account_by_id(id).await?;
-        if account.agent != AgentKind::ClaudeCode
-            || account.auth_mode != ProviderAccountAuthMode::OauthToken
+        if account.agent == AgentKind::ModelApi
+            && account.auth_mode == ProviderAccountAuthMode::ApiKey
         {
-            return Err(CoreError::Other(
-                "Setup tokens are only used by Claude token accounts".into(),
-            ));
+            crate::api_agent::store(id, token)?;
+        } else {
+            if account.agent != AgentKind::ClaudeCode
+                || account.auth_mode != ProviderAccountAuthMode::OauthToken
+            {
+                return Err(CoreError::Other(
+                    "Setup tokens are only used by Claude token accounts".into(),
+                ));
+            }
+            let token = token.trim();
+            if !token.starts_with("sk-ant-oat")
+                || token.len() < 40
+                || token.chars().any(char::is_whitespace)
+            {
+                return Err(CoreError::Other(
+                    "That doesn't look like a token from `claude setup-token`".into(),
+                ));
+            }
+            token_entry(id)?
+                .set_password(token)
+                .map_err(keyring_error)?;
         }
-        let token = token.trim();
-        if !token.starts_with("sk-ant-oat")
-            || token.len() < 40
-            || token.chars().any(char::is_whitespace)
-        {
-            return Err(CoreError::Other(
-                "That doesn't look like a token from `claude setup-token`".into(),
-            ));
-        }
-        token_entry(id)?
-            .set_password(token)
-            .map_err(keyring_error)?;
         self.forget_account_usage(id).await?;
         am_db::repos::provider_account::mark_available(&self.db.pool, id).await?;
         self.clear_account_problem(id).await?;
@@ -444,6 +460,13 @@ impl AppCore {
         validate_id(id)?;
         let mut policy = self.get_limit_policy().await?;
         let removed = policy.accounts.iter().find(|a| a.id == id).cloned();
+        // On a vault error leave the profile visible so removal can be retried.
+        if removed
+            .as_ref()
+            .is_some_and(|a| a.agent == AgentKind::ModelApi)
+        {
+            crate::api_agent::remove(id)?;
+        }
         policy.accounts.retain(|account| account.id != id);
         if let Some(account) = &removed {
             if account.auth_mode == ProviderAccountAuthMode::System
@@ -458,7 +481,12 @@ impl AppCore {
         self.forget_account_usage(id).await?;
         self.invalidate_account_probes();
         // The default CLI sign-in belongs to the user's CLI; never sign it out.
-        if removed.is_some_and(|a| a.auth_mode == ProviderAccountAuthMode::System) {
+        if removed.as_ref().is_some_and(|a| {
+            matches!(
+                a.auth_mode,
+                ProviderAccountAuthMode::System | ProviderAccountAuthMode::ApiKey
+            )
+        }) {
             return Ok(());
         }
         let _ = token_entry(id)?.delete_credential();
@@ -504,7 +532,7 @@ impl AppCore {
             .filter(|s| required_id.is_none_or(|id| s.account.id == id))
             .collect();
         if statuses.is_empty() {
-            return Ok(if required_id.is_some() {
+            return Ok(if required_id.is_some() || agent == AgentKind::ModelApi {
                 AccountSelection::SignedOut { revoked: false }
             } else {
                 AccountSelection::Unmanaged
@@ -644,7 +672,10 @@ impl AppCore {
         account: &ProviderAccount,
     ) -> Result<Option<PathBuf>, CoreError> {
         validate_id(&account.id)?;
-        if account.auth_mode == ProviderAccountAuthMode::System {
+        if matches!(
+            account.auth_mode,
+            ProviderAccountAuthMode::System | ProviderAccountAuthMode::ApiKey
+        ) {
             return Ok(None);
         }
         Ok(Some(
@@ -774,9 +805,9 @@ fn system_account(agent: AgentKind) -> ProviderAccount {
 }
 
 fn provider_binary(agent: AgentKind) -> Result<PathBuf, CoreError> {
-    if !matches!(agent, AgentKind::Codex | AgentKind::ClaudeCode) {
+    if !SYSTEM_AGENTS.contains(&agent) {
         return Err(CoreError::Other(
-            "Only Codex and Claude accounts are supported".into(),
+            "This provider does not use a system CLI sign-in".into(),
         ));
     }
     am_agents::find_binary(cli_name(agent))
@@ -805,6 +836,17 @@ fn mark_active(statuses: &mut [ProviderAccountStatus]) {
 }
 
 async fn probe_provider_account(account: &ProviderAccount, home: Option<&Path>) -> Probe {
+    if account.agent == AgentKind::ModelApi {
+        let config = crate::api_agent::load(&account.id);
+        return Probe {
+            installed: true,
+            authenticated: config.is_ok(),
+            email: None,
+            plan: None,
+            detail: config.ok().map(|c| c.description()),
+            answered: true,
+        };
+    }
     if account.auth_mode == ProviderAccountAuthMode::OauthToken {
         let authenticated = account_token(account).ok().flatten().is_some();
         return Probe {

@@ -1,3 +1,4 @@
+import { accountProviders } from "../accountProviders";
 import { t } from "../i18n";
 import type { AgentKind, AppEvent, ProviderAccountStatus } from "./types";
 
@@ -15,8 +16,7 @@ export interface AccountRefusal {
   next: { name: string; agent: AgentKind } | null;
 }
 
-const PROVIDERS: Partial<Record<AgentKind, string>> = { codex: "Codex", claude_code: "Claude Code" };
-const providerName = (agent: AgentKind) => PROVIDERS[agent] ?? agent;
+const providerName = (agent: AgentKind) => accountProviders[agent]?.name ?? agent;
 
 /** The refusal an event reports, if it is one the user does not know about yet. */
 export function newAccountRefusal(event: AppEvent): AccountRefusal | null {

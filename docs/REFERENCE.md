@@ -27,7 +27,7 @@ These are defaults for a new profile. Individual chats, workspace overrides and 
 | Key | Default | Accepted values | Purpose |
 | --- | --- | --- | --- |
 | `octoaiInfinite.language` | `"en"` | `auto`, `ar`, `bn`, `zh-cn`, `zh-tw`, `cs`, `nl`, `en`, `fil`, `fr`, `de`, `gu`, `he`, `hi`, `id`, `it`, `ja`, `kn`, `ko`, `ms`, `ml`, `mr`, `fa`, `pl`, `pt`, `pa`, `ro`, `ru`, `es`, `sw`, `ta`, `te`, `th`, `tr`, `uk`, `ur`, `vi` | Interface language. Defaults to English. Choose Follow VS Code to match the editor. |
-| `octoaiInfinite.defaultAgent` | `"claude_code"` | `claude_code`, `codex` | Default provider for new chats. |
+| `octoaiInfinite.defaultAgent` | `"claude_code"` | `claude_code`, `codex`, `model_api` | Default provider for new chats. |
 | `octoaiInfinite.defaultPermission` | `"workspace_write"` | `read_only`, `workspace_write`, `autonomous` | Default permission level for new chats. |
 | `octoaiInfinite.claude.model` | `""` | string | Default Claude Code model. Leave empty to use the provider default. |
 | `octoaiInfinite.claude.reasoning` | `""` | string | Default reasoning effort for Claude Code. |

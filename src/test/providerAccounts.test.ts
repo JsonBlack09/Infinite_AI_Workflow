@@ -458,6 +458,50 @@ test("reported limits change the numbers on screen without reading the workspace
   controller.dispose();
 });
 
+test("API profiles keep credentials out of the rotation policy and portable settings", async () => {
+  const { WorkbenchController } = await bundle("src/node/workbenchController.ts", HOST_STUB);
+  const { encodeAccountSettings, decodeAccountSettings } = await bundle("src/node/accountSettings.ts");
+  const { providerName, providers, rotationCounts } = await bundle("webview/src/accounts.tsx");
+  let policy: any = { accounts: [account], agent_priority: ["codex"], unknown_reset_retry_secs: 60 };
+  const writes: string[] = [];
+  const api = {
+    getLimitPolicy: async () => policy,
+    setLimitPolicy: async (value: unknown) => { policy = value; },
+    setProviderAccountToken: async (_id: string, value: string) => { writes.push(value); },
+  };
+  const host = new WorkbenchController({ subscriptions: [] }, { onEvent: () => ({ dispose() {} }), getLocalClient: async () => api }, { appendLine() {} });
+  host.refreshProviderAccounts = async () => [];
+  const save = async (endpoint: string, replace: boolean, key = "secret-test") => {
+    const replies: any[] = [];
+    await host.handleMessage({ type: "saveApiProfile", accountId: "api-test-0001", requestId: "save", replace,
+      settings: { name: "Team", endpoint, protocol: "responses", model: "test-model", key, tools: replace } },
+      (message: any) => replies.push(message));
+    assert.doesNotMatch(JSON.stringify(replies), /secret-test/);
+  };
+  await save("http://untrusted.test", false);
+  await save("https://provider.test/v1", false, " ");
+  await save("https://provider.test/v1", false, "invalid\nkey");
+  assert.equal(policy.accounts.length, 1);
+  await save("https://provider.test/v1/", false);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(JSON.parse(writes[0]), {endpoint: "https://provider.test/v1", protocol:"responses", model:"test-model", key:"secret-test"});
+  assert.equal(policy.accounts[1].auth_mode, "api_key");
+  assert.ok(providers.includes("model_api"));
+  assert.equal(providerName(policy.accounts[1].agent), "Model API");
+  assert.equal(rotationCounts([account, { ...account, ...policy.accounts[1] }]).ready, 2);
+  assert.doesNotMatch(JSON.stringify(policy), /provider\.test|secret-test|test-model/);
+  const portable = encodeAccountSettings(policy.accounts);
+  assert.equal(decodeAccountSettings(portable)[1].agent, "model_api");
+  assert.doesNotMatch(Buffer.from(portable).toString(), /provider\.test|secret-test|test-model/);
+  await save("https://second.test", true);
+  await save("http://localhost:9000/v1", true, "");
+  assert.equal(writes.length, 3);
+  assert.equal(JSON.parse(writes[1]).tools, true);
+  assert.equal(policy.accounts[1].tools, undefined);
+  assert.equal(policy.accounts.length, 2);
+  host.dispose();
+});
+
 test("an account the provider blocked can be tried again by hand, a limited one cannot", async () => {
   const { WorkbenchController } = await bundle("src/node/workbenchController.ts", HOST_STUB);
   let status = blocked, activations = 0;

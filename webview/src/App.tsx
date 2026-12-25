@@ -47,7 +47,7 @@ import type {
   WorkbenchSnapshot,
 } from "./types";
 import { BrandMark, Icon, ProviderLogo as AgentMark } from "./icons";
-import { Accounts, AccountAlert, AccountSwitcher, DEFAULT_ROTATION_STRATEGY, activeAccount, currentUsage, accountName } from "./accounts";
+import { Accounts, AccountAlert, AccountSwitcher, DEFAULT_ROTATION_STRATEGY, activeAccount, currentUsage, accountName, providers, providerName } from "./accounts";
 import { SessionSidebar, threadStatusLabel, WAITING_STATUSES } from "./navigation";
 import { ModelComposer, ModelConnections } from "./ModelChats";
 import { SessionHistory } from "./sessions";
@@ -795,6 +795,10 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   const send = (raw: string, attachments: Attachment[] = [], editingEventId: string | null = null, queue = false, interrupt = false): boolean => {
     const input = raw.trim();
     if ((!input && !attachments.length) || submissionLock.current) return false;
+    if (agent === "model_api" && attachments.length) {
+      setNotice(t("Attachments are unavailable for Model API accounts."), true);
+      return false;
+    }
     const command = resolveAppCommand(input, agent);
     if (command?.kind === "error") {
       setNotice(command.message);
@@ -2455,6 +2459,10 @@ function Composer(props: ComposerProps) {
   const picker = useRef<HTMLInputElement>(null);
   const addFiles = async (files: File[]) => {
     if (props.submitting) return;
+    if (props.agent === "model_api") {
+      props.onNotice(t("Attachments are unavailable for Model API accounts."));
+      return;
+    }
     try {
       await drafts.addFiles(threadId, files);
     } catch (error) {
@@ -2708,7 +2716,7 @@ function Composer(props: ComposerProps) {
 
         <div className="toolbar">
           <div className="toolbar-chips">
-            <button type="button" className="chip-btn attach-trigger" aria-label={t("Attach files")} title={t("Attach images, PDFs, or files")} disabled={reading || props.submitting} onClick={() => picker.current?.click()}><Icon name="plus" /></button>
+            {props.agent !== "model_api" && <button type="button" className="chip-btn attach-trigger" aria-label={t("Attach files")} title={t("Attach images, PDFs, or files")} disabled={reading || props.submitting} onClick={() => picker.current?.click()}><Icon name="plus" /></button>}
             <button type="button" className="chip-btn repository-trigger" title={reposTitle} aria-label={t("Choose working folders")} aria-haspopup="dialog" aria-expanded={reposOpen} onClick={() => setReposOpen(true)}><Icon name="folder" /><span className="repository-name">{reposLabel}</span><span className="repository-short">{t("Folder")}</span><Icon name="caret" /></button>
             {reposOpen && <RepositoryPicker key={threadId ?? "draft"} repos={repos} selected={props.repoIds}
               hidden={props.snapshot?.hiddenRepoIds ?? []} state={reposState} locked={props.reposLocked}
@@ -2718,7 +2726,9 @@ function Composer(props: ComposerProps) {
               currentAccountId={props.selectedThread?.provider_account_id}
               rotate={props.rotateAccounts} strategy={props.rotationStrategy} weeklyBudget={props.taskBudget.mode === "weekly_percent"}
               busy={props.submitting} onRotate={props.setRotation} onManage={props.onOpenSettings} onPickAgent={props.setAgent} />
-            <ModelControls agent={props.agent} snapshot={props.snapshot} model={props.model} reasoning={props.reasoning} options={modelOptions(props.agent, props.snapshot, null, props.model)} onAgent={props.setAgent} onModel={props.setModel} onReasoning={props.setReasoning} onProviders={props.onProviders} />
+            {props.agent === "model_api"
+              ? <button type="button" className="chip-btn" onClick={props.onOpenSettings} title={t("Settings") + " · API"}>Model API</button>
+              : <ModelControls agent={props.agent} snapshot={props.snapshot} model={props.model} reasoning={props.reasoning} options={modelOptions(props.agent, props.snapshot, null, props.model)} onAgent={props.setAgent} onModel={props.setModel} onReasoning={props.setReasoning} onProviders={props.onProviders} />}
 
             {props.snapshot?.collaboration.connected && (
               <Dropdown
@@ -4408,7 +4418,9 @@ function MonitorSheet(props: {
             <MonitorMetric
               label={t("Model")}
               value={
-                thread?.local_provider
+                agent === "model_api" && account?.detail && !account.problem
+                  ? account.detail
+                  : thread?.local_provider
                   ? t("{0} via {1}", prettyModel(thread.model ?? "Local"), labelLocalProvider(thread.local_provider))
                   : thread?.model
                     ? prettyModel(thread.model)
@@ -4435,7 +4447,7 @@ function MonitorSheet(props: {
           </div>
 
           {!thread?.modelChat && !thread?.local_provider && <div className="monitor-usage">
-            <UsageLimits agent={agent} provider={props.snapshot.agents.find(item => item.kind === agent)}
+            <UsageLimits agent={agent} provider={account ?? props.snapshot.agents.find(item => item.kind === agent)}
               usage={accountId ? account?.usage ?? null : currentUsage(props.snapshot, agent)}
               loading={props.snapshot.detectionState === "loading" || props.snapshot.detectionState === "idle"}
               error={props.snapshot.detectionState === "error"} />
@@ -4616,7 +4628,7 @@ function SettingsSheet(props: {
             {!available && <p role="status">{props.snapshot.trusted ? t("Additional settings require the background service.") : t("Trust this workspace to edit chat settings.")}</p>}
             <label className="field"><span>{t("Default provider for new chats")}</span>
               <select disabled={!props.snapshot.trusted} value={defaultAgent} onChange={event => setDefaultAgent(event.target.value as AgentKind)}>
-                <option value="claude_code">Claude Code</option><option value="codex">Codex</option>
+                {providers.map(kind => <option key={kind} value={kind}>{providerName(kind)}</option>)}
               </select>
             </label>
             <label className="field"><span>{t("Access for new chats")}</span>
@@ -5464,6 +5476,7 @@ export function modelOptions(
 // Only shown when the installed CLI could not be queried at all; the live
 // catalog from the daemon is otherwise authoritative.
 function fallbackModelOptions(agent: AgentKind): PickerModelOption[] {
+  if (agent === "model_api") return [];
   const models =
     agent === "claude_code"
       ? [
@@ -5649,6 +5662,7 @@ function sanitizeModelForAgent(
   model: string,
   localProvider: LocalModelProvider | null,
 ): string | null {
+  if (_agent === "model_api") return null;
   const trimmed = model.trim();
   if (!trimmed) return null;
   return trimmed;
@@ -5787,6 +5801,8 @@ function labelAgent(agent: AgentKind | null | undefined): string {
   switch (agent) {
     case "claude_code":
       return "Claude";
+    case "model_api":
+      return "Model API";
     case "codex":
       return "Codex";
     default:

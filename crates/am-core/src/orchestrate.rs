@@ -1531,7 +1531,7 @@ pub(crate) fn normalize_limit_policy(mut policy: am_proto::LimitPolicy) -> am_pr
     policy.agent_profiles = profiles;
     let mut accounts: Vec<am_proto::ProviderAccount> = Vec::new();
     for mut account in policy.accounts {
-        if !matches!(account.agent, AgentKind::Codex | AgentKind::ClaudeCode) {
+        if !crate::provider_accounts::supports_account(account.agent, account.auth_mode) {
             continue;
         }
         account.id = account.id.trim().to_string();

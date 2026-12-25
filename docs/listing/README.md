@@ -2,6 +2,7 @@
 
 | Где виден текст | Что редактировать |
 |---|---|
+| Поддержка проекта | [Текст доната и проверка выплат](tribute.md) |
 | GitHub | [README.md](../../README.md). Короткий текст About хранится в настройках репозитория |
 | Visual Studio Marketplace и Open VSX | [Публичное описание](marketplace.md), [локальный вариант](local.md) |
 | Короткие описания | [Английское](../../package.nls.json) и [переводы](../../locales/manifest/). Проверка в [language.test.ts](../../src/test/language.test.ts) |
@@ -27,7 +28,7 @@
 
 ## JetBrains Custom Pages
 
-В поле **License** для версии на модерации закреплён
+В поле **License** карточки закреплён
 [текст из e623703](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/e623703b31817a49b7bbdee3a908cc41e0e4a0ae/LICENSE).
 В [данных карточки](https://plugins.jetbrains.com/api/plugins/37714) это
 `urls.licenseUrl`. Во вкладке Licensing ссылка ведёт на текущий LICENSE в main.
@@ -38,8 +39,8 @@
 Marketplace. При обновлении ZIP сверь поля с этими файлами. В описании и во
 [вкладке о ротации](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/account-rotation)
 есть ссылка на [видео](https://jsonblack09.github.io/Infinite_AI_Workflow/#jetbrains).
-Поле Preview Video требует ссылку YouTube. Адрес сайта из `idea-plugin url`
-будет доступен для проверки после одобрения новой версии.
+Поле Preview Video требует ссылку YouTube. После одобрения 0.9.17
+адрес сайта из `idea-plugin url` появился в `urls.url`.
 
 | Текст вкладки | Адрес в карточке |
 |---|---|
@@ -53,6 +54,10 @@ Marketplace. При обновлении ZIP сверь поля с этими �
 и текст в кабинете. Обновляй существующие страницы по адресу. Проверь предпросмотр,
 затем сравни опубликованные страницы с исходным Markdown и убедись, что оба
 изображения открываются без входа. У [вкладок](https://plugins.jetbrains.com/docs/marketplace/how-to-add-custom-pages.html)
-отдельный статус публикации. Одобрение самого плагина проверяется по списку версий.
+отдельный статус публикации. Сверяй [список версий](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/versions)
+с [выдачей для конкретной IDE](https://plugins.jetbrains.com/docs/marketplace/plugin-update-download.html).
+Используй `id=com.darklight.infiniteAIWorkflow`, номер сборки IDE, `os`
+(`Windows`, `Linux`, `MacOS`) и `arch` (`X86_64`, `ARM64`).
+Поле `approve` у карточки и у версии может различаться.
 При выпуске обнови Changelog и `change-notes` в дескрипторе. Ссылка Tribute
 хранится только в Donation Links. См. [требования к карточке](https://plugins.jetbrains.com/docs/marketplace/best-practices-for-listing.html).

@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Model API கணக்குகளில் கோப்புகளை இணைக்க முடியாது.",
+  "The provider receives file contents and command output.": "கோப்புகளின் உள்ளடக்கமும் கட்டளைகளின் வெளியீடும் வழங்குநருக்கு அனுப்பப்படும்.",
+  "This account receives the task summary during rotation.": "கணக்கை மாற்றும்போது இந்தக் கணக்குக்குப் பணியின் சுருக்கம் அனுப்பப்படும்.",
   "License": "??????",
   "Read license": "?????????? ??????????",
   "I accept the license as an individual": "???????? ???????? ?????????",

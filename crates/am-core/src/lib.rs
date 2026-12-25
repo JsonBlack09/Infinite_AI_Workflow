@@ -36,6 +36,7 @@ mod admission;
 mod agent_thread;
 pub use agent_thread::queue::{ChatQueue, QueueAction};
 mod agents;
+mod api_agent;
 mod approvals;
 mod autopilot;
 pub use autopilot::{

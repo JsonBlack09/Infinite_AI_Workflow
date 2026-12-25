@@ -5,6 +5,8 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 import * as vscode from "vscode";
+import { isAccountProvider } from "../accountProviders";
+import { apiConnection } from "./modelApi";
 import { CLOUD_CONTINUITY_ENABLED, LAN_COLLABORATION_ENABLED, LOCAL_MODELS_ENABLED, DOCKER_SANDBOX_ENABLED } from "./featureFlags";
 import type { DaemonApi } from "./protocol";
 import { TranscriptCache } from "./transcriptCache";
@@ -112,6 +114,7 @@ type WebviewMessage = (
   | { type: "setLimitPolicy"; policy: LimitPolicy; preserveAccounts?: boolean }
   | { type: "activateProviderAccount"; accountId: string }
   | { type: "addSystemProviderAccount"; agent: AgentKind }
+  | { type: "saveApiProfile"; accountId: string; settings: import("../modelChat").ApiSettings & { tools?: boolean }; replace: boolean }
   | { type: "addProviderAccount"; account: import("./types").ProviderAccount }
   | { type: "updateProviderAccount"; accountId: string; patch: Partial<import("./types").ProviderAccount> }
   | { type: "reorderProviderAccounts"; orderedIds: string[] }
@@ -452,7 +455,7 @@ export class WorkbenchController implements vscode.Disposable {
           return;
         }
         case "setModelSelection": {
-          if (!["codex", "claude_code"].includes(message.agent) || typeof message.model !== "string" || typeof message.reasoning !== "string") throw new Error(t("Invalid model selection."));
+          if (!isAccountProvider(message.agent) || typeof message.model !== "string" || typeof message.reasoning !== "string") throw new Error(t("Invalid model selection."));
           if (editor) {
             editor.models = { ...editor.models, [message.agent]: { model: message.model.trim(), reasoning: message.reasoning.trim() } };
             return;
@@ -665,6 +668,39 @@ export class WorkbenchController implements vscode.Disposable {
           await this.startProviderAccountSignIn(id, reply);
           return;
         }
+        case "saveApiProfile": {
+          this.assertTrusted();
+          const { accountId, settings, replace } = message;
+          const { name, endpoint, model, protocol, location } = apiConnection(settings, accountId);
+          const key = settings.key.trim();
+          if ((!key && location === "cloud") || /[^\x21-\x7e]/.test(key)) throw new Error(t("Enter an API key."));
+          if (!/^[a-zA-Z0-9_-]{8,128}$/.test(accountId) || /^system-/i.test(accountId)
+              || name.length > 80 || /[\x00-\x1f\x7f]/.test(name + model)) {
+            throw new Error(t("Check the provider name, protocol and model ID."));
+          }
+          await this.withLocalClient(async client => {
+            const policy = await client.getLimitPolicy();
+            const accounts = policy.accounts ?? [];
+            const existing = accounts.find(a => a.id.toLowerCase() === accountId.toLowerCase());
+            if (replace && (existing?.agent !== "model_api" || existing.id !== accountId)) {
+              throw new Error(t("Account was removed. Refresh and try again."));
+            }
+            if (!replace) {
+              if (existing) throw new Error(t("Account already exists."));
+              await client.setLimitPolicy(normalizeLimitPolicy({ ...policy, accounts: [...accounts, {
+                id: accountId, agent: "model_api", label: name, auth_mode: "api_key", enabled: true, use_credits: false,
+              }] }));
+            }
+            try {
+              await client.setProviderAccountToken(accountId, JSON.stringify({ endpoint, protocol, model, key, ...(settings.tools === true ? { tools: true } : {}) }));
+            } catch (error) {
+              if (!replace) await client.deleteProviderAccount(accountId);
+              throw error;
+            }
+          });
+          await this.refreshProviderAccounts();
+          return;
+        }
         case "addProviderAccount":
         case "updateProviderAccount":
         case "reorderProviderAccounts": {
@@ -757,7 +793,7 @@ export class WorkbenchController implements vscode.Disposable {
         }
         case "setDefaults": {
           this.assertTrusted();
-          if (!["codex", "claude_code"].includes(message.agent) || !["read_only", "workspace_write", "autonomous"].includes(message.permission)) {
+          if (!isAccountProvider(message.agent) || !["read_only", "workspace_write", "autonomous"].includes(message.permission)) {
             throw new Error(t("Invalid chat defaults."));
           }
           const config = preferences();
@@ -1319,7 +1355,7 @@ export class WorkbenchController implements vscode.Disposable {
       : null;
     const rawModel = blankToNull(message.model ?? defaults.model);
     const model = sanitizeModelForAgent(agent, rawModel, localProvider);
-    const reasoning = blankToNull(message.reasoning ?? defaults.reasoning);
+    const reasoning = agent === "model_api" ? null : blankToNull(message.reasoning ?? defaults.reasoning);
     if (localProvider && !model) {
       throw new Error(
         t("Choose a local model before running with Ollama or LM Studio."),
@@ -2602,6 +2638,7 @@ function providerProfileFromConfig(
   config: ReturnType<typeof preferences>,
   agent: AgentKind,
 ): { model: string | null; reasoning: string | null } {
+  if (agent === "model_api") return { model: null, reasoning: null };
   const prefix = agent === "codex" ? "codex" : "claude";
   return {
     model: explicitConfigString(config, `${prefix}.model`),
@@ -2633,19 +2670,20 @@ function sanitizeBackend(
 }
 
 function sanitizeAgent(value: string | null | undefined): AgentKind {
-  return value === "codex" ? "codex" : "claude_code";
+  return isAccountProvider(value) ? value : "claude_code";
 }
 
 function labelAgent(agent: AgentKind | null | undefined): string {
   if (agent === "codex") return "Codex";
   if (agent === "claude_code") return "Claude";
+  if (agent === "model_api") return "Model API";
   return t("Agent");
 }
 
 function isSupportedAgent(
   value: string | null | undefined,
 ): value is AgentKind {
-  return value === "claude_code" || value === "codex";
+  return isAccountProvider(value);
 }
 
 function normalizeAgentPriority(
@@ -2700,12 +2738,12 @@ export function normalizeLimitPolicy(policy: LimitPolicy): LimitPolicy {
     const id = account.id.trim();
     const label = account.label.trim();
     if (!/^[A-Za-z0-9_-]{8,128}$/.test(id) || accountIds.has(id)) return [];
-    if (account.agent !== "codex" && account.agent !== "claude_code") return [];
+    if (!isAccountProvider(account.agent) || (account.agent === "model_api") !== (account.auth_mode === "api_key")) return [];
     accountIds.add(id);
     return [{
       ...account,
       id,
-      label: label || (account.agent === "codex" ? t("Codex account") : t("Claude account")),
+      label: label || (account.agent === "model_api" ? "Model API" : account.agent === "codex" ? t("Codex account") : t("Claude account")),
       use_credits: account.agent === "codex" && account.use_credits === true,
       auth_mode: account.auth_mode === "system" ? "system" as const : account.agent === "codex" ? "isolated_cli" as const : account.auth_mode,
     }];
@@ -2768,7 +2806,7 @@ function sanitizeModelForAgent(
   model: string | null,
   localProvider: LocalModelProvider | null,
 ): string | null {
-  if (!model) return null;
+  if (_agent === "model_api" || !model) return null;
   return model;
 }
 

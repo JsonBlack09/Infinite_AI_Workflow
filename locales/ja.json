@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Model API アカウントでは添付ファイルを使用できません。",
+  "The provider receives file contents and command output.": "ファイルの内容とコマンドの出力がプロバイダーに送信されます。",
+  "This account receives the task summary during rotation.": "アカウントの切り替え時に、このアカウントにタスクの要約が送信されます。",
   "License": "?????",
   "Read license": "????????",
   "I accept the license as an individual": "????????????????",

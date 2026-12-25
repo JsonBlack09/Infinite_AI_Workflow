@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Model API 계정에서는 파일을 첨부할 수 없습니다.",
+  "The provider receives file contents and command output.": "제공업체에 파일 내용과 명령 출력이 전송됩니다.",
+  "This account receives the task summary during rotation.": "계정 전환 시 이 계정으로 작업 요약이 전송됩니다.",
   "License": "????",
   "Read license": "???? ??",
   "I accept the license as an individual": "?? ???? ????? ?????",

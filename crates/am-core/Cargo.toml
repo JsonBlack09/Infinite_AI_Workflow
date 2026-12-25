@@ -23,6 +23,7 @@ tracing = { workspace = true }
 chrono = { workspace = true }
 keyring = { workspace = true }
 sysinfo = { workspace = true }
-
-[dev-dependencies]
 async-trait = { workspace = true }
+cap-std = "3"
+globset = "0.4"
+command-group = { version = "5", features = ["with-tokio"] }

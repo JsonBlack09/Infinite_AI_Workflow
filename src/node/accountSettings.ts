@@ -1,3 +1,4 @@
+import { isAccountProvider } from "../accountProviders";
 import { t } from "../i18n";
 import type { AutopilotConfig, LimitPolicy, ProviderAccount } from "./types";
 
@@ -19,10 +20,11 @@ function accountsFrom(value: unknown, allowEmpty = false): ProviderAccount[] {
     const { id, label, agent, enabled, use_credits, auth_mode } = item;
     if (typeof id !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(id) || ids.has(id.toLowerCase())
       || typeof label !== "string" || !label.trim() || Array.from(label).length > 80 || /[\x00-\x1f\x7f]/.test(label)
-      || (agent !== "codex" && agent !== "claude_code")
+      || !isAccountProvider(agent)
       || typeof enabled !== "boolean" || typeof use_credits !== "boolean"
       || (agent !== "codex" && use_credits)
-      || (auth_mode !== "isolated_cli" && auth_mode !== "system" && !(agent === "claude_code" && auth_mode === "oauth_token"))
+      || (auth_mode !== "api_key" && auth_mode !== "isolated_cli" && auth_mode !== "system" && !(agent === "claude_code" && auth_mode === "oauth_token"))
+      || (agent === "model_api") !== (auth_mode === "api_key")
       || (auth_mode === "system" ? id !== `system-${agent}` : /^system-/i.test(id))) {
       throw invalidFile();
     }
@@ -59,7 +61,7 @@ function parseSettings(data: Uint8Array, limit: number) {
 
 // Keep machine paths, service URLs, execution permissions and workspace
 // overrides out of the portable user preferences.
-const agent = (v: unknown) => v === "codex" || v === "claude_code";
+const cliAgent = (v: unknown) => v === "codex" || v === "claude_code";
 const text = (v: unknown) => typeof v === "string" && v.length <= 512 && !/[\x00-\x1f\x7f]/.test(v);
 const flag = (v: unknown): v is boolean => typeof v === "boolean";
 const integer = (v: unknown, min: number, max: number): v is number =>
@@ -70,7 +72,7 @@ export const preferenceGroups = [
     label: "Provider and model defaults",
     description: "Default agent, models and reasoning effort",
     fields: {
-      defaultAgent: agent, defaultModel: text, defaultReasoning: text,
+      defaultAgent: isAccountProvider, defaultModel: text, defaultReasoning: text,
       "codex.model": text, "codex.reasoning": text, "claude.model": text, "claude.reasoning": text,
     },
   },
@@ -80,7 +82,7 @@ export const preferenceGroups = [
     fields: {
       autoSwitchOnLimit: flag, switchBackOnRecovery: flag, resumeWithEarliestAgent: flag,
       autoResumeOnLimitReset: flag, unknownLimitRetrySeconds: (v: unknown) => integer(v, 0, Number.MAX_SAFE_INTEGER),
-      fallbackPriority: (v: unknown) => Array.isArray(v) && v.every(agent),
+      fallbackPriority: (v: unknown) => Array.isArray(v) && v.every(cliAgent),
     },
   },
 ] as const;

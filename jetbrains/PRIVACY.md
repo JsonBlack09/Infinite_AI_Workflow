@@ -1,6 +1,6 @@
 # Infinite AI Workflow for JetBrains IDEs — Privacy Policy
 
-Updated 24 December 2026 · Publisher: Darklight (JsonBlack Oleg Y.)
+Updated 25 December 2026 · Publisher: Darklight (JsonBlack Oleg Y.)
 
 This policy covers the JetBrains plugin and its bundled local service.
 You choose which models, accounts and tools to connect. The plugin does
@@ -28,6 +28,18 @@ how those credentials persist. Agent CLIs can use an existing system
 sign-in or a separate local profile. Saved Claude setup tokens use the
 operating system credential vault. Keep secrets out of messages, attachments,
 repository files and tool output.
+
+Since 0.9.18, **Accounts → Model API** stores the
+endpoint, protocol, model and key in the operating system credential vault.
+The host and model may appear in account settings. The service sends the
+request and a bounded task summary to the chosen endpoint during rotation.
+The summary can include code or filenames. With **Agent · Project files**
+enabled, the chosen provider also receives requested directory listings,
+file contents and command output. Its model can request file changes and host
+commands under the current chat permissions. Full access allows commands
+without confirmation. The local transcript can include file names and command
+arguments. Each API profile defaults to text access. **Remove account** removes
+its vault entry.
 
 ## When data leaves your computer
 

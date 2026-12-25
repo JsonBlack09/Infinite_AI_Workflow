@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ENTRY_POINTS = (
     "AGENTS.md", "CLAUDE.md", "CONTEXT.md", "RULES.md", "ISSUES.md", "PRODUCT.md",
     "prompt-next-session.md", "docs/README.md", "docs/development/README.md",
-    "docs/listing/README.md", "docs/project-history.md", "scripts/README.md",
+    "docs/listing/README.md", "docs/listing/tribute.md", "docs/project-history.md", "scripts/README.md",
     "jetbrains/PRIVACY.md", "jetbrains/README.md", "landing/README.md",
     "docs/listing/jetbrains/description.html", "docs/listing/jetbrains/getting-started.html",
 )

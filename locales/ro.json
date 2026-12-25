@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Conturile Model API nu acceptă atașamente.",
+  "The provider receives file contents and command output.": "Furnizorul primește conținutul fișierelor și rezultatele comenzilor.",
+  "This account receives the task summary during rotation.": "La schimbarea contului, acest cont primește rezumatul sarcinii.",
   "License": "Licen??",
   "Read license": "Cite?te licen?a",
   "I accept the license as an individual": "Accept licen?a ca persoan? fizic?",

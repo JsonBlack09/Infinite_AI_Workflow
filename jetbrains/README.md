@@ -9,6 +9,10 @@ repeat your instructions.
 
 ## Install the preview
 
+In IDEs 2026.1 and later, open **Settings → Plugins → Marketplace** and
+search for [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow).
+Packages target Windows, Linux and macOS on x64 and ARM64.
+
 Download the `Infinite-AI-Workflow-JetBrains-…zip` for your platform from
 [GitHub Releases](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest).
 The automatically generated source code ZIP is for developers.
@@ -25,6 +29,11 @@ Choose **In order** to follow your list or **Balance limits** to prefer the
 account with the most weekly quota left. The next agent receives a progress
 summary and works on the same files. If all accounts reach their limits, the
 plugin can wait and resume your task automatically when a quota resets.
+
+Version 0.9.18 supports [Model API profiles](../docs/README.md#model-api-accounts)
+under **Accounts**. Enable **Agent · Project files** to grant a compatible model
+access to files and commands according to chat permissions. Leave it disabled
+for text replies. Review [what is sent to the provider](PRIVACY.md).
 
 ## One task across multiple accounts
 
@@ -89,6 +98,11 @@ starts the bundled host and daemon, opens an isolated project, checks cancellati
 and confirmation of the license dialog, exchanges a message with a loopback
 model, switches language and closes the chat. The test substitutes an in-memory
 credential store for Password Safe. It requires no provider account.
+
+Add `--api-rotation` to test two disposable Model API profiles. The test
+uses the operating system credential vault, edits a disposable file and returns
+HTTP 429. The next profile reads the edit, changes the file, requests permission
+for `git --version` and verifies the result in the same tab. It removes the test profiles afterward.
 
 For all six local previews, place the archives in [node-shasums.txt](node-shasums.txt)
 from the [Node.js distribution](https://nodejs.org/dist/v26.15.1/) in one

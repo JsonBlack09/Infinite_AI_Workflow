@@ -10,6 +10,7 @@
 | [manifest-locales.mjs](manifest-locales.mjs) | Копирование переводов манифеста при компиляции |
 | [prepare-marketplace-capture.mjs](prepare-marketplace-capture.mjs) | Изолированное окружение с демонстрационными данными для скриншотов |
 | [build-daemon.mjs](build-daemon.mjs), [copy-daemon.mjs](copy-daemon.mjs), [check-daemon.mjs](check-daemon.mjs) | Сборка, копирование и проверка локальной службы |
+| [smoke-daemon.mjs](smoke-daemon.mjs) | Проверка службы и клиента во временном каталоге. С `--api-rotation` создаёт два временных профиля в системном хранилище, перезапускает службу, проверяет переход после HTTP 429 на локальном сервере и удаляет профили |
 | [package-target.mjs](package-target.mjs), [check-release.py](check-release.py) | Создание VSIX одной платформы и проверка полного набора |
 | [clean.mjs](clean.mjs) | Удаление каталогов `dist/` и `out/`. Перед очисткой учитывай хранящиеся в них локальные материалы |
 

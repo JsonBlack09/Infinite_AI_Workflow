@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Model API 账户不支持附件。",
+  "The provider receives file contents and command output.": "提供商会收到文件内容和命令输出。",
+  "This account receives the task summary during rotation.": "切换账号时，此账号会收到任务摘要。",
   "License": "???",
   "Read license": "?????",
   "I accept the license as an individual": "????????????",

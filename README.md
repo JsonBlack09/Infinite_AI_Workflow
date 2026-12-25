@@ -78,6 +78,11 @@ gets a progress summary and works on the same files. Queued requests stay
 in place. If all accounts reach their limits, the task can wait and resume
 automatically after a reset. Provider quotas and fees still apply.
 
+Version 0.9.18 adds [Model API accounts](docs/README.md#model-api-accounts).
+Enable **Agent · Project files** on a trusted account to let a compatible model
+read and edit files and run commands according to the chat permissions. The provider
+receives file contents and command output. Leave the option off for text chat.
+
 ![One CSV export task in VS Code with its three earlier chats expanded](media/marketplace-chat-tree.png)
 
 *In this example, three switches created four parts of one task. Open any

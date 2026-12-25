@@ -12,6 +12,7 @@ in-flight response after the target is crossed.
 | Claude Code on Host | Yes | No |
 | Codex on Host with ChatGPT authentication and a reported 7-day window | Yes | 7-day |
 | Codex on Host with API-key authentication | Yes | No |
+| Model API profile on Host (since 0.9.18) | Requires reported input and output token counts | No |
 | Docker Sandbox, local models, or cloud handoff | No in v1 | No |
 
 Existing sessions continue with **No limit**. A budget applies to the whole

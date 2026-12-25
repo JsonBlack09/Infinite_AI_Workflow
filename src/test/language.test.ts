@@ -127,6 +127,12 @@ test("every locale covers the interface, commands and settings and preserves int
   } finally { setLanguage("en"); }
 });
 
+test("Russian license labels are readable", () => {
+  for (const [label, value] of Object.entries(russian)) {
+    if (/license/i.test(label)) assert.doesNotMatch(value, /\?{3,}/, label);
+  }
+});
+
 test("literal translation calls have a catalog entry", () => {
   for (const folder of ["src", "src/node", "webview/src"]) {
     const root = path.resolve(__dirname, "../..", folder);

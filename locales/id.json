@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Lampiran tidak tersedia untuk akun Model API.",
+  "The provider receives file contents and command output.": "Penyedia menerima isi berkas dan keluaran perintah.",
+  "This account receives the task summary during rotation.": "Saat akun berganti, akun ini menerima ringkasan tugas.",
   "License": "Lisensi",
   "Read license": "Baca lisensi",
   "I accept the license as an individual": "Saya menerima lisensi sebagai individu",

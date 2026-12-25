@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "As contas Model API não aceitam anexos.",
+  "The provider receives file contents and command output.": "O provedor recebe o conteúdo dos arquivos e a saída dos comandos.",
+  "This account receives the task summary during rotation.": "Ao trocar de conta, esta conta recebe o resumo da tarefa.",
   "License": "Licen?a",
   "Read license": "Ler a licen?a",
   "I accept the license as an individual": "Aceito a licen?a como pessoa f?sica",

@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Bijlagen zijn niet beschikbaar voor Model API-accounts.",
+  "The provider receives file contents and command output.": "De aanbieder ontvangt de inhoud van bestanden en de uitvoer van opdrachten.",
+  "This account receives the task summary during rotation.": "Bij het wisselen van account ontvangt dit account de samenvatting van de taak.",
   "License": "Licentie",
   "Read license": "Licentie lezen",
   "I accept the license as an individual": "Ik accepteer de licentie als particulier",

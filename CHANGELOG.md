@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.18
+
+- Add Model API profiles to Settings → Accounts. When a profile reports a
+  limit, automatic switching can continue the same task on another account.
+  The operating system credential vault keeps the connection details and key.
+- Enable **Agent · Project files** per account for models with native tool calls.
+  Inspect files, make targeted edits and run commands under the chat permission
+  policy. Files read by the model and command output go to the provider.
+  After a switch the next agent can check the saved changes and finish the work.
+  Profiles default to text access.
+- Restore readable Russian license prompts.
+
 ## 0.9.17
 
 - Explain automatic account rotation in all 36 extension descriptions. Each

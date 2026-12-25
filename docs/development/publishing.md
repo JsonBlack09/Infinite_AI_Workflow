@@ -46,6 +46,14 @@ git tag "$tag" && git push origin "$tag"
 5. downloads the release, checks all six package identities and platforms,
    and publishes them with `vsce publish --oidc`.
 
+## Native package checks
+
+After attaching the six manual JetBrains ZIPs, run **Actions → Check published
+packages** on the matching ref. The [workflow](../../.github/workflows/native-packages.yml)
+checks the runner architecture, extracts the service from the published VSIX and
+runs the packaged JetBrains host on each OS and CPU. Both checks use disposable
+accounts and loopback responses. The IDE windows themselves are tested separately.
+
 ## Retry Marketplace publication
 
 If GitHub Releases already has all six files, use **Actions → Release → Run workflow**.

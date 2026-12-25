@@ -1,4 +1,5 @@
-export type AgentKind = "claude_code" | "codex";
+import type { AgentKind } from "../accountProviders";
+export type { AgentKind };
 export type TaskStatus =
   | "draft"
   | "queued"
@@ -298,7 +299,7 @@ export interface LimitPolicy {
   keep_awake: boolean;
 }
 
-export type ProviderAccountAuthMode = "isolated_cli" | "oauth_token" | "system";
+export type ProviderAccountAuthMode = "isolated_cli" | "oauth_token" | "system" | "api_key";
 export interface ProviderAccount {
   id: string;
   label: string;

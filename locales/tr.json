@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Model API hesapları ekleri desteklemiyor.",
+  "The provider receives file contents and command output.": "Sağlayıcı dosya içeriklerini ve komut çıktılarını alır.",
+  "This account receives the task summary during rotation.": "Hesap değiştirildiğinde bu hesaba görev özeti gönderilir.",
   "License": "Lisans",
   "Read license": "Lisans? oku",
   "I accept the license as an individual": "Lisans? birey olarak kabul ediyorum",

@@ -60,7 +60,10 @@ impl AppCore {
         agent: AgentKind,
         scope: ApprovalScope,
     ) -> Option<ApprovalResponder> {
-        if !matches!(agent, AgentKind::Codex | AgentKind::ClaudeCode) {
+        if !matches!(
+            agent,
+            AgentKind::Codex | AgentKind::ClaudeCode | AgentKind::ModelApi
+        ) {
             return None;
         }
         let chat = scope.thread_id.clone().zip(scope.session_id.clone());

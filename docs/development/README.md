@@ -13,7 +13,8 @@
 | Справка по манифесту | `npm run compile`, затем `node scripts/docs-reference.mjs --check` |
 | Выбор модели и индикатор | После сборки интерфейса и установки зависимостей сайта запусти `npm run test:model-controls` и `npm run test:loader` |
 | Локальная служба Rust | `cargo test --workspace`. После копирования бинарного файла и сборки клиента запусти `node scripts/smoke-daemon.mjs` |
-| Хост JetBrains | Сборка и `npm run jetbrains:smoke` по [инструкции](../../jetbrains/README.md#build-and-test) |
+| Ротация профилей API | После `npm run compile` и `cargo build -p am-daemon` задай `AM_DAEMON_BINARY` равным пути к собранной службе и запусти `node scripts/smoke-daemon.mjs --api-rotation`. Нужен доступ к системному хранилищу учётных данных |
+| Хост JetBrains | Сборка и `npm run jetbrains:smoke` по [инструкции](../../jetbrains/README.md#build-and-test). Для новой сборки каталога с профилями API запусти `npm run jetbrains:smoke -- --marketplace --api-rotation` |
 | Сайт | `npm --prefix landing run smoke:visual` по [инструкции](../../landing/README.md) |
 
 Для проверки содержимого VSIX см. [публикацию](publishing.md#verifying-a-vsix).

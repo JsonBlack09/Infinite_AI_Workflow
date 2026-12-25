@@ -28,8 +28,9 @@
     <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow">GitHub</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/README.md">Documentation</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/PRIVACY.md">Privacy policy</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/issues">Report an issue</a></p>
   ]]></description>
   <change-notes><![CDATA[
-    <p>Follow one task across three account switches in the updated guide. Expand earlier chats in Session Manager and compare the estimated time left on one account with the forecast for rotation in Account &amp; usage.</p>
-    <p>The plugin manager now displays the full-color logo. The tool window button keeps its compact icon.</p>
+    <p>Add API accounts in Settings → Accounts. When one account reaches its limit, the next available account can continue your task in the same tab.</p>
+    <p>Enable Agent · Project files for a compatible model to inspect files, make edits and run commands according to the chat permissions. File contents and command output go to the provider. Text mode stays available.</p>
+    <p>Russian license prompts are readable again.</p>
     <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/CHANGELOG.md">Full changelog</a></p>
   ]]></change-notes>
   <idea-version since-build="243"/>

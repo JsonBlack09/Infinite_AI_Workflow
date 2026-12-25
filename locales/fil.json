@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Hindi puwede ang mga attachment sa mga account ng Model API.",
+  "The provider receives file contents and command output.": "Natatanggap ng provider ang nilalaman ng mga file at output ng mga utos.",
+  "This account receives the task summary during rotation.": "Kapag nagpapalit ng account, matatanggap ng account na ito ang buod ng gawain.",
   "License": "Lisensya",
   "Read license": "Basahin ang lisensya",
   "I accept the license as an individual": "Tinatanggap ko ang lisensya bilang indibidwal",

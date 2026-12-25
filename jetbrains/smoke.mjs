@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
+import { randomUUID } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -11,6 +12,7 @@ import { currentTarget } from "../scripts/daemon-targets.mjs";
 
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
 const marketplace = process.argv.includes("--marketplace");
+const rotation = process.argv.includes("--api-rotation");
 const platform = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform];
 const cpu = process.arch === "x64" ? "x86_64" : process.arch;
 const variant = `${version}-${platform}-${cpu}`;
@@ -21,8 +23,46 @@ const temp = await mkdtemp(join(tmpdir(), "iaw-plugin-test-"));
 const project = join(temp, "project");
 const runtime = join(temp, "InfiniteAIWorkflow", "runtime");
 let requests = 0;
-const server = createServer((req, res) => {
+const routes = [];
+const server = createServer(async (req, res) => {
   requests++;
+  if (rotation && req.url.startsWith("/rotation/")) {
+    routes.push(req.url);
+    let data = "";
+    for await (const chunk of req) data += chunk;
+    const body = JSON.parse(data);
+    assert.ok(body.tools.length === 4);
+    const path = "rotation.txt";
+    const reply = (value) => res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(value));
+    const tool = (id, name, input) => reply({ content: [{ type: "tool_use", id, name, input }] });
+    const output = () => body.messages.at(-1).content[0].content;
+    switch (routes.length) {
+      case 1:
+        return reply({ choices: [{ message: { role: "assistant", tool_calls: [{ type: "function", id: "create",
+          function: { name: "edit_file", arguments: JSON.stringify({ path, old_text: "", new_text: "first edit" }) } }] } }] });
+      case 2:
+        assert.equal(body.messages.at(-1).content, "Edit saved");
+        return res.writeHead(429, { "Retry-After": "120" }).end();
+      case 3:
+        assert.match(body.messages[0].content, /rotation\.txt/);
+        assert.match(body.messages[0].content, /Local rotation test/);
+        return tool("read", "read_file", { path });
+      case 4:
+        assert.equal(output(), "first edit");
+        return tool("edit", "edit_file", { path, old_text: "first edit", new_text: "finished edit" });
+      case 5:
+        assert.equal(output(), "Edit saved");
+        return tool("verify", "run_command", { command: ["git", "--version"] });
+      case 6:
+        assert.match(output(), /git version/);
+        return tool("check", "read_file", { path });
+      case 7:
+        assert.equal(output(), "finished edit");
+        return reply({ content: [{ type: "text", text: "Rotation reply" }] });
+      default:
+        assert.fail("Unexpected extra API call");
+    }
+  }
   assert.equal(req.url, "/v1/chat/completions");
   assert.equal(req.headers.authorization, "Bearer test-only");
   res.writeHead(200, { "Content-Type": "application/json" });
@@ -73,10 +113,13 @@ try {
   const send = (packet) => child.stdin.write(JSON.stringify(packet) + "\n");
   const ui = (id, message, op = "message") => send({ kind: "ui", data: { id, op, message } });
   async function until(match) {
-    const timeout = setTimeout(() => child.kill(), 25000);
+    let timeout;
+    const deadline = new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new Error("Timed out after " + routes.length + " rotation requests")), 30000);
+    });
     try {
       for (;;) {
-        const { value, done } = await reader.next();
+        const { value, done } = await Promise.race([reader.next(), deadline]);
         assert(!done, "Host exited before expected response");
         const packet = JSON.parse(value);
         if (packet.kind === "error") throw Error(packet.text);
@@ -136,6 +179,43 @@ try {
   await until((p) => p.id === id && p.message?.type === "language" && p.message.language === "ru");
   ui(id, null, "close");
   await until((p) => p.kind === "focus" && p.id === 0);
+  if (rotation) {
+    const accounts = [];
+    try {
+      for (const protocol of ["openai", "anthropic"]) {
+        const accountId = "smoke-" + randomUUID();
+        ui(0, { type: "saveApiProfile", accountId, requestId: accountId, replace: false,
+          settings: { name: protocol, model: "test", protocol, key: "", tools: true,
+            endpoint: "http://127.0.0.1:" + server.address().port + "/rotation" } });
+        const result = await until(p => p.message?.requestId === accountId);
+        assert.ok(!result.message.error, result.message.error);
+        accounts.push(accountId);
+      }
+      ui(0, { type: "newSession", agent: "model_api" });
+      const tab = (await until(p => p.kind === "create" && !p.sidebar)).id;
+      const draft = await ready(tab);
+      assert.equal(draft.initialAgent, "model_api");
+      ui(tab, { type: "submit", agent: "model_api", pinnedAccountId: accounts[0],
+        rotateAccounts: true, rotationStrategy: "in_order", permission: "workspace_write",
+        message: "Local rotation test", repoIds: [draft.repos[0].id], clientMessageId: randomUUID() });
+      const pending = await until(p => p.id === tab && p.message?.snapshot?.details?.approvals?.length);
+      const approval = pending.message.snapshot.details.approvals[0];
+      assert.deepEqual(approval.command, ["git", "--version"]);
+      ui(tab, { type: "resolveApproval", id: approval.id, decision: "allow" });
+      await until(p => p.id === tab && (p.message?.type === "threadEvents"
+        ? p.message.events : p.message?.snapshot?.details?.events)?.some(e => e.text === "Rotation reply"));
+      assert.deepEqual(routes, [...Array(2).fill("/rotation/chat/completions"), ...Array(5).fill("/rotation/messages")]);
+      ui(tab, null, "close");
+      await until(p => p.kind === "focus" && p.id === 0);
+      console.log("JetBrains API rotation passed: edits across HTTP 429, approved command and reply in one tab.");
+    } finally {
+      for (const accountId of accounts) {
+        ui(0, { type: "deleteProviderAccount", accountId, requestId: "remove-" + accountId });
+        const result = await until(p => p.message?.requestId === "remove-" + accountId);
+        assert.ok(!result.message.error, result.message.error);
+      }
+    }
+  }
   send({ kind: "shutdown" });
   assert.equal((await once(child, "exit"))[0], 0);
   console.log(

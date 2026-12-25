@@ -1,5 +1,6 @@
 import * as fs from "fs";
 import { randomUUID } from "node:crypto";
+import { isAccountProvider, type AgentKind } from "../accountProviders";
 import type { DialogAnswer, DialogRequest } from "../dialogs";
 import { currentLocale, followsEditor, getLanguage, t, type Language } from "../i18n";
 import { isLanguage } from "../languages";
@@ -36,7 +37,7 @@ const REOPEN_LIMIT = 3;
 const REOPEN_PERIOD_MS = 10 * 60_000;
 
 type ChatOptions = {
-  initialAgent?: "codex" | "claude_code";
+  initialAgent?: AgentKind;
   column?: vscode.ViewColumn;
   preserveFocus?: boolean;
   review?: boolean;
@@ -628,7 +629,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
           return;
         }
         if (message?.type === "newSession" || message?.type === "selectThread") {
-          const initialAgent = message.type === "newSession" && (message.agent === "codex" || message.agent === "claude_code")
+          const initialAgent = message.type === "newSession" && isAccountProvider(message.agent)
             ? message.agent : undefined;
           this.openChat(message.type === "newSession" ? null : message.threadId, { review: message.review, initialAgent });
           return;

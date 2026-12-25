@@ -2,7 +2,7 @@
   "name": "octoai-infinite",
   "displayName": "Infinite AI Workflow",
   "description": "%description%",
-  "version": "0.9.17",
+  "version": "0.9.18",
   "publisher": "Darklight",
   "license": "SEE LICENSE IN LICENSE",
   "author": {
@@ -264,12 +264,14 @@
           "type": "string",
           "enum": [
             "claude_code",
-            "codex"
+            "codex",
+            "model_api"
           ],
           "default": "claude_code",
           "enumItemLabels": [
             "Claude Code",
-            "Codex"
+            "Codex",
+            "Model API"
           ],
           "description": "%setting.defaultAgent%"
         },

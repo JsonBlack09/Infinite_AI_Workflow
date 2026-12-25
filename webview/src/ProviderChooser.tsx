@@ -78,6 +78,11 @@ export function AccountProviders({ snapshot, accounts, run, start, close, login 
     </div>
     <p>{t("Text chat only. No project files or commands.")} {t("Your provider may charge for usage.")}</p>
     <div className="provider-rows">
+      {snapshot.providerAccounts.some(a => a.agent === "model_api" && a.enabled && a.authenticated && !a.problem) &&
+        <div className="provider-row">
+          <strong>Model API<small>{t("Accounts")}</small></strong>
+          <button className="secondary-btn" type="button" onClick={() => { post({ type: "newSession", agent: "model_api" }); close(); }}>{t("New chat")}</button>
+        </div>}
       {!isJetBrains && <div className="provider-row"><strong>GitHub Copilot<small>VS Code</small></strong>
         <button type="button" className="secondary-btn" onClick={() => void run(async () => {
           const all = await request<Discovered[]>({ type: "vscodeModels" });

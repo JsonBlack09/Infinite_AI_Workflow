@@ -135,7 +135,8 @@ export function Icon({ name, className, ...rest }: { name: IconName; className?:
   );
 }
 
-export function ProviderLogo({ agent }: { agent: "codex" | "claude_code" }) {
+export function ProviderLogo({ agent }: { agent: import("./types").AgentKind }) {
+  if (agent === "model_api") return <svg className="agent-mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 4 1 8l4 4m6-8 4 4-4 4M9.5 2l-3 12"/></svg>;
   if (agent === "codex") {
     return (
       <svg className="agent-mark codex" viewBox="0 0 16 16" aria-hidden="true">

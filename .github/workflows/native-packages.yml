@@ -1,0 +1,57 @@
+name: Check published packages
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: ${{ matrix.target }}
+    timeout-minutes: 12
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: win32-x64, os: windows-latest}
+          - {target: win32-arm64, os: windows-11-arm}
+          - {target: linux-x64, os: ubuntu-latest}
+          - {target: linux-arm64, os: ubuntu-24.04-arm}
+          - {target: darwin-x64, os: macos-15-intel}
+          - {target: darwin-arm64, os: macos-15}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          architecture: ${{ endsWith(matrix.target, 'arm64') && 'arm64' || 'x64' }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: npm ci
+      - run: npm run compile
+      - name: Fetch this platform's two release files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          gh release download "v$version" --pattern "Infinite-AI-Workflow-$TARGET-$version.vsix" --dir packages
+          gh release download "v$version" --pattern "Infinite-AI-Workflow-JetBrains-$TARGET-$version.zip" --dir dist/jetbrains
+      - name: Verify native target and exercise VSIX service
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          node -e "require('node:assert').equal(process.platform + '-' + process.arch, process.env.TARGET)"
+          python -m zipfile -e packages/*.vsix packages/vsix
+          export AM_DAEMON_BINARY=$(node --input-type=module -e 'import {binaryName} from "./scripts/daemon-targets.mjs"; import path from "node:path"; const t=process.env.TARGET; console.log(path.resolve("packages/vsix/extension/bin", t, binaryName(t)))')
+          node -e "require('node:fs').chmodSync(process.env.AM_DAEMON_BINARY, 0o700)"
+          node scripts/smoke-daemon.mjs --api-rotation
+      - name: Exercise packaged JetBrains host and project tools
+        if: always() && !cancelled()
+        run: node jetbrains/smoke.mjs --api-rotation

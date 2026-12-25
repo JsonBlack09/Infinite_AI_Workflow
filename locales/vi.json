@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Tài khoản Model API không hỗ trợ tệp đính kèm.",
+  "The provider receives file contents and command output.": "Nhà cung cấp nhận được nội dung tệp và kết quả lệnh.",
+  "This account receives the task summary during rotation.": "Khi chuyển tài khoản, tài khoản này sẽ nhận bản tóm tắt nhiệm vụ.",
   "License": "Gi?y ph?p",
   "Read license": "??c gi?y ph?p",
   "I accept the license as an individual": "T?i ch?p nh?n gi?y ph?p v?i t? c?ch c? nh?n",

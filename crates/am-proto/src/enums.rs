@@ -10,6 +10,7 @@ pub enum AgentKind {
     Gemini,
     Cursor,
     OpenCode,
+    ModelApi,
 }
 
 impl AgentKind {
@@ -20,6 +21,7 @@ impl AgentKind {
             AgentKind::Gemini => "gemini",
             AgentKind::Cursor => "cursor",
             AgentKind::OpenCode => "open_code",
+            AgentKind::ModelApi => "model_api",
         }
     }
 
@@ -30,6 +32,7 @@ impl AgentKind {
             "gemini" => AgentKind::Gemini,
             "cursor" => AgentKind::Cursor,
             "open_code" => AgentKind::OpenCode,
+            "model_api" => AgentKind::ModelApi,
             _ => return None,
         })
     }
@@ -42,6 +45,7 @@ impl AgentKind {
             AgentKind::Gemini => "Gemini CLI",
             AgentKind::Cursor => "Cursor",
             AgentKind::OpenCode => "OpenCode",
+            AgentKind::ModelApi => "Model API",
         }
     }
 }

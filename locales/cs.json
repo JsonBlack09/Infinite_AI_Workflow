@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Účty Model API nepodporují přílohy.",
+  "The provider receives file contents and command output.": "Poskytovatel obdrží obsah souborů a výstup příkazů.",
+  "This account receives the task summary during rotation.": "Při přepínání účtů obdrží tento účet souhrn úkolu.",
   "License": "Licence",
   "Read license": "P?e??st licenci",
   "I accept the license as an individual": "P?ij?m?m licenci jako fyzick? osoba",

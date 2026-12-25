@@ -5,6 +5,7 @@ use am_proto::AgentKind;
 
 /// Registry of available agent adapters. New providers are registered here.
 pub struct AgentRegistry {
+    api: Arc<dyn AgentAdapter>,
     claude: Arc<dyn AgentAdapter>,
     codex: Arc<dyn AgentAdapter>,
 }
@@ -12,6 +13,7 @@ pub struct AgentRegistry {
 impl AgentRegistry {
     pub fn new() -> Self {
         Self {
+            api: Arc::new(crate::api_agent::ApiAgent),
             claude: Arc::new(ClaudeAdapter::new()),
             codex: Arc::new(CodexAdapter::new()),
         }
@@ -20,13 +22,14 @@ impl AgentRegistry {
     /// Resolve the adapter for an agent kind, if one is implemented.
     pub fn get(&self, kind: AgentKind) -> Option<Arc<dyn AgentAdapter>> {
         match kind {
+            AgentKind::ModelApi => Some(self.api.clone()),
             AgentKind::ClaudeCode => Some(self.claude.clone()),
             AgentKind::Codex => Some(self.codex.clone()),
             _ => None,
         }
     }
 
-    /// Implemented adapters in the order they should appear in settings.
+    /// Discoverable CLIs. API profiles are explicitly added, never auto-discovered.
     pub fn implemented(&self) -> Vec<Arc<dyn AgentAdapter>> {
         vec![self.claude.clone(), self.codex.clone()]
     }
@@ -205,7 +208,11 @@ pub(crate) mod testing {
 
     impl AgentRegistry {
         pub(crate) fn scripted(codex: Arc<ScriptedAgent>, claude: Arc<ScriptedAgent>) -> Self {
-            Self { claude, codex }
+            Self {
+                claude,
+                codex,
+                api: Arc::new(crate::api_agent::ApiAgent),
+            }
         }
     }
 
@@ -234,7 +241,11 @@ pub(crate) mod testing {
                     agent: *agent,
                     enabled: true,
                     use_credits: false,
-                    auth_mode: am_proto::ProviderAccountAuthMode::IsolatedCli,
+                    auth_mode: if *agent == AgentKind::ModelApi {
+                        am_proto::ProviderAccountAuthMode::ApiKey
+                    } else {
+                        am_proto::ProviderAccountAuthMode::IsolatedCli
+                    },
                 })
                 .collect();
             core.set_limit_policy(am_proto::LimitPolicy {
@@ -263,6 +274,9 @@ pub(crate) mod testing {
 
         pub(crate) fn sign_in(&self, index: usize, content: &str) {
             let account = &self.accounts[index];
+            if account.agent == AgentKind::ModelApi {
+                return;
+            }
             let home = self.core.account_home(account).unwrap().unwrap();
             std::fs::create_dir_all(&home).unwrap();
             for file in ["auth.json", ".credentials.json"] {

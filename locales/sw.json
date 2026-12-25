@@ -1,4 +1,7 @@
 {
+  "Attachments are unavailable for Model API accounts.": "Akaunti za Model API hazitumii viambatisho.",
+  "The provider receives file contents and command output.": "Mtoa huduma hupokea maudhui ya faili na matokeo ya amri.",
+  "This account receives the task summary during rotation.": "Akaunti zinapobadilishwa, akaunti hii hupokea muhtasari wa kazi.",
   "License": "Leseni",
   "Read license": "Soma leseni",
   "I accept the license as an individual": "Ninakubali leseni kama mtu binafsi",

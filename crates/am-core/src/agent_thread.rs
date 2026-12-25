@@ -1182,6 +1182,11 @@ impl AppCore {
         }
         let resuming = start.message.is_none() && has_history;
         let mut prompt = match (&start.message, has_history) {
+            (Some(msg), _) if agent == AgentKind::ModelApi => msg.text.clone(),
+            (None, true) if agent == AgentKind::ModelApi => {
+                "Continue the unfinished request from the summary. Check the current files before repeating edits when tools are available.".into()
+            }
+            (None, false) if agent == AgentKind::ModelApi => thread.objective.clone(),
             (Some(msg), _) if prior.is_some() => build_thread_followup_prompt(&thread, &msg.text),
             (Some(msg), _) => {
                 build_thread_initial_prompt(&thread, &msg.text, context_files_available)
@@ -1191,10 +1196,12 @@ impl AppCore {
                 build_thread_initial_prompt(&thread, &thread.objective, context_files_available)
             }
         };
-        prompt = am_agents::attachments::prepare(&prompt, &workspace_path)
-            .map_err(|e| CoreError::Other(e.to_string()))?;
+        if agent != AgentKind::ModelApi {
+            prompt = am_agents::attachments::prepare(&prompt, &workspace_path)
+                .map_err(|e| CoreError::Other(e.to_string()))?;
+        }
         if (has_history || thread.continued_from.is_some())
-            && (prior.is_none() || agent == AgentKind::Codex)
+            && (prior.is_none() || matches!(agent, AgentKind::Codex | AgentKind::ModelApi))
         {
             // Older chats can have progress records without the user's corrections.
             // Keep a small independent window even when a long run evicts them.
@@ -5617,6 +5624,170 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
         panic!("no continuation for {}", parent.id);
+    }
+
+    #[tokio::test]
+    async fn api_edit_survives_switch_with_queue_and_original_request() {
+        use crate::api_agent::tests::scripted;
+        let pool = Pool::new(&[
+            ("Start", AgentKind::Codex),
+            ("A", AgentKind::ModelApi),
+            ("B", AgentKind::ModelApi),
+        ])
+        .await;
+        let chat = pool.chat().await;
+        let original = pool
+            .core
+            .update_agent_thread(
+                &chat.id,
+                AgentThreadUpdate {
+                    rotate_accounts: Some(true),
+                    rotation_strategy: Some(am_proto::RotationStrategy::InOrder),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let path = "resume.txt";
+        let create = json!({"path":path,"old_text":"","new_text":"phase one"});
+        let edit = json!({"path":path,"old_text":"phase one","new_text":"phase two"});
+        let (one,first)=scripted("openai",vec![
+            (200,json!({"choices":[{"message":{"tool_calls":[{"id":"a","type":"function","function":{"name":"edit_file","arguments":create.to_string()}}]}}]})),
+            (429,json!({})),
+        ]).await;
+        let (two,second)=scripted("responses",vec![
+            (200,json!({"output":[{"type":"function_call","call_id":"read","name":"read_file","arguments":json!({"path":path}).to_string()}]})),
+            (200,json!({"output":[{"type":"function_call","call_id":"change","name":"edit_file","arguments":edit.to_string()}]})),
+            (200,json!({"output":[{"type":"message","content":[{"type":"output_text","text":"Done"}]}]})),
+        ]).await;
+        for (index, data) in [(1, one), (2, two)] {
+            pool.core
+                .set_provider_account_token(&pool.accounts[index].id, &data)
+                .await
+                .unwrap();
+        }
+        pool.codex
+            .next_run_fails_with(vec![NormalizedEvent::UsageLimitReached {
+                reset_at: Some(now() + chrono::Duration::hours(1)),
+            }]);
+        pool.core
+            .run_agent_thread(
+                &original.id,
+                AgentKind::Codex,
+                PermissionPolicy::WorkspaceWrite,
+                Some("Preserve both phases".into()),
+            )
+            .await
+            .unwrap();
+        let a = successor(&pool, &original).await;
+        // A user correction arriving before the edit stays behind the interrupted request.
+        am_db::repos::queued_turn::enqueue(
+            &pool.core.db.pool,
+            &a.id,
+            AgentKind::ModelApi,
+            "workspace_write",
+            "Finish the second phase",
+            None,
+        )
+        .await
+        .unwrap();
+        pool.core.run_thread_queued_continuations().await.unwrap();
+        let b = successor(&pool, &a).await;
+        assert_eq!(b.workspace_id(), original.id);
+        let file = pool
+            .core
+            .thread_workspace_path(&original.id, ExecutionBackend::Host)
+            .join(path);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "phase one");
+        let waiting = pool.core.list_queued_turns(&b.id).await.unwrap();
+        assert_eq!(waiting.len(), 1);
+        assert_eq!(waiting[0].message, "Finish the second phase");
+        pool.core.run_thread_queued_continuations().await.unwrap();
+        pool.settled(&b, TaskStatus::Review).await;
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "phase two");
+        let req = first.await.unwrap();
+        assert_eq!(req[1]["messages"][2]["content"], "Edit saved");
+        let req = second.await.unwrap();
+        let handoff = req[0]["input"][0]["content"].as_str().unwrap();
+        assert!(
+            handoff.contains(path) && handoff.contains("Preserve both phases"),
+            "{handoff}"
+        );
+        assert!(handoff.contains("Finish the second phase"));
+        assert!(!handoff.contains("phase one"));
+        assert_eq!(req[1]["input"][2]["output"], "phase one");
+        assert_eq!(req[2]["input"][4]["output"], "Edit saved");
+        assert!(pool.core.list_queued_turns(&b.id).await.unwrap().is_empty());
+        for acct in &pool.accounts[1..] {
+            pool.core.delete_provider_account(&acct.id).await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn api_account_rotation_preserves_queue_across_protocols() {
+        let pool = Pool::new(&[
+            ("Start", AgentKind::Codex),
+            ("API A", AgentKind::ModelApi),
+            ("API B", AgentKind::ModelApi),
+        ])
+        .await;
+        let (one, first) = crate::api_agent::tests::server(429, "limited", "openai").await;
+        let (two, second) = crate::api_agent::tests::server(
+            200,
+            r#"{"content":[{"type":"text","text":"second profile answered"}]}"#,
+            "anthropic",
+        )
+        .await;
+        for (index, data) in [(1, one), (2, two)] {
+            pool.core
+                .set_provider_account_token(&pool.accounts[index].id, &data)
+                .await
+                .unwrap();
+            assert!(pool.status(index).await.authenticated);
+        }
+        let chat = pool.chat().await;
+        let original = pool
+            .core
+            .update_agent_thread(
+                &chat.id,
+                AgentThreadUpdate {
+                    rotate_accounts: Some(true),
+                    rotation_strategy: Some(am_proto::RotationStrategy::InOrder),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        pool.codex
+            .next_run_fails_with(vec![NormalizedEvent::UsageLimitReached {
+                reset_at: Some(now() + chrono::Duration::hours(1)),
+            }]);
+        pool.send(&original, Some(r#"Preserve this request<octoai-attachments>[{"name":"attachment.png","mime":"image/png","data":"aGVsbG8="}]</octoai-attachments>"#))
+            .await
+            .unwrap();
+        let a = successor(&pool, &original).await;
+        assert_eq!(a.pinned_account_id.as_ref(), Some(&pool.accounts[1].id));
+        pool.core.run_thread_queued_continuations().await.unwrap();
+        let b = successor(&pool, &a).await;
+        assert_eq!(b.active_agent, Some(AgentKind::ModelApi));
+        assert_eq!(b.pinned_account_id.as_ref(), Some(&pool.accounts[2].id));
+        assert_eq!(b.workspace_id(), original.id);
+        assert!(pool.status(1).await.reset_at.is_some());
+        assert_eq!(pool.core.list_queued_turns(&b.id).await.unwrap().len(), 1);
+        pool.core.run_thread_queued_continuations().await.unwrap();
+        pool.settled(&b, TaskStatus::Review).await;
+        for req in [first, second] {
+            let body = req.await.unwrap();
+            assert!(body.contains("Preserve this request"));
+            assert!(!body.contains("aGVsbG8="));
+            assert!(!body.contains("Apply edits in place"));
+            assert!(!body.contains("workspace instructions"));
+        }
+        assert!(pool.core.list_queued_turns(&b.id).await.unwrap().is_empty());
+        for acct in &pool.accounts[1..] {
+            pool.core.delete_provider_account(&acct.id).await.unwrap();
+            assert!(crate::api_agent::load(&acct.id).is_err());
+        }
     }
 
     #[tokio::test]

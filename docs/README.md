@@ -262,10 +262,55 @@ Unavailable accounts are skipped even when they have weekly quota left.
 A task budget expressed as a percentage of one account's weekly quota
 disables rotation for that task.
 
+### Model API accounts
+
+**Since 0.9.18.** Open **Settings → Accounts → Add account**
+and choose **Model API**. Add one profile per account. A connection saved
+under **Providers** remains a separate text chat unless you add a profile here.
+
+1. Name the account and select the API format. Chat Completions, Responses and
+   Messages append `/chat/completions`, `/responses` and `/messages` respectively.
+2. Enter the base URL including any version prefix, for example
+   `https://example.com/v1`. Use HTTPS and leave credentials and query parameters
+   out of the URL. A server on localhost can use HTTP without a key.
+3. Enter the model ID and the API key. Check that you trust the destination
+   with your messages and task summary. The provider may charge for requests.
+   Select **Add account**. The first request checks access to the model.
+4. Choose the account in the agent menu. To try automatic switching, enable
+   **Auto-switch accounts** and choose **In order**. HTTP 429 marks this profile
+   as limited. The service uses the retry time when supplied. Profiles without
+   weekly readings rank behind measured accounts under **Balance limits**.
+
+**Project tools are optional.** Before saving, enable **Agent · Project files**
+only for a trusted provider and a model that supports function calls. Leave it
+off for text chat. Re-select it when replacing the connection. For coding tasks,
+pause text profiles in the rotation list. A summary can contain code, filenames
+and earlier messages. Raw attachments are excluded.
+
+The provider receives file contents and command output when it uses tools.
+Read-only access permits directory listings and reading files. Workspace write
+also allows creating files and replacing a unique passage in a file the model
+has read. Commands require approval in that mode. With full access they can run
+on the host without a prompt, including outside the workspace. Review permissions
+before switching accounts. A new account can reread saved changes without
+replaying the previous provider's tool transcript.
+
+File tools use relative paths, existing directories and UTF-8 files up to
+128 KiB. Hidden paths and symlinks are excluded. Commands run in the project
+root for up to 60 seconds with limited output. A turn stops at 40 model requests
+or 80 tool calls. Each request can incur charges.
+
+The local service stores the URL, protocol, model ID and key together in the
+operating system credential vault. The account list can display the host and model.
+An export includes the profile label and position but excludes the connection
+details and key. After import on another computer, open **Settings · API** in the
+account menu and enter all connection fields again. Use the same action to
+replace a key or correct a URL after a failed request.
+
 ### What the next agent receives
 
 An automatic switch starts a fresh conversation in the same editor tab.
-The new agent uses the same working files. Once work has started, the
+Agents with workspace tools use the same working files. Once work has started, the
 original request and its attachments serve as background requirements.
 The agent continues from the first unfinished step. Queued requests wait
 for the current task to finish. If the provider stopped before work began, Infinite AI Workflow
@@ -612,7 +657,7 @@ always use the editor’s language.
 | Old name after an update | Check the active profile with `code --list-extensions --show-versions`. Install the latest VSIX in that profile and reload once work is saved. The ID stays `Darklight.octoai-infinite`. |
 | No local models | Check the server on the extension host. Auto-discovery looks for `/v1/models` on loopback ports 11434 and 1234. For a different port, enter a custom base URL. |
 | API returns 404 | Choose the matching protocol and include any version prefix in the base URL. The client appends the operation path. Enter the model ID manually if listing is unavailable. |
-| Provider refuses the request | Check your account and model access for 401/403. Check provider quota for 429. Text APIs do not use agent account rotation. |
+| Provider refuses the request | Check the key and model access for 401/403. Check the quota for 429. Standalone text chats under Providers stay on their original connection. See [Model API accounts](#model-api-accounts) for rotation. |
 | No project tools | A text connection only receives messages. Choose a coding agent in a trusted working folder. |
 | A task does not switch accounts | Check agent support, the chat switch, eligible accounts, reset times and whether a weekly budget pins the task. |
 | Queue appears stuck | Check for a pending approval, question, paused queue or open queue editor. Verify delivery before resending an external action. |
