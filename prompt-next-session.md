@@ -5,31 +5,36 @@
 25 декабря 2026 года. Прочитай [AGENTS.md](AGENTS.md), затем проверь
 [текущий контекст](CONTEXT.md) и последние указания пользователя.
 
-Тег v0.9.18 и [все файлы выпуска](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.18)
-уже опубликованы, SHA-256 сверены. Не меняй тег. Проверь
-[запуск на шести платформах](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51757953723),
-выдачу VS Code и JetBrains перед повтором внешних действий. См. [историю](docs/project-history.md).
+Выпуск 0.9.18 завершён. [Все 12 пакетов GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.18),
+[шесть VSIX Microsoft](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite)
+и [шесть обновлений JetBrains](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/versions)
+доступны. У [1241954–1241959](docs/project-history.md) подтверждены одобрение
+и выдача для IDEA IU-261.27258.209. Тег сохранён. SHA-256 выпуска, лицензии
+и переводы сверены. Не повторяй публикацию. Для следующего выпуска см.
+[проверку выдачи](docs/development/publishing.md#checking-the-live-catalogs).
+[Проверка службы и хоста на шести платформах](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51758760147)
+прошла. Для проверки интерфейса на остальных платформах запусти редактор
+в чистом профиле, открой чат и проверь форму Model API. На Windows x64
+это уже проверено.
 
 У [доната Tribute](docs/listing/tribute.md) уже проверены название, описание,
 превью и публичная форма по прежнему адресу. Для сверки зачисления нужна
 завершённая выплата в кабинете и подтверждение владельца по банку.
 
 Осьминог уже опубликован на сайте, см. [№11](docs/issues/landing.md).
-Ссылки на лицензию в JetBrains и трёх выпусках GitHub уже обновлены.
+Ссылки на лицензию в JetBrains и выпусках GitHub уже обновлены.
 Перед правкой сверь [поле License](docs/listing/README.md#jetbrains-custom-pages)
 и текст по ссылке. Теги и опубликованные файлы сохранены.
 При следующем выпуске проверь LICENSE.txt, licenses/NOTICE.md и
 licenses/legacy-mit.txt внутри новых VSIX и ZIP. Сверяй с соответствующими
-исходниками. В опубликованных архивах 0.9.17 остались тексты на момент выпуска.
+исходниками.
 
 Соблюдай [П16](docs/rules/language.md#ротация-аккаунтов). Для задачи по
 подключениям проверь [сценарий №10](docs/issues/accounts.md) с локальными
 ответами на разных протоколах. Для задачи по текстам проверь в том числе
 About и заметки выпуска GitHub, оба поля и вкладки JetBrains, а также
 [интерактивный пример](https://jsonblack09.github.io/Infinite_AI_Workflow/#extension).
-Исправленные тексты VS Code и Open VSX должны войти в следующий выпуск.
 
-Первоначальные описания и скриншоты уже вошли в выпуск 0.9.17.
 В JetBrains сохранены оба текстовых поля, семь PNG, пять вкладок, Privacy Policy,
 ссылки на формы и форум. [Демонстрация](https://jsonblack09.github.io/Infinite_AI_Workflow/#jetbrains)
 доступна в Description и Account Rotation. Повторно отправлять эти материалы не требуется.
@@ -37,9 +42,7 @@ About и заметки выпуска GitHub, оба поля и вкладки
 Если задача касается оставшихся каталогов, первым делом проверь
 [карточку JetBrains](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/edit)
 и [пространство имён Open VSX](https://open-vsx.org/api/Darklight).
-В JetBrains опубликованы все шесть ZIP 0.9.17. Одобрение, выдача для IDE,
-содержимое, сайт, логотип и What's New [проверены](docs/project-history.md).
-Повторная отправка не требуется. Штатный запуск на Windows x64
+Штатный запуск на Windows x64
 и проверка в тестовом приложении описаны в [отчёте №9](docs/issues/jetbrains.md).
 Перед сменой монетизации см. [вопрос о лицензии](docs/backlog/owner-questions.md).
 Для Preview Video при наличии ссылки на YouTube проверь, что она открывается

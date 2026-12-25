@@ -1,11 +1,24 @@
 # Provider capabilities in Infinite AI Workflow
 
-Infinite AI Workflow integrates supported agent runtimes; it does not impersonate or
-remote-control the ChatGPT, Codex, or Claude desktop applications. This keeps
-authentication, billing, plugin authorization, and usage accounting owned by
-the provider CLI that the user installed and signed into.
+Choose a [Model API account](README.md#model-api-accounts) or a supported
+command-line agent under **Settings → Accounts**. With automatic switching
+enabled, the next available account can continue the same task when a usage
+limit is reached. For edits, check that each participating account has access
+to the required tools.
 
-## Integration boundary
+## Model API profiles
+
+The local service sends requests to the configured endpoint. Profiles start
+in text mode. **Agent · Project files** lets a compatible model request
+directory listings, file reads, edits and commands under the chat permissions.
+The provider receives the results. Only these built-in tools are available
+to this adapter. Each profile has its own model, protocol and credentials.
+Standalone connections under **Providers** stay outside rotation.
+
+## CLI integrations
+
+The installed CLI handles sign-in, plugin authorization and usage accounting.
+The extension uses the provider's CLI protocol without controlling desktop apps.
 
 | Capability | Codex host sessions | Claude Code host sessions | Notes |
 | --- | --- | --- | --- |

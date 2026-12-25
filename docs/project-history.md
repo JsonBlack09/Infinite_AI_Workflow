@@ -4,6 +4,69 @@
 
 ## 25 декабря 2026 года
 
+- **Выпуск 0.9.18 завершён.** В 09:12 UTC у [JetBrains](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/versions)
+  проверены все шесть обновлений. У каждого `approve=true` и `listed=true`.
+  Для IDEA IU-261.27258.209 все шесть запросов `pluginManager?action=download`
+  вернули HTTP 200 после перенаправления на архив нужной ОС и архитектуры.
+  Идентификаторы и размеры совпали с проверенными ZIP из таблицы ниже.
+  Повторная сверка подтвердила выдачу шести VSIX в каталоге Microsoft
+  и доступность всех 13 файлов на GitHub без входа.
+- В руководствах на [русском](ru/usage.md) и [английском](README.md) уточнены
+  выбор [инструментов API](provider-capabilities.md#model-api-profiles)
+  и хранение ключей в [JetBrains](../jetbrains/README.md). В инструкцию
+  по выпуску добавлена [проверка выдачи обоих каталогов](development/publishing.md#checking-the-live-catalogs).
+- На Windows x64 в тестовом приложении IDEA IU-261.27258.209 загружен
+  [архив 1241954](https://plugins.jetbrains.com/api/updates/1241954).
+  В JCEF через Playwright в Settings → Accounts выбран Model API с протоколом
+  Responses и локальным адресом. Проверены текстовый режим по умолчанию,
+  предупреждение при включении Agent · Project files, добавление и удаление
+  профиля без ключа. Открыта вкладка New chat. При закрытии число вкладок
+  вернулось с двух к одной, тестовое приложение завершилось с кодом 0.
+- В чистом профиле VS Code 1.151.0 на Windows x64 команда
+  `--install-extension Darklight.octoai-infinite` без указания версии
+  установила 0.9.18 из Marketplace. Версия и платформа проверены по
+  `--list-extensions --show-versions` и каталогу установки.
+  Служба из установленного расширения прошла `scripts/smoke-daemon.mjs --api-rotation`,
+  включая перезапуск, правку, смену протокола и однократное выполнение очереди.
+- JetBrains Marketplace принял на модерацию шесть сборок 0.9.18 для IDE
+  2026.1 и новее. Для каждой получен HTTP 201. Идентификаторы обновлений
+  для проверки через [API JetBrains](https://plugins.jetbrains.com/api/plugins/37714/updates) приведены в таблице.
+
+  | Система | x64 | ARM64 |
+  |---|---|---|
+  | Windows | [1241954](https://plugins.jetbrains.com/api/updates/1241954) | [1241959](https://plugins.jetbrains.com/api/updates/1241959) |
+  | Linux | [1241956](https://plugins.jetbrains.com/api/updates/1241956) | [1241955](https://plugins.jetbrains.com/api/updates/1241955) |
+  | macOS | [1241958](https://plugins.jetbrains.com/api/updates/1241958) | [1241957](https://plugins.jetbrains.com/api/updates/1241957) |
+
+  После загрузки по `updateId` содержимое всех 50 записей каждого ZIP
+  совпало с отправленным пакетом. Из скачанных ZIP на Windows x64 и в
+  Ubuntu x64 под WSL запущен хост через `jetbrains/smoke.mjs --marketplace --api-rotation`.
+  Оба раза проверены чтение и изменение файла после HTTP 429, подтверждение
+  команды и ответ в прежней вкладке. На 09:04 UTC у всех шести обновлений
+  `approve=false` и `listed=false`. Для IU-261.27258.209 каталог ещё
+  предлагал 0.9.17. См. [различие статусов](issues/marketplaces.md).
+- В [карточке JetBrains](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow)
+  оба поля описания, Markdown пяти вкладок, цветной SVG, тексты по ссылкам
+  License и Privacy Policy совпали с исходниками. На месте семь снимков,
+  ссылка Tribute и текст What's New в шести обновлениях 0.9.18.
+- Поиск [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite)
+  выдаёт 0.9.18 для всех шести платформ. В каждом VSIX с серверов Microsoft
+  все 97 записей совпали с файлом из выпуска GitHub. Лицензия и уведомления
+  сверены с исходниками, а Details и Changelog из каталога с содержимым VSIX.
+  Проверены ссылка на Tribute в карточках обоих редакторов и в README на GitHub,
+  а также заголовок и превью [публичной формы](https://web.tribute.tg/d/Xmp).
+- В [заметках GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.18)
+  восстановлены символы меню и разделители. Проверены публичный текст и
+  неизменность всех 13 файлов. См. [№18](issues/marketplaces.md).
+- [Проверка опубликованных пакетов 0.9.18](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51758760147)
+  из `71a00a7` прошла на Windows, Linux и macOS, на x64 и ARM64.
+  На каждой машине служба из VSIX сохранила профили после перезапуска,
+  продолжила правку после HTTP 429 и один раз обработала отложенное сообщение.
+  Хост из ZIP для ручной установки подтвердил правку в той же вкладке
+  и запрос разрешения на команду. Использовались локальные ответы без
+  запуска окон IDE. [CI](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51758731985)
+  прошёл на трёх ОС. Все шесть архивов JetBrains для каталога сопоставлены
+  с ZIP на GitHub. Отличается только дескриптор в JAR.
 - [Visual Studio Marketplace принял 0.9.18](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51758419383).
   Шесть VSIX скачаны с серверов Microsoft. Имена и содержимое каждого файла
   в архивах совпали с выпуском GitHub. Сразу после публикации поиск ещё

@@ -9,17 +9,19 @@ repeat your instructions.
 
 ## Install the preview
 
-In IDEs 2026.1 and later, open **Settings → Plugins → Marketplace** and
-search for [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow).
-Packages target Windows, Linux and macOS on x64 and ARM64.
+Choose one installation method for Windows, Linux or macOS on x64 or ARM64.
 
-Download the `Infinite-AI-Workflow-JetBrains-…zip` for your platform from
-[GitHub Releases](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest).
-The automatically generated source code ZIP is for developers.
+- **Marketplace (2026.1 or later).** Open **Settings → Plugins → Marketplace**,
+  search for [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow)
+  and click **Install**. The IDE selects the package for your machine.
+- **Manual installation (2024.3 or later).** Download the matching
+  `Infinite-AI-Workflow-JetBrains-…zip` from
+  [GitHub Releases](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest).
+  In **Settings → Plugins → ⚙ → Install Plugin from Disk…**, select the ZIP
+  without unpacking it. The source code ZIP is for developers.
 
-In **Settings → Plugins → ⚙ → Install Plugin from Disk…**, choose the ZIP for the
-machine running the IDE. Leave it zipped. Restart the IDE if requested, open a
-trusted local project and choose **View → Tool Windows → Infinite AI Workflow**.
+Restart the IDE if requested, open a trusted local project and choose
+**View → Tool Windows → Infinite AI Workflow**.
 Select **New session** to open a chat. Use the tool window actions for settings,
 refresh and license management.
 
@@ -59,17 +61,22 @@ Each ZIP includes Node.js and the Rust service. Choose `win32` for Windows,
 IDE. The plugin requires IntelliJ Platform 2024.3 or later, a JetBrains
 Runtime with JCEF and the Terminal plugin enabled.
 
-The tool window and chat were tested on the IntelliJ IDEA Community 2024.3.7.1
-and PyCharm 2024.3 test platforms on Windows x64. The packaged host and daemon
-were also tested on Ubuntu x64 under WSL. macOS, ARM64, remote development
-and provider sign-in flows still need runtime testing. The chat includes its
-own model selector. Providers that require the VS Code language model API
-are unavailable in this host.
+The tool window and chat were tested on Windows x64 with IntelliJ IDEA
+Community 2024.3.7.1, PyCharm 2024.3 and IntelliJ IDEA 2026.1.
+The [0.9.18 package checks](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51758760147)
+ran the bundled host and daemon on Windows, Linux and macOS on x64 and ARM64.
+They used a local model simulator to test edits across an account switch and
+command approval. These checks cover the host without opening an IDE window.
+The IDE interface on other targets, remote development and provider sign-in
+flows still need testing. The chat includes its own model selector.
+Providers that require the VS Code language model API are unavailable in this host.
 
 Each project has its own chat history, provider configuration, license
 declaration and daemon data under `infinite-ai-workflow` in the IDE configuration
-directory. API keys go through JetBrains Password Safe. Profiles and history
-are separate from VS Code. Installed system CLIs may still discover existing
+directory. Text connections under **Providers** use JetBrains Password Safe.
+**Model API** profiles under **Accounts** store the endpoint, model, protocol
+and key together in the operating system credential vault. Profiles and
+history are separate from VS Code. Installed system CLIs may still discover existing
 sign-ins. The [license](../LICENSE) applies to both editions.
 
 Read the [privacy policy](PRIVACY.md) before connecting accounts. A switch

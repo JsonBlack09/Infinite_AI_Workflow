@@ -24,6 +24,7 @@ Provider limits and charges still apply.
 | What you want to do | What to connect | How it works |
 | --- | --- | --- |
 | Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
+| Edit files with an API model | [Model API](#model-api-accounts) under **Settings → Accounts** | Choose a model with tool support and enable **Agent · Project files**. The provider receives file contents and command output. |
 | Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
 | Keep a coding task running across usage limits | Two or more accounts in **Settings → Accounts** | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
 
@@ -59,11 +60,13 @@ earlier chats under part 4 in **Session Manager** to review that step.*
 
 ## What Infinite AI Workflow provides
 
-### Codex and Claude Code sessions
+### Coding agent sessions
 
 Choose a preferred agent for each new session and switch between sessions
 without losing their transcripts or repository state.
 
+- **Model API** profiles can use project tools when you enable them for
+  the account. [Review permissions and data sharing](#model-api-accounts).
 - **Claude Code** runs through its headless CLI adapter, including its plan-style
   read-only workflow.
 - **Codex** runs through its app-server adapter, including live in-workbench
@@ -196,7 +199,7 @@ chats** requests the cloud session list. Open a row to read its text inside
 Infinite AI Workflow. This depends on the installed Claude CLI version and account access.
 Switching lists never uploads a project or starts a cloud task.
 
-### Working folders for Codex and Claude Code
+### Working folders for coding agents
 
 Use the folder button beside **New session** to start in any folder, including an empty one.
 In a new chat, click the folder icon and select a recent folder or **Browse…**.

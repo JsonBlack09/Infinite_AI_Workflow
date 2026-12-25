@@ -67,6 +67,34 @@ interrupted by HTTP 429. A queued follow-up must wait until the second account
 has finished the edit and then read the updated file once. The JetBrains check
 also verifies command approval. The IDE windows themselves are tested separately.
 
+## Checking the live catalogs
+
+For VS Code, install by ID in a disposable profile. Use the same empty
+directories for the two commands. Leaving out the version checks which
+release the editor actually selects.
+
+```sh
+test_root=$(mktemp -d) || exit 1
+code --user-data-dir "$test_root/profile" --extensions-dir "$test_root/extensions" --install-extension Darklight.octoai-infinite
+code --user-data-dir "$test_root/profile" --extensions-dir "$test_root/extensions" --list-extensions --show-versions
+```
+
+For JetBrains, record the update ID for each uploaded Marketplace ZIP.
+Check `approve` and `listed` at `https://plugins.jetbrains.com/api/updates/<id>`.
+The archive may already download by ID while the IDE still receives the
+previous release. Use the [IDE download API](https://plugins.jetbrains.com/docs/marketplace/plugin-update-download.html)
+for each combination of `Windows`, `Linux` and `MacOS` with `X86_64` and `ARM64`.
+Check the update ID and filename after redirects. For example, this request
+checks the version served to IntelliJ IDEA 2026.1 on Windows x64.
+
+```sh
+curl -fsSIL 'https://plugins.jetbrains.com/pluginManager?action=download&id=com.darklight.infiniteAIWorkflow&build=IU-261.27258.209&os=Windows&arch=X86_64'
+```
+
+Compare the extracted files with the uploaded Marketplace ZIP. The outer
+archive size can change after upload. Check the listing, icon, change notes
+and installation instructions separately.
+
 ## Retry Marketplace publication
 
 If GitHub Releases already has all six files, use **Actions → Release → Run workflow**.
