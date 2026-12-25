@@ -46,6 +46,16 @@ git tag "$tag" && git push origin "$tag"
 5. downloads the release, checks all six package identities and platforms,
    and publishes them with `vsce publish --oidc`.
 
+## Rebuilding one target
+
+If a build fails before a release exists, keep the successful artifacts.
+Select **Actions → Release → Run workflow**, select the failed platform under
+**Build one platform or all platforms**, and leave **Publish the existing GitHub
+release** unchecked. This produces a build artifact only. Tag pushes always
+build every platform. Before combining runs, verify that the application,
+dependencies and packaged files match the tag. Verify the artifact digests
+and run `python scripts/check-release.py <directory>` on all six packages.
+
 ## Native package checks
 
 After attaching the six manual JetBrains ZIPs, run **Actions → Check published

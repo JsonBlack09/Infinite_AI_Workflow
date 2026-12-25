@@ -3,6 +3,11 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: Build one platform or all platforms (ignored when publishing existing packages)
+        type: choice
+        default: all
+        options: [all, darwin-arm64, darwin-x64, linux-x64, linux-arm64, win32-x64, win32-arm64]
       publish_existing:
         description: Publish the existing GitHub release matching package.json to Marketplace (main only)
         type: boolean
@@ -19,8 +24,22 @@ jobs:
   verify:
     name: Verify tag matches package version
     runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.platforms.outputs.targets }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Select build targets
+        id: platforms
+        env:
+          TARGET: ${{ inputs.target || 'all' }}
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
+          import { TARGETS } from './scripts/daemon-targets.mjs';
+          const targets = Object.keys(TARGETS).filter(t => process.env.TARGET === 'all' || t === process.env.TARGET);
+          if (!targets.length) throw Error('Unknown target');
+          console.log('targets=' + JSON.stringify(targets));
+          JS
 
       # A tag that disagrees with package.json publishes a version nobody can
       # trace back to a commit, so fail before anything is built.
@@ -39,24 +58,12 @@ jobs:
     name: ${{ matrix.target }}
     needs: verify
     if: github.event_name != 'workflow_dispatch' || !inputs.publish_existing
-    runs-on: ${{ matrix.os }}
+    # Build both Rust targets on Intel while macOS Arm runners are capacity constrained.
+    runs-on: ${{ startsWith(matrix.target, 'darwin-') && 'macos-15-intel' || startsWith(matrix.target, 'win32-') && 'windows-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Build both Rust targets on Intel while macOS Arm runners are capacity constrained.
-          - target: darwin-arm64
-            os: macos-15-intel
-          - target: darwin-x64
-            os: macos-15-intel
-          - target: linux-x64
-            os: ubuntu-latest
-          - target: linux-arm64
-            os: ubuntu-latest
-          - target: win32-x64
-            os: windows-latest
-          - target: win32-arm64
-            os: windows-latest
+        target: ${{ fromJSON(needs.verify.outputs.targets) }}
 
     steps:
       - uses: actions/checkout@v7

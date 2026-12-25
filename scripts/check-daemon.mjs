@@ -76,7 +76,10 @@ function requiredDaemonMarkers() {
     "rotate_accounts",
     "model_api",
     "Darklight.multiagent.model-api",
-    "API tool call limit reached",
+    // Short diagnostics can be inlined as separate instructions on macOS x64.
+    // Look for both tool descriptions sent to the model instead.
+    "Replace exactly one literal occurrence in a file you have read.",
+    "Run a program in the project root. Provide argv as an array",
     "list_pending_questions",
     "answer_questions",
     "request_user_input_async",
