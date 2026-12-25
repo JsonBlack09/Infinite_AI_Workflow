@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { reportedTokens, type TokenUsage } from "../chatStatistics";
 import type { ApiSettings, ModelConnection } from "../modelChat";
 
 export const CONNECTION = "octoai.modelConnection.";
@@ -78,7 +79,8 @@ export async function listModels(settings: ApiSettings, timeout = 20000, cancel?
   return [...models].sort();
 }
 
-export async function complete(connection: ModelConnection, key: string, messages: ChatLine[], signal: AbortSignal) {
+export async function complete(connection: ModelConnection, key: string, messages: ChatLine[], signal: AbortSignal,
+  onUsage?: (counts: TokenUsage) => void) {
   const { model, protocol } = connection;
   const [route, body] = protocol === "anthropic"
     ? ["/messages", { model, messages, max_tokens: 4096 }]
@@ -92,5 +94,16 @@ export async function complete(connection: ModelConnection, key: string, message
   const text = Array.isArray(parts) ? parts.flatMap(part =>
     (part?.type === "text" || part?.type === "output_text") && typeof part.text === "string" ? [part.text] : []).join("") : parts;
   if (typeof text !== "string" || !text.trim()) throw new Error(t("The provider returned no text. Check the model and protocol."));
+  const usage = result?.usage;
+  const counts = protocol === "openai" ? reportedTokens(usage?.prompt_tokens, usage?.completion_tokens)
+    : reportedTokens(usage?.input_tokens, usage?.output_tokens);
+  if (counts) {
+    if (protocol === "anthropic") {
+      for (const cached of [usage.cache_read_input_tokens, usage.cache_creation_input_tokens]) {
+        if (Number.isSafeInteger(cached) && cached > 0) counts.input += cached;
+      }
+    }
+    onUsage?.(counts);
+  }
   return text;
 }

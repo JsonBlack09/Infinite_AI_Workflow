@@ -5,6 +5,16 @@
 25 декабря 2026 года. Прочитай [AGENTS.md](AGENTS.md), затем проверь
 [текущий контекст](CONTEXT.md) и последние указания пользователя.
 
+Статистика 0.9.22 реализована и проверена на Windows x64.
+Прошли 443 теста Rust, 263 теста TypeScript, Clippy, сборка интерфейса,
+проверки Chrome и хоста JetBrains. В Chrome подтверждены 53 280 токенов
+в выбранном чате, 128 460 по цепочке, два переключения, совпадение имён,
+отсутствие отчёта, ширина 282 пикселя и клавиатура. В ZIP JetBrains
+проверены ответ API с 26 входными и 7 выходными токенами, настройка списка,
+продолжение правки и подтверждение команды после HTTP 429.
+
+Следующий шаг — сверить тег и публикацию 0.9.22 на GitHub и в каталогах.
+
 Локальная 0.9.21 для VS Code на Windows x64 установлена поверх 0.9.20
 в основной профиль. В корне готов `Infinite-AI-Workflow-win32-x64-0.9.21.vsix`.
 [Результаты и SHA-256](docs/project-history.md) сверены с пакетом и установленной
@@ -14,11 +24,12 @@
 нижний пункт [☰ → Поддержать автора](docs/product/vscode-support-menu.png),
 [адрес Tribute](docs/listing/tribute.md), а также [№20 и №21](docs/issues/interface.md).
 Проверка собранного интерфейса — `node scripts/check-connections.mjs`.
-Владелец одобрил выпуск 0.9.21 для обеих IDE. Инструкции и карточки
-обновлены в репозитории. На Windows x64 хост JetBrains проверен с ZIP Marketplace.
-Следи за [сборкой по тегу](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/workflows/release.yml).
-До повторных отправок сверь артефакты GitHub, версии в Microsoft и статусы
-обновлений JetBrains.
+По [решению Р13](docs/product/decisions.md) готовится 0.9.22.
+Тег `v0.9.21` указывает на `e87f9f6`, [сборка по тегу](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51786319399)
+отменена. GitHub Release 0.9.21 нет, оба каталога выдают 0.9.18.
+На Windows x64 локальный хост JetBrains проверен с ZIP Marketplace.
+Не перезапускай 0.9.21. Для 0.9.22 сверь тег,
+состав будущей версии, артефакты GitHub и статусы в обоих каталогах.
 
 Выпуск 0.9.18 завершён. [Все 12 пакетов GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.18),
 [шесть VSIX Microsoft](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite)

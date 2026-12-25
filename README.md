@@ -104,6 +104,14 @@ earlier chat in **Session Manager** to see how the work progressed.*
 account alone and 14 h 48 min before a pause with rotation. The forecast
 changes with usage.*
 
+## Check chat usage
+
+Choose **⋯ → Statistics** on a chat to see reported input and output tokens,
+agent time, your messages, tool calls and changed files where available.
+Pick a chat by name or select **Entire chat chain** to compare usage across
+account switches. Turn on **Show tokens in the chat list** to see a total
+on a collapsed chain and individual counts when expanded.
+
 ## Development
 
 [Build and run locally](docs/README.md#development) · [Contribute](.github/CONTRIBUTING.md) ·

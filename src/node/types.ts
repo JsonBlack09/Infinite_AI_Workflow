@@ -874,6 +874,7 @@ export interface ThreadDetails {
 }
 
 export interface WorkbenchSnapshot {
+  showChatTokens?: boolean;
   favoriteModels?: Partial<Record<AgentKind, string[]>>;
   defaultRotationStrategy?: RotationStrategy;
   initialAccountId?: string;

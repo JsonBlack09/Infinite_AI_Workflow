@@ -47,6 +47,8 @@ mod budget;
 mod bus;
 mod capacity;
 mod chat_rotation;
+mod chat_statistics;
+pub use chat_statistics::ChatStatistics;
 mod chat_title;
 mod claude_models;
 mod cloud_handoff;

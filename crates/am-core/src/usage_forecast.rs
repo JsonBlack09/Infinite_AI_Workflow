@@ -29,6 +29,7 @@ pub(crate) struct Interval {
 #[derive(Default)]
 struct Meter {
     runs: HashMap<String, (Profile, usize)>,
+    active_ms: HashMap<String, f64>,
     last: Option<Instant>,
     pending: [Interval; 2],
     baseline: [Option<Instant>; 2],
@@ -42,6 +43,13 @@ impl Meter {
         let seconds = now.duration_since(last).as_secs_f64();
         if seconds == 0.0 {
             return;
+        }
+        for (id, (_, waits)) in &self.runs {
+            if *waits == 0 {
+                if let Some(ms) = self.active_ms.get_mut(id) {
+                    *ms += seconds * 1000.0;
+                }
+            }
         }
         let mut active = self.runs.values().filter(|(_, waits)| *waits == 0);
         let Some((first, _)) = active.next() else {
@@ -107,11 +115,19 @@ impl Drop for Guard {
             }
         } else {
             meter.runs.remove(&self.turn);
+            meter.active_ms.remove(&self.turn);
         }
     }
 }
 
 impl Activity {
+    pub(crate) fn elapsed_ms(&self, turn: &str) -> Option<i64> {
+        let mut meters = self.0.lock().unwrap();
+        let meter = meters.values_mut().find(|m| m.runs.contains_key(turn))?;
+        meter.advance(Instant::now());
+        Some(meter.active_ms[turn].round() as i64)
+    }
+
     pub(crate) fn begin(
         self: &Arc<Self>,
         account: &str,
@@ -122,6 +138,7 @@ impl Activity {
         let mut meters = self.0.lock().unwrap();
         let meter = meters.entry(account.into()).or_default();
         meter.advance(Instant::now());
+        meter.active_ms.insert(turn.into(), 0.0);
         meter.runs.insert(
             turn.into(),
             (
@@ -399,6 +416,7 @@ mod tests {
         let mut meter = Meter::default();
         let run = (Profile::default(), 0);
         meter.runs.insert("first".into(), run.clone());
+        meter.active_ms.insert("first".into(), 0.0);
         assert!(meter.sample(0, t).is_none());
         assert!(meter.sample(1, t).is_none());
         meter.advance(at(60));
@@ -409,6 +427,7 @@ mod tests {
         assert_eq!((short.active, short.work), (120.0, 120.0));
         meter.runs.get_mut("first").unwrap().1 = 0;
         let long = meter.sample(1, at(270)).unwrap();
+        assert_eq!(meter.active_ms["first"], 120_000.0);
         assert_eq!((long.active, long.work), (180.0, 240.0));
         let short = meter.sample(0, at(270)).unwrap();
         assert_eq!((short.active, short.work), (60.0, 120.0));

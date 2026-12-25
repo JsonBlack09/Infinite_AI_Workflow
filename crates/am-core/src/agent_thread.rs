@@ -1107,7 +1107,19 @@ impl AppCore {
 
         let defer_echo = start.message.as_ref().is_some_and(|m| m.defer_echo);
         if let Some(message) = user_message.filter(|_| !defer_echo) {
-            let ev = user_thread_event(thread_id, &turn.id, message, user_client_message_id);
+            let mut ev = user_thread_event(thread_id, &turn.id, message, user_client_message_id);
+            if thread.continued_from.is_some() {
+                let replay = match &start.message {
+                    None => true,
+                    Some(msg) if msg.queued && thread.active_request_id.is_some() => {
+                        am_db::repos::agent_thread_message::active_request(&self.db.pool, thread_id)
+                            .await?
+                            .is_some_and(|text| text.trim() == message)
+                    }
+                    _ => false,
+                };
+                ev.data["continuation_echo"] = json!(replay);
+            }
             am_db::repos::agent_thread_message::insert(&self.db.pool, &ev).await?;
             thread.active_request_id = Some(ev.id.clone());
             self.events.publish(AppEvent::AgentThreadEvent(ev));
@@ -2849,7 +2861,12 @@ impl AppCore {
                 && (usage_budget.is_unlimited()
                     || !matches!(event, NormalizedEvent::TokenUsage { .. }))
             {
-                let ev = map_thread_event(&thread_id, &turn_id, &event);
+                let mut ev = map_thread_event(&thread_id, &turn_id, &event);
+                if ended_status.is_some() {
+                    if let Some(ms) = self.account_usage.activity.elapsed_ms(&turn_id) {
+                        ev.data["active_ms"] = json!(ms);
+                    }
+                }
                 if let NormalizedEvent::AsyncQuestions { questions, item_id } = &event {
                     let _registration = self.sessions.lock_start(&thread_id).await;
                     if let Ok(Some(state)) = self.autopilot(&thread_id).await {

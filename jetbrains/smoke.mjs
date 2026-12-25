@@ -67,7 +67,7 @@ const server = createServer(async (req, res) => {
   assert.equal(req.url, "/v1/chat/completions");
   assert.equal(req.headers.authorization, "Bearer test-only");
   res.writeHead(200, { "Content-Type": "application/json" });
-  res.end(JSON.stringify({ choices: [{ message: { content: "Local test reply" } }] }));
+  res.end(JSON.stringify({ choices: [{ message: { content: "Local test reply" } }], usage: {prompt_tokens: 26, completion_tokens: 7} }));
 });
 const secrets = new Map();
 let child;
@@ -174,6 +174,7 @@ try {
   assert.equal(external.url, sponsor.url);
   send({ kind: "reply", id: external.id, value: true });
   await change({ type: "setFavoriteModel", agent: "codex", model: "demo", favorite: true });
+  await change({ type: "setShowChatTokens", enabled: true });
   await change({ type: "setDefaultRotationStrategy", strategy: "in_order" });
   ui(0, {
     type: "addModelConnection",
@@ -203,6 +204,8 @@ try {
   assert.match(license.labels[1], /individual/);
   send({ kind: "reply", id: license.id, value: 1 });
   await until(p => p.id === id && hasText(p, "Local test reply"));
+  const textStats = (await ready(id)).threads.find(t => t.id === threadId).modelChat.statistics;
+  assert.deepEqual([textStats.input, textStats.output, textStats.messages], [26, 7, 1]);
   assert.equal(requests, 1);
   ui(id, { type: "setLanguage", language: "ru" });
   await until((p) => p.id === id && p.message?.type === "language" && p.message.language === "ru");
@@ -232,6 +235,7 @@ try {
       assert.equal(draft.initialAgent, "model_api");
       assert.deepEqual(draft.favoriteModels.codex, ["demo"]);
       assert.equal(draft.defaultRotationStrategy, "in_order");
+      assert.equal(draft.showChatTokens, true);
       ui(tab, { type: "submit", agent: "model_api", pinnedAccountId: accounts[0],
         rotateAccounts: true, rotationStrategy: "in_order", permission: "workspace_write",
         message: "Local rotation test", repoIds: [draft.repos[0].id], clientMessageId: randomUUID() });
@@ -240,6 +244,11 @@ try {
       assert.deepEqual(approval.command, ["git", "--version"]);
       ui(tab, { type: "resolveApproval", id: approval.id, decision: "allow" });
       await until(p => p.id === tab && hasText(p, "Rotation reply"));
+      const ids = (await ready(tab)).threads.filter(t => !t.modelChat).map(t => t.id);
+      ui(tab, {type:"chatStatistics", ids, tokensOnly:false, requestId:"stats"});
+      const stats = (await until(p => p.message?.requestId === "stats")).message.value;
+      assert.equal(stats.length, 2);
+      assert.ok(stats.some(row => row.files && row.tools));
       assert.deepEqual(routes, [...Array(2).fill("/rotation/chat/completions"), ...Array(5).fill("/rotation/messages")]);
       ui(tab, null, "close");
       await until(p => p.kind === "focus" && p.id === 0);

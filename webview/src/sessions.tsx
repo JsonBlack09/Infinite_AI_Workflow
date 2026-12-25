@@ -9,6 +9,7 @@ import { post, request } from "./bridge";
 import { useSheetAccessibility } from "./dialogs";
 import { useStableCallback } from "./stableCallback";
 import { resourceState, ResourceState } from "./loading";
+import { ChatTokenCount, useChatStatistics } from "./ChatStatistics";
 export const statusLabel = (status: TaskStatus) => ({ draft: t("Draft"), queued: t("Queued"), running: t("Working"), running_in_cloud: t("Working in cloud"), awaiting_approval: t("Needs approval"), waiting_for_limit: t("Waiting for a reset"), waiting_for_network: t("Waiting for network"), paused: t("Paused"), review: t("Finished"), done: t("Done"), failed: t("Failed"), cancelled: t("Stopped") })[status];
 /** The status of a chat, with what it waits for where that is known. */
 export const threadStatusLabel = (thread: AgentThread) =>
@@ -87,6 +88,7 @@ export type SessionListProps = {
   onFoldChats?(ids: string[]): void;
   onSelect(id: string): void;
   onReview?(id: string): void;
+  onStatistics?(id: string): void;
   onDelete(id: string, force: boolean): void | Promise<void>;
 };
 export function SessionCollection(props: SessionListProps & { autofocus?: boolean; sidebar?: boolean; location?: ChatLocation; loadingCloud?: boolean; onNew?(): void }) {
@@ -100,6 +102,8 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
   const rows = useRef<(HTMLButtonElement | null)[]>([]);
   const dragged = useRef<string | null>(null);
   const history = props.snapshot?.threads ?? [];
+  const showTokens = !!(props.sidebar && props.snapshot?.showChatTokens);
+  const { rows: statistics } = useChatStatistics(showTokens ? history : [], true);
   const [filter, setFilter] = useState<SessionFilter>("All sessions");
   const [searchOpen, setSearchOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(new Set<string>());
@@ -225,6 +229,7 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
   const actions = (thread: AgentThread, index: number, siblings: AgentThread[], earlier: boolean): RowAction[] => {
     const common: RowAction[] = [
       { label: t("Open"), onSelect: () => props.onSelect(thread.id) },
+      ...(props.onStatistics ? [{ label: t("Statistics"), icon: <Icon name="statistics" />, onSelect: () => props.onStatistics?.(thread.id) }] : []),
     ];
     if (thread.modelChat?.cloudSession) return common;
     return [
@@ -370,6 +375,8 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
                   {thread.modelChat && <small>{thread.modelChat.name} · {thread.modelChat.cloudSession ? t("Cloud") : thread.model}</small>}
                   {!props.sidebar && (activeSession(thread) || thread.status === "failed") && <small>{threadStatusLabel(thread)}</small>}
                 </span>
+                {showTokens && <ChatTokenCount rows={statistics} thread={thread}
+                  earlier={!earlier && !isOpen ? branches.get(thread.id)?.earlier : undefined} />}
                 {showQuestion && <span className="session-question" role="img" aria-label={t("Needs answer")} title={t("Needs answer")}>?</span>}
                 {props.sidebar && <time dateTime={thread.updated_at}>{relativeTime(thread.updated_at, now)}</time>}
               </button>

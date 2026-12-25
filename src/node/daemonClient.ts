@@ -371,6 +371,12 @@ export class DaemonClient extends EventEmitter implements DaemonApi {
     );
   }
 
+  async chatStatistics(ids: string[], tokensOnly: boolean) {
+    return responsePayload<import("../chatStatistics").ChatStatistics[]>(
+      await this.requestRaw(variant("chat_statistics", { thread_ids: ids, tokens_only: tokensOnly })), "chat_statistics"
+    );
+  }
+
   async listAgentThreads(projectId?: string) {
     return responsePayload(
       await this.requestRaw(variant("list_agent_threads", { project_id: projectId ?? null })),

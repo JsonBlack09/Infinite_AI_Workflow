@@ -88,6 +88,9 @@ impl Db {
 /// the upstream build does not know would stop it from opening the database, so
 /// nobody could go back to it. An extra index is invisible to every version.
 async fn ensure_fork_indexes(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+    sqlx::query("CREATE INDEX IF NOT EXISTS idx_usage_ledger_run ON usage_ledger(run_id)")
+        .execute(pool)
+        .await?;
     // Lets the newest page of a long transcript be read without sorting all of it.
     sqlx::query(
         "CREATE INDEX IF NOT EXISTS idx_octoai_infinite_fork_messages_thread_ts \

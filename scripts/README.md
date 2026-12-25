@@ -5,6 +5,7 @@
 
 | Скрипт | Назначение |
 |---|---|
+| [check-chat-statistics.mjs](check-chat-statistics.mjs) | После сборки проверяет меню, диаграмму, узкое окно и счётчики в Chrome. Использует Playwright из `landing` и `CHROME_PATH` |
 | [check_docs.py](check_docs.py) | Проверка ключевых документов, ссылок, индексов, П15, П16 и исключения локального файла доступов. Входит в CI на Linux |
 | [docs-reference.mjs](docs-reference.mjs) | Создание справочника или сверка через `--check` |
 | [manifest-locales.mjs](manifest-locales.mjs) | Копирование переводов манифеста при компиляции |

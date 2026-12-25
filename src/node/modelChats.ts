@@ -9,6 +9,7 @@ import type { AgentThread, AgentThreadEvent, ThreadDetails, WorkbenchSnapshot } 
 import { apiConnection, CONNECTION, SECRET, complete, listModels, type ChatLine } from "./modelApi";
 import { claudeBinary, readClaude } from "./claudeSessions";
 import { exportChat } from "./chatExport";
+import { textStatistics, type TokenUsage, type ChatStatistics } from "../chatStatistics";
 
 const CHAT = "octoai.chat.";
 export const isModelChat = (id?: string | null) => typeof id === "string" && /^(?:model:|claude-cloud:)/.test(id);
@@ -31,6 +32,7 @@ function event(threadId: string, turnId: string, role: ChatLine["role"], text: s
 }
 
 export class ModelChats {
+  private readonly counts = new WeakMap<AgentThreadEvent[], { length: number; statistics: ChatStatistics }>();
   private readonly coding = new Map<string,CodingChat>();
   private signingIn?: AbortController;
   private attempt?: string;
@@ -95,8 +97,13 @@ export class ModelChats {
     this.init();
     const connections = this.connections();
     const ids = new Set(connections.map(c => c.id));
-    const extra = Array.from(this.chats.values(), ({ thread, pilot }) => {
-      const info = thread.modelChat!;
+    const extra = Array.from(this.chats.values(), ({ thread, pilot, events }) => {
+      let cached = this.counts.get(events);
+      if (!cached || cached.length !== events.length) {
+        cached = { length: events.length, statistics: textStatistics(thread.id, events, !!thread.modelChat?.cloudSession) };
+        this.counts.set(events, cached);
+      }
+      const info = { ...thread.modelChat!, statistics: cached.statistics };
       if (info.coding) {
         const runtime=this.coding.get(thread.id);
         const prompts=runtime?.prompts ?? [];
@@ -394,10 +401,11 @@ export class ModelChats {
     const lines: ChatLine[] = rows.map(e => ({ role: e.role === "user" ? "user" : "assistant", content: e.text! }));
     try {
       let text = "";
+      let usage: TokenUsage | undefined;
       if (connection) {
         const key = await this.credential(connection,signal);
         signal.throwIfAborted();
-        text = await complete(connection, key ?? "", lines, signal);
+        text = await complete(connection, key ?? "", lines, signal, counts => { usage = counts; });
       } else {
         const token = new vscode.CancellationTokenSource();
         signal.addEventListener("abort", () => token.cancel(), { once: true });
@@ -414,7 +422,9 @@ export class ModelChats {
       }
       signal.throwIfAborted();
       if (!text.trim()) throw new Error(t("The provider returned no text. Check the model and protocol."));
-      events.push(event(thread.id, events.at(-1)!.turn_id, "assistant", text));
+      const reply = event(thread.id, events.at(-1)!.turn_id, "assistant", text);
+      if (usage) reply.data = { usage };
+      events.push(reply);
       thread.status = "review";
     } catch (error) {
       thread.status = signal.aborted && signal.reason !== "timeout" ? "paused" : "failed";

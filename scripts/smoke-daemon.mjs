@@ -100,6 +100,12 @@ async function checkApiRotation() {
     assert.deepEqual(requests.map(r => r.path), ["/v1/chat/completions", "/v1/responses"]);
     assert.ok(requests.every(r => r.body.includes("Remember my test request")));
     assert.ok((await client.listThreadEvents(next.id)).some(e => e.text === "Loopback reply"));
+    const stats = await client.chatStatistics([thread.id, next.id], false);
+    const usage = stats.find(item => item.id === next.id);
+    assert.deepEqual([usage.input, usage.output], [39, 2]);
+    assert.equal(stats.find(item => item.id === thread.id).input, null);
+    assert.equal(stats.reduce((sum, item) => sum + item.messages, 0), 1);
+    assert.equal(usage.estimated_time, false);
     assert.ok((await client.providerAccountStatuses()).find(a => a.id === profiles[0].id)?.reset_at);
     console.log("API profiles survived restart. HTTP 429 switched protocols and preserved the request.");
   });
@@ -178,6 +184,9 @@ async function checkQueuedEdit() {
         assert.equal(next.provider_account_id, profiles[1].id);
         assert.deepEqual((await client.getChatQueue(next.id)).items, []);
         const events = await client.listThreadEvents(next.id);
+        const stats = await client.chatStatistics([thread.id, next.id], false);
+        assert.equal(stats.reduce((sum, item) => sum + item.messages, 0), 2);
+        assert.ok(stats.some(item => item.tools && item.files));
         assert.equal(events.filter(e => e.text === "Queue finished").length, 1);
         console.log("Queued request ran once after the resumed edit and read the saved file.");
         return;

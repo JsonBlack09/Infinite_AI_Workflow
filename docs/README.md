@@ -73,6 +73,18 @@ limit, the extension automatically moves the task to the next available account.
 *In this example, the account changed three times. Select any of the three
 earlier chats under part 4 in **Session Manager** to review that step.*
 
+## Chat statistics
+
+Choose **⋯ → Statistics** on a chat to see reported input and output tokens,
+agent time, your messages, tool calls and changed files where available.
+Pick a chat by name or select **Entire chat chain** to compare usage across
+account switches. Turn on **Show tokens in the chat list** to see a total
+on a collapsed chain and individual counts when expanded.
+
+A dash means no report was received. **≥** marks a partial token total.
+**≈** marks estimated time, including turns recorded before 0.9.22.
+The toggle is off by default and saved per workspace.
+
 ## What Infinite AI Workflow provides
 
 ### Coding agent sessions

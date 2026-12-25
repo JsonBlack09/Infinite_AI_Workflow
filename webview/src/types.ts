@@ -550,6 +550,7 @@ export interface SessionGroup {
 }
 
 export interface WorkbenchSnapshot {
+  showChatTokens?: boolean;
   favoriteModels?: Partial<Record<AgentKind, string[]>>;
   defaultRotationStrategy?: RotationStrategy;
   modelConnections?: import("../../src/modelChat").ModelConnection[];

@@ -109,6 +109,12 @@ sign-in, usage state, and place in the rotation.*
 
 ## Organize and review tasks
 
+Choose **⋯ → Statistics** on a chat to see reported input and output tokens,
+agent time, your messages, tool calls and changed files where available.
+Pick a chat by name or select **Entire chat chain** to compare usage across
+account switches. Turn on **Show tokens in the chat list** to see a total
+on a collapsed chain and individual counts when expanded.
+
 Each task keeps its conversation, files, and follow-up requests together.
 The transcript shows where switches happened. When the work is ready, you can
 review the changes in the same workbench.

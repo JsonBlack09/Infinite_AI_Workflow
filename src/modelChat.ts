@@ -67,6 +67,7 @@ export const modelActions: ReadonlySet<string> = new Set([
 ]);
 
 export interface ChatModelInfo {
+  statistics?: import("./chatStatistics").ChatStatistics;
   coding?: CodingProvider;
   cwd?: string;
   prompts?: AgentPrompt[];

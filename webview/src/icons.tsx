@@ -1,6 +1,9 @@
 import type { SVGProps } from "react";
 
 type IconName =
+  | "statistics"
+  | "tokens"
+  | "chat"
   | "globe"
   | "menu"
   | "upload"
@@ -52,6 +55,9 @@ type IconName =
   | "devices";
 
 const PATHS: Record<IconName, string> = {
+  statistics: "M2 2v12h12M5.5 10.5v-3M9 10.5v-8m3.5 8v-5",
+  tokens: "M1.5 5 8 1.5 14.5 5 8 8.5 1.5 5Zm0 3L8 11.5 14.5 8M1.5 11 8 14.5l6.5-3.5",
+  chat: "M3 2.5h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6l-4 2v-10a1 1 0 0 1 1-1Z",
   globe: "M14.4 8a6.4 6.4 0 1 1-12.8 0 6.4 6.4 0 1 1 12.8 0ZM1.6 8h12.8M8 1.6C4.5 4.7 4.5 11.3 8 14.4 11.5 11.3 11.5 4.7 8 1.6Z",
   menu: "M2 3.5h12M2 8h12M2 12.5h12",
   upload: "M8 10V2.5M5.2 5.3 8 2.5l2.8 2.8M3 11v2h10v-2",

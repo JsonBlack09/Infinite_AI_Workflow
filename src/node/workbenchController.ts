@@ -102,6 +102,8 @@ type WebviewMessage = (
   | { type: "deleteThread"; threadId: string; force?: boolean }
   | { type: "regenerateChatTitle"; threadId: string }
   | { type: "exportChat"; threadId: string }
+  | { type: "chatStatistics"; ids: string[]; tokensOnly: boolean }
+  | { type: "setShowChatTokens"; enabled: boolean }
   | { type: "setDefaults"; agent: AgentKind; permission: PermissionPolicy }
   | { type: "chooseDaemon"; bundled: boolean }
   | { type: "renameThread"; threadId: string; title: string }
@@ -168,6 +170,7 @@ const SNAPSHOT_DEADLINE_MS = 90_000;
 const ACTION_DEADLINE_MS = 180_000;
 
 const UNQUEUED_MESSAGE_TYPES = new Set<string>([
+  "chatStatistics",
   "copyChatText",
   "exportChat",
   "exportAccountSettings",
@@ -392,7 +395,7 @@ export class WorkbenchController implements vscode.Disposable {
     editor?: ChatEditor,
   ): Promise<void> {
     let operationError: string | null = null;
-    let pickedFolder: Repo | undefined;
+    let result: Repo | import("../chatStatistics").ChatStatistics[] | undefined;
     try {
       if (!LAN_COLLABORATION_ENABLED && COLLABORATION_MESSAGE_TYPES.has(message.type)) {
         throw new Error(t("Shared workspaces are temporarily unavailable."));
@@ -464,6 +467,20 @@ export class WorkbenchController implements vscode.Disposable {
             throw new Error(t("Update the Infinite AI Workflow service to change account switching."));
           }
           await this.refresh();
+          return;
+        }
+        case "chatStatistics": {
+          const allowed = new Set(this.lastSnapshot?.threads.map(thread => thread.id));
+          if (!Array.isArray(message.ids)) return;
+          const ids = [...new Set(message.ids.filter(id => allowed.has(id)))];
+          result = ids.length ? await this.withClient(client => client.chatStatistics(ids, message.tokensOnly === true)) : [];
+          return;
+        }
+        case "setShowChatTokens": {
+          const showChatTokens = message.enabled === true;
+          await this.context.workspaceState.update("multiagent.showChatTokens", showChatTokens);
+          if (this.lastSnapshot) this.lastSnapshot = { ...this.lastSnapshot, showChatTokens };
+          this.detectionUpdates.fire({ showChatTokens });
           return;
         }
         case "setFavoriteModel": {
@@ -610,7 +627,7 @@ export class WorkbenchController implements vscode.Disposable {
           await this.refresh();
           return;
         case "browseChatFolder":
-          pickedFolder = await this.pickWorkingFolder();
+          result = await this.pickWorkingFolder();
           return;
         case "connectLocalRepo":
           await this.connectLocalRepoInteractive(reply);
@@ -1059,7 +1076,7 @@ export class WorkbenchController implements vscode.Disposable {
       // Keeping them out of the snapshot avoids duplicate/sticky error banners.
       await this.refresh();
     } finally {
-      if (message.requestId) reply?.({ type: "operationResult", requestId: message.requestId, error: operationError, ...(pickedFolder && { value: pickedFolder }) });
+      if (message.requestId) reply?.({ type: "operationResult", requestId: message.requestId, error: operationError, ...(result && { value: result }) });
     }
   }
 
@@ -1310,6 +1327,7 @@ export class WorkbenchController implements vscode.Disposable {
         agents,
         runDefaults,
         favoriteModels: this.context.workspaceState?.get<WorkbenchSnapshot["favoriteModels"]>("multiagent.favoriteModels"),
+        showChatTokens: this.context.workspaceState?.get<boolean>("multiagent.showChatTokens", false),
         defaultRotationStrategy: this.context.workspaceState?.get<RotationStrategy>("multiagent.defaultRotationStrategy"),
         modelSelections: this.context.workspaceState?.get<WorkbenchSnapshot["modelSelections"]>("multiagent.modelSelections"),
         modelCatalog,

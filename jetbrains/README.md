@@ -60,6 +60,14 @@ the task in **Session Manager** to read the earlier chats.*
 account alone and 14 h 48 min before a pause with rotation. The forecast
 changes with usage.*
 
+## Chat statistics
+
+Choose **⋯ → Statistics** on a chat to see reported input and output tokens,
+agent time, your messages, tool calls and changed files where available.
+Pick a chat by name or select **Entire chat chain** to compare usage across
+account switches. Turn on **Show tokens in the chat list** to see a total
+on a collapsed chain and individual counts when expanded.
+
 ## Requirements and compatibility
 
 Each ZIP includes Node.js and the Rust service. Choose `win32` for Windows,

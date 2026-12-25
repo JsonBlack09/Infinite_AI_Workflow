@@ -80,6 +80,7 @@ export function expectUnit(response: DaemonResponse): void {
 }
 
 export interface DaemonApi {
+  chatStatistics(ids: string[], tokensOnly: boolean): Promise<import("../chatStatistics").ChatStatistics[]>;
   readonly queueAvailable?: boolean;
   getChatQueue(threadId: string): Promise<import("./types").ChatQueue>;
   changeChatQueue(threadId: string, revision: number | null, action: import("./types").QueueControl | import("./types").QueueSubmission): Promise<void>;

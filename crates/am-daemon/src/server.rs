@@ -570,6 +570,14 @@ pub async fn dispatch(core: &AppCore, req: DaemonRequest) -> Result<DaemonRespon
                 .await
                 .map_err(s)?,
         ),
+        Q::ChatStatistics {
+            thread_ids,
+            tokens_only,
+        } => A::ChatStatistics(
+            core.chat_statistics(&thread_ids, tokens_only)
+                .await
+                .map_err(s)?,
+        ),
         Q::CreateAgentThread(input) => {
             A::AgentThread(core.create_agent_thread(input).await.map_err(s)?)
         }

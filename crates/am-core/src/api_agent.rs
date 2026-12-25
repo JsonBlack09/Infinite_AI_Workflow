@@ -314,7 +314,23 @@ impl Profile {
                 String::new()
             },
             calls,
-            usage: counts.0.as_u64().zip(counts.1.as_u64()),
+            usage: counts
+                .0
+                .as_u64()
+                .zip(counts.1.as_u64())
+                .map(|(input, output)| {
+                    // Messages reports cache reads and writes outside input_tokens.
+                    let input = if matches!(self.protocol, Protocol::Anthropic) {
+                        input
+                            .saturating_add(usage["cache_read_input_tokens"].as_u64().unwrap_or(0))
+                            .saturating_add(
+                                usage["cache_creation_input_tokens"].as_u64().unwrap_or(0),
+                            )
+                    } else {
+                        input
+                    };
+                    (input, output)
+                }),
         })
     }
 
@@ -581,7 +597,7 @@ pub(crate) mod tests {
             ),
             (
                 "anthropic",
-                r#"{"content":[{"type":"text","text":"OK"}],"usage":{"input_tokens":12,"output_tokens":4}}"#,
+                r#"{"content":[{"type":"text","text":"OK"}],"usage":{"input_tokens":5,"cache_creation_input_tokens":3,"cache_read_input_tokens":4,"output_tokens":4}}"#,
             ),
         ] {
             let (data, _) = server(200, body, protocol).await;

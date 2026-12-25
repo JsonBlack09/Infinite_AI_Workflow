@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.9.21
+## 0.9.22
+
+- Choose **⋯ → Statistics** in the chat list or open chat. See reported input
+  and output tokens, agent time, your messages, tool calls and changed files
+  where available. Missing or partial usage reports are marked.
+- Pick a chat by name or compare token usage and account switches across
+  the entire chain. Enable optional token counts in the chat list.
 
 - Choose **☰ → Support the author** in chat to open the author's Tribute
   page in your browser. The menu icon loads locally.

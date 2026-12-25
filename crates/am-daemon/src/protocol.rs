@@ -318,6 +318,11 @@ pub enum DaemonRequest {
     ListAgentThreads {
         project_id: Option<String>,
     },
+    ChatStatistics {
+        thread_ids: Vec<String>,
+        #[serde(default)]
+        tokens_only: bool,
+    },
     CreateAgentThread(NewAgentThread),
     GetAgentThread {
         id: String,
@@ -534,6 +539,7 @@ pub enum DaemonResponse {
     AgentThread(AgentThread),
     AgentThreadOpt(Option<AgentThread>),
     AgentThreads(Vec<AgentThread>),
+    ChatStatistics(Vec<am_core::ChatStatistics>),
     AgentThreadRepos(Vec<AgentThreadRepo>),
     AgentThreadDiff(AgentThreadDiff),
     AgentThreadApplyResult(AgentThreadApplyResult),

@@ -53,6 +53,7 @@ import { Accounts, AccountAlert, AccountSwitcher, DEFAULT_ROTATION_STRATEGY, act
 import { SessionSidebar, threadStatusLabel, WAITING_STATUSES } from "./navigation";
 import { ModelComposer } from "./ModelChats";
 import { SessionHistory } from "./sessions";
+import { ChatStatisticsDialog } from "./ChatStatistics";
 import { resourceState, ResourceState, Spinner } from "./loading";
 import { ChangeLog } from "./changeLog";
 import { UsageLimits } from "./usage";
@@ -210,6 +211,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   const setNotice = notifications.notify;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [monitorOpen, setMonitorOpen] = useState(false);
+  const [statisticsId, setStatisticsId] = useState<string | null>(null);
   const [collaborationOpen, setCollaborationOpen] = useState(false);
   const [collaborationInvite, setCollaborationInvite] = useState<string | null>(null);
   const [executionDeviceId, setExecutionDeviceId] = useState<string | null>(null);
@@ -1169,6 +1171,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   return (
     <main className={sidebar ? "app-shell chat-list" : "app-shell chat-editor"}>
       {sidebar ? <SessionSidebar snapshot={snapshot} drafts={drafts} remoteDrafts={remoteDrafts}
+        onStatistics={setStatisticsId}
         initialFoldedChats={persisted.foldedChats} initialLocation={persisted.chatLocation}
         onLocation={chatLocation => writePersistedState({ ...readPersistedState(), chatLocation })}
         onProviders={() => { setSettingsStart("accounts"); setSettingsOpen(true); }}
@@ -1188,6 +1191,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           <IconButton title={t("Search conversations")} onClick={() => setHistoryOpen(true)}><Icon name="history" /></IconButton>
           <ActionMenu label={t("Chat options")} trigger={<button type="button" className="icon-btn" title={t("Chat options")} aria-label={t("Chat options")}><Icon name="more" /></button>}>
             {canReviewChanges && <MenuItem onSelect={reviewChanges}><Icon name="repo" />{t("Review changes")}</MenuItem>}
+            {selectedThread && <MenuItem onSelect={() => setStatisticsId(selectedThread.id)}><Icon name="statistics" />{t("Statistics")}</MenuItem>}
             <MenuItem onSelect={() => setMonitorOpen(true)}><Icon name="clock" />{t("Status monitor")}</MenuItem>
             <MenuItem onSelect={() => setSettingsOpen(true)}><Icon name="settings" />{t("Settings")}</MenuItem>
           </ActionMenu>
@@ -1409,7 +1413,10 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         setDialog(null);
         vscode.postMessage({ type: "dialogAnswer", id: dialog.id, answer });
       }} />}
-      {historyOpen && <SessionHistory snapshot={snapshot} drafts={drafts} selectedId={effectiveSelectedId} onClose={() => setHistoryOpen(false)} onNew={startSession} onSelect={openThread} onDelete={removeThread} onReview={reviewThread} />}
+      {historyOpen && <SessionHistory snapshot={snapshot} drafts={drafts} selectedId={effectiveSelectedId} onClose={() => setHistoryOpen(false)} onNew={startSession} onSelect={openThread} onDelete={removeThread} onReview={reviewThread}
+        onStatistics={id => { setHistoryOpen(false); setStatisticsId(id); }} />}
+      {statisticsId && snapshot && <ChatStatisticsDialog key={statisticsId} snapshot={snapshot} id={statisticsId}
+        onClose={() => setStatisticsId(null)} status={threadStatusLabel} />}
 
       {settingsOpen && !snapshot && <div className="sheet-backdrop" onClick={() => setSettingsOpen(false)}><section className="sheet settings-sheet settings-pending-sheet" role="dialog" aria-modal="true" aria-label={t("Settings")} onClick={(event) => event.stopPropagation()}><header><strong>{t("Settings")}</strong><IconButton title={t("Close")} onClick={() => setSettingsOpen(false)}><Icon name="close" /></IconButton></header><ResourceState state="loading" label={t("settings")} /></section></div>}
       {settingsOpen && snapshot && (

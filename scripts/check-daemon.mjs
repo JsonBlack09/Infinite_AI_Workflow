@@ -57,6 +57,7 @@ try {
 function requiredDaemonMarkers() {
   return [
     "list_autopilots",
+    "chat_statistics",
     "on_blocked",
     "approval_mode",
     "help_prompt",

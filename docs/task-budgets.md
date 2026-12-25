@@ -5,6 +5,15 @@ designed to help an agent finish the highest-value work and leave a useful
 handoff, not to stop a provider at an exact token. The provider can finish one
 in-flight response after the target is crossed.
 
+## Reading chat statistics
+
+The budget follows a task across account switches. **⋯ → Statistics**
+groups usage by turn ID for each chat. **Entire chat chain** adds those
+chat totals once across the visible history. Missing reports appear as
+a dash and partial totals carry **≥**. A chat with no budget can still
+show usage when the provider reports it. Text chats read counts stored
+on replies since 0.9.22. Statistics never estimate tokens from text length.
+
 ## Available modes
 
 | Execution path | Token target | Percentage windows |
