@@ -116,70 +116,48 @@ jobs:
           path: "*.vsix"
           if-no-files-found: error
 
-  github-release:
-    name: Create GitHub release
+  native:
     needs: package
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Download every target's VSIX
-        uses: actions/download-artifact@v8
-        with:
-          pattern: vsix-*
-          merge-multiple: true
-          path: vsix
-
-      - name: Attach VSIXes to the GitHub release
-        uses: softprops/action-gh-release@v3
-        with:
-          name: Infinite AI Workflow ${{ github.ref_name }}
-          body: |
-            [Individual use is free, including commercial projects. Organizations need a paid license.](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/LICENSE)
-
-            Download the VSIX for your operating system and processor, then choose **Extensions → Install from VSIX…** in VS Code.
-
-            [What's new](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md) · [Installation guide](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md#install)
-          files: vsix/*.vsix
-          generate_release_notes: true
-
-  marketplace:
-    name: Publish to Visual Studio Marketplace
-    needs: [verify, github-release]
-    if: >-
-      !cancelled() && needs.verify.result == 'success' &&
-      (needs.github-release.result == 'success' ||
-       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_existing))
-    runs-on: ubuntu-latest
-    concurrency: marketplace-publish
-    permissions:
-      contents: read
-      id-token: write
-
+    name: ${{ matrix.target }}
+    timeout-minutes: 12
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: win32-x64, os: windows-latest}
+          - {target: win32-arm64, os: windows-11-arm}
+          - {target: linux-x64, os: ubuntu-latest}
+          - {target: linux-arm64, os: ubuntu-24.04-arm}
+          - {target: darwin-x64, os: macos-15-intel}
+          - {target: darwin-arm64, os: macos-15}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-          cache: npm
-
-      - name: Install publishing tools
-        run: npm ci --ignore-scripts
-
-      - name: Download the published GitHub release for this version
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(node -p "require('./package.json').version")
-          gh release download "v$version" --pattern '*.vsix' --dir vsix
-
-      - name: Publish all platform VSIXes
+          architecture: ${{ endsWith(matrix.target, 'arm64') && 'arm64' || 'x64' }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: npm ci
+      - run: npm run compile
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix-${{ matrix.target }}
+          path: packages
+      - name: Compare CLI reports with stored usage and both counts
         shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
-          python3 scripts/check-release.py vsix
-          npx --no-install vsce publish --oidc --skip-duplicate --packagePath vsix/*.vsix
+          node -e "require('node:assert').equal(process.platform + '-' + process.arch, process.env.TARGET)"
+          python -m zipfile -e packages/*.vsix packages/vsix
+          export AM_DAEMON_BINARY=$(node --input-type=module -e 'import {binaryName} from "./scripts/daemon-targets.mjs"; import path from "node:path"; const t=process.env.TARGET; console.log(path.resolve("packages/vsix/extension/bin", t, binaryName(t)))')
+          node -e "require('node:fs').chmodSync(process.env.AM_DAEMON_BINARY, 0o700)"
+          npm install --prefix cli --ignore-scripts --no-audit --no-fund @openai/codex@0.180.0-alpha.5.1
+          export PATH="$(dirname "$(find cli/node_modules/@openai -type f \( -name codex -o -name codex.exe \) | head -1)"):$PATH"
+          codex --version
+          node scripts/smoke-daemon.mjs --api-rotation --codex-usage
