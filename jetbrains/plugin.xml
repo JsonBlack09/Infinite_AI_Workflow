@@ -10,11 +10,14 @@
 
     <h3>Automatic account rotation</h3>
     <ul>
-      <li>Connect at least two accounts in <b>Settings → Accounts</b> and enable <b>Auto-switch accounts</b> in the agent menu.</li>
+      <li>Connect at least two accounts in <b>Settings → Connections</b> and enable <b>Auto-switch accounts</b> in the agent menu.</li>
       <li>Rotation continues as long as another account is available. Choose your own order or let the plugin pick the account with the highest percentage of weekly quota left.</li>
       <li>The next agent works on the same files with a summary of your progress. Your queued requests stay in place.</li>
       <li>If all accounts reach their limits, the plugin can wait and resume your task automatically when a quota resets.</li>
     </ul>
+
+    <h3>Connections and models</h3>
+    <p>Open <b>Settings → Connections → Add connection</b> to choose an installed agent, cloud provider, local model or custom API. Star favorite models and see which account can take over next. For compatible API connections, choose automatic rotation, project files and command execution separately. Each API command requires confirmation.</p>
 
     <h3>Track one task across multiple accounts</h3>
     <p>Expand the task in <b>Session Manager</b> to see earlier chats after each switch. In <b>Account &amp; usage</b>, check the active account, remaining quotas and reset times. Expand the forecast to see how long you can keep working with and without rotation.</p>
@@ -28,9 +31,9 @@
     <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow">GitHub</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/README.md">Documentation</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/PRIVACY.md">Privacy policy</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/issues">Report an issue</a></p>
   ]]></description>
   <change-notes><![CDATA[
-    <p>Add API accounts in Settings → Accounts. When one account reaches its limit, the next available account can continue your task in the same tab.</p>
-    <p>Enable Agent · Project files for a compatible model to inspect files, make edits and run commands according to the chat permissions. File contents and command output go to the provider. Text mode stays available.</p>
-    <p>Russian license prompts are readable again.</p>
+    <p>Accounts and Providers are now under Settings → Connections. Existing credentials, permissions and chats are preserved. Add a CLI sign-in explicitly or choose a cloud provider, local model or custom API.</p>
+    <p>Chat menus show enabled connections. Star models and preview the next account. When a limit interrupts a task, rotation skips API profiles that lack the tools the task has used.</p>
+    <p>Choose rotation, file access and commands separately. API commands require confirmation. Account quotas and reset times stay readable even when selection is disabled.</p>
     <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/CHANGELOG.md">Full changelog</a></p>
   ]]></change-notes>
   <idea-version since-build="243"/>

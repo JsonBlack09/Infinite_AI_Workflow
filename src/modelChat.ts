@@ -24,6 +24,16 @@ export interface ModelConnection {
   oauth?: BrowserProvider;
 }
 
+export interface ApiAccess {
+  rotation: boolean;
+  files: boolean;
+  commands: boolean;
+}
+
+// A saved text connection can also serve agent chats after explicit opt-in.
+// Its original ID stays valid for all existing text threads.
+export const linkedAccountId = (id: string) => "linked-" + id;
+
 export interface ApiSettings {
   name: string;
   model: string;

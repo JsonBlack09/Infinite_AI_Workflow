@@ -396,6 +396,10 @@ pub async fn dispatch(core: &AppCore, req: DaemonRequest) -> Result<DaemonRespon
                 .await
                 .map_err(s)?,
         ),
+        Q::SetApiAccess { account_id, access } => {
+            core.set_api_access(&account_id, access).await.map_err(s)?;
+            A::Unit
+        }
         Q::SetProviderAccountToken { account_id, token } => {
             core.set_provider_account_token(&account_id, &token)
                 .await

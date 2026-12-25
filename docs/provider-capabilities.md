@@ -1,7 +1,12 @@
 # Provider capabilities in Infinite AI Workflow
 
+[Connections](README.md#choose-a-connection)
+replaces Accounts and Providers. For compatible API connections, **Permissions**
+controls automatic rotation, project files and commands independently. Each
+command requires confirmation. Existing text chats retain their history.
+
 Choose a [Model API account](README.md#model-api-accounts) or a supported
-command-line agent under **Settings → Accounts**. With automatic switching
+command-line agent under **Settings → Connections**. With automatic switching
 enabled, the next available account can continue the same task when a usage
 limit is reached. For edits, check that each participating account has access
 to the required tools.
@@ -9,11 +14,12 @@ to the required tools.
 ## Model API profiles
 
 The local service sends requests to the configured endpoint. Profiles start
-in text mode. **Agent · Project files** lets a compatible model request
-directory listings, file reads, edits and commands under the chat permissions.
+in text mode. **Project files** lets a compatible model request
+directory listings, file reads and edits. **Run commands** allows commands
+with confirmation. Commands can also access files directly.
 The provider receives the results. Only these built-in tools are available
 to this adapter. Each profile has its own model, protocol and credentials.
-Standalone connections under **Providers** stay outside rotation.
+Text connections stay outside rotation until you enable it in **Permissions**.
 
 ## CLI integrations
 
@@ -58,7 +64,7 @@ for them in the prompt. Infinite AI Workflow forwards slash-shaped text it does 
 ordinary provider input, but interactive setup commands belong in the provider
 CLI.
 
-To configure an isolated account, expand it in **Settings → Accounts** and
+To configure an isolated account, expand it in **Settings → Connections** and
 choose **Open CLI**. Use `/plugins` or `/mcp` in Codex and `/plugin` or `/mcp`
 in Claude, then start a new Infinite AI Workflow session. Availability, installation,
 OAuth, permissions, and secret storage remain provider-owned.

@@ -1,6 +1,6 @@
 import { t } from "../../src/i18n";
 import type { ComponentProps } from "react";
-import { contributes, displayName } from "../../package.json";
+import { contributes, displayName, sponsor } from "../../package.json";
 import en from "../../package.nls.json";
 import { useLanguage } from "./language";
 import { paletteCommands } from "../../src/palette";
@@ -41,5 +41,10 @@ export function ExtensionMenu({ trusted }: { trusted: boolean }) {
     <MenuSeparator />
     {accountCommands.map(renderItem)}
     <MenuLabel>{trusted ? t("Sign-ins stay on this device.") : t("Trust the workspace to transfer settings.")}</MenuLabel>
+    <MenuSeparator />
+    <MenuItem className="support-author" title={sponsor.url}
+      onSelect={() => post({ type: "openExternal", url: sponsor.url })}>
+      {t("Support the author")}
+    </MenuItem>
   </ActionMenu>;
 }

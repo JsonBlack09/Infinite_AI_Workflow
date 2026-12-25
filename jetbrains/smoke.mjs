@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { currentTarget } from "../scripts/daemon-targets.mjs";
 
-const { version } = JSON.parse(await readFile("package.json", "utf8"));
+const { version, sponsor } = JSON.parse(await readFile("package.json", "utf8"));
 const marketplace = process.argv.includes("--marketplace");
 const rotation = process.argv.includes("--api-rotation");
 const platform = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform];
@@ -157,10 +157,24 @@ try {
     assert.equal(message.snapshot.error, null);
     return message.snapshot;
   }
+  async function change(message) {
+    const requestId = randomUUID();
+    ui(0, { ...message, requestId });
+    const result = await until(p => p.message?.requestId === requestId);
+    assert.ok(!result.message.error, result.message.error);
+  }
   const sidebar = await until((p) => p.kind === "create");
   assert.equal(sidebar.id, 0);
   assert.equal(sidebar.sidebar, true);
   assert.equal((await ready(0)).repos.length, 1);
+  const page = await readFile(join(runtime, "page.html"), "utf8");
+  assert.ok(page.includes(sponsor.url) && page.includes("data:image/webp"));
+  ui(0, { type: "openExternal", url: sponsor.url });
+  const external = await until(p => p.kind === "native" && p.op === "external");
+  assert.equal(external.url, sponsor.url);
+  send({ kind: "reply", id: external.id, value: true });
+  await change({ type: "setFavoriteModel", agent: "codex", model: "demo", favorite: true });
+  await change({ type: "setDefaultRotationStrategy", strategy: "in_order" });
   ui(0, {
     type: "addModelConnection",
     requestId: "add",
@@ -206,10 +220,18 @@ try {
         assert.ok(!result.message.error, result.message.error);
         accounts.push(accountId);
       }
+      for (const commands of [false, true]) {
+        const access = { rotation: true, files: true, commands };
+        await change({ type: "setApiAccess", accountId: accounts[0], access });
+        const updated = await ready(0);
+        assert.deepEqual(updated.providerAccounts.find(a => a.id === accounts[0])?.api_access, access);
+      }
       ui(0, { type: "newSession", agent: "model_api" });
       const tab = (await until(p => p.kind === "create" && !p.sidebar)).id;
       const draft = await ready(tab);
       assert.equal(draft.initialAgent, "model_api");
+      assert.deepEqual(draft.favoriteModels.codex, ["demo"]);
+      assert.equal(draft.defaultRotationStrategy, "in_order");
       ui(tab, { type: "submit", agent: "model_api", pinnedAccountId: accounts[0],
         rotateAccounts: true, rotationStrategy: "in_order", permission: "workspace_write",
         message: "Local rotation test", repoIds: [draft.repos[0].id], clientMessageId: randomUUID() });

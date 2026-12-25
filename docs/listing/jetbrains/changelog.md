@@ -2,6 +2,18 @@
 
 These entries describe the project's releases. Availability in Marketplace depends on review and the IDE platform. Check **Versions** for packages offered through Marketplace.
 
+### 0.9.21
+
+**Settings → Connections** brings accounts and models together. Choose
+**Add connection** to sign in with an installed agent, pick a cloud provider,
+find a local model or enter a custom API. Star favorite models and check
+the next account in the rotation forecast. Only enabled connections appear
+in the chat menu. Pausing a connection keeps its credentials and history.
+
+Choose rotation, file access and command execution independently for compatible API connections. Commands require confirmation. When a limit interrupts a task, rotation skips API profiles that lack required tools. Quotas stay readable while selection is disabled.
+
+[Release notes and manual installation ZIPs](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.21)
+
 ### 0.9.18
 
 Add an account under **Settings → Accounts → Model API**. For coding tasks,

@@ -98,6 +98,28 @@ pub async fn active_request(pool: &SqlitePool, thread_id: &str) -> Result<Option
     Ok(text)
 }
 
+/// Only tool names from this request and its predecessors on the same branch.
+/// A queued follow-up or a different chat in the same folder must not contribute.
+pub async fn request_tools(pool: &SqlitePool, thread_id: &str) -> Result<Vec<String>, DbError> {
+    Ok(sqlx::query_scalar(
+        "WITH RECURSIVE parts(id, parent, request) AS (
+           SELECT id, continued_from, active_request_id FROM agent_threads WHERE id = ?1
+           UNION
+           SELECT t.id, t.continued_from, p.request FROM agent_threads t
+             JOIN parts p ON t.id = p.parent AND t.active_request_id = p.request
+         )
+         SELECT DISTINCT CASE WHEN m.type = 'file_changed' THEN 'edit_file'
+                         ELSE lower(json_extract(m.content_json, '$.text')) END
+           FROM parts p JOIN agent_thread_messages m ON m.thread_id = p.id
+           JOIN agent_thread_messages start ON start.id = p.request
+          WHERE m.rowid > start.rowid AND m.type IN ('tool_use', 'file_changed')
+            AND (m.type = 'file_changed' OR json_extract(m.content_json, '$.text') IS NOT NULL)",
+    )
+    .bind(thread_id)
+    .fetch_all(pool)
+    .await?)
+}
+
 /// Whether a message of the user is part of the transcript.
 pub async fn user_has_spoken(pool: &SqlitePool, thread_id: &str) -> Result<bool, DbError> {
     let found: bool = sqlx::query_scalar(

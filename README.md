@@ -43,9 +43,18 @@ For IntelliJ IDEA, PyCharm and other compatible JetBrains IDEs, follow the
 
 1. Download the [VSIX](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) for Windows, Linux or macOS and your processor (x64 or ARM64).
 2. In VS Code 1.99 or later, choose **Extensions → … → Install from VSIX…**. Select the file and reload the window if prompted.
-3. Open **Infinite AI Workflow: Open Chat** in the Command Palette, then **☰ → Open Settings → Providers**. Select a connection and start a chat.
+3. Open **Infinite AI Workflow: Open Chat** in the Command Palette, then **☰ → Open Settings → Connections → Add connection**. Select a connection and start a chat.
 
 The extension ID remains `Darklight.octoai-infinite` so your existing settings and history remain available.
+
+**Settings → Connections** brings accounts and models together. Choose
+**Add connection** to sign in with an installed agent, pick a cloud provider,
+find a local model or enter a custom API. Star favorite models and check
+the next account in the rotation forecast. Only enabled connections appear
+in the chat menu. Pausing a connection keeps its credentials and history.
+See [connection permissions](docs/README.md#model-api-accounts)
+and [screenshots](docs/product/connections.md). Open **☰ → Support the author**
+in chat to visit the [Tribute page](https://web.tribute.tg/d/Xmp).
 
 Before your first task, confirm your use in **Infinite AI Workflow: License**.
 You can change or clear your choice there. The extension stores it in your
@@ -63,13 +72,13 @@ under the employer's paid agreement.
 | Use an existing cloud service | VS Code models, OpenRouter, Hugging Face or a [provider from the catalog](docs/REFERENCE.md#api-presets) |
 | Connect your own API | OpenAI Chat Completions, OpenAI Responses or Anthropic Messages |
 | Work on project files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code |
-| Queue coding tasks and automatically switch accounts | Two or more accounts in **Settings → Accounts** |
+| Queue coding tasks and automatically switch accounts | Two or more accounts in **Settings → Connections** |
 
 Text chats receive the conversation. To read or edit project files, choose a coding agent and review its permissions.
 
 ## Set up automatic account rotation
 
-1. Connect at least two accounts in **Settings → Accounts**.
+1. Connect at least two accounts in **Settings → Connections**.
 2. In the chat’s agent menu, enable **Auto-switch accounts**.
 3. Choose **In order** to follow your list or **Balance limits** to prefer the account with the most weekly quota left.
 
@@ -78,10 +87,11 @@ gets a progress summary and works on the same files. Queued requests stay
 in place. If all accounts reach their limits, the task can wait and resume
 automatically after a reset. Provider quotas and fees still apply.
 
-Version 0.9.18 adds [Model API accounts](docs/README.md#model-api-accounts).
-Enable **Agent · Project files** on a trusted account to let a compatible model
-read and edit files and run commands according to the chat permissions. The provider
-receives file contents and command output. Leave the option off for text chat.
+For [Model API accounts](docs/README.md#model-api-accounts), choose
+**Automatic rotation**, **Project files** and **Run commands** independently.
+The provider receives file contents and command output when these tools are used.
+Each command requires confirmation. When switching, the service checks which
+tools the task has used and skips API profiles that lack them.
 
 ![One CSV export task in VS Code with its three earlier chats expanded](media/marketplace-chat-tree.png)
 

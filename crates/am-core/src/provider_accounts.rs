@@ -55,6 +55,7 @@ pub(crate) enum AccountSelection {
 
 #[derive(Clone)]
 struct Probe {
+    api_access: Option<am_proto::ApiAccess>,
     installed: bool,
     authenticated: bool,
     detail: Option<String>,
@@ -201,7 +202,7 @@ impl AppCore {
         &self,
         agent: Option<AgentKind>,
     ) -> Result<Vec<ProviderAccountStatus>, CoreError> {
-        self.sync_system_provider_accounts_for(agent).await?;
+        // Discovery is read-only. Only explicit enrollment can extend the pool.
         let accounts: Vec<_> = self
             .get_limit_policy()
             .await?
@@ -244,6 +245,7 @@ impl AppCore {
             }
             let usage = usages.remove(&account.id).map(|stored| stored.usage);
             out.push(ProviderAccountStatus {
+                api_access: probe.api_access,
                 account,
                 authenticated,
                 email: probe.email,
@@ -259,53 +261,6 @@ impl AppCore {
         }
         mark_active(&mut out);
         Ok(out)
-    }
-
-    /// Registers the provider CLI's own sign-in as an account the first time it
-    /// is found signed in, so an installed, signed-in CLI is never shown as a
-    /// provider with no accounts. Removing it from the pool is remembered.
-    async fn sync_system_provider_accounts_for(
-        &self,
-        only: Option<AgentKind>,
-    ) -> Result<(), CoreError> {
-        let policy = self.get_limit_policy().await?;
-        let candidates: Vec<_> = SYSTEM_AGENTS
-            .iter()
-            .copied()
-            .filter(|agent| only.is_none_or(|selected| selected == *agent))
-            .filter(|agent| !policy.dismissed_system_accounts.contains(agent))
-            .filter(|agent| {
-                !policy
-                    .accounts
-                    .iter()
-                    .any(|a| a.agent == *agent && a.auth_mode == ProviderAccountAuthMode::System)
-            })
-            .map(system_account)
-            .collect();
-        if candidates.is_empty() {
-            return Ok(());
-        }
-        // Never hold the policy lock across external CLI probes: a background
-        // all-provider refresh must not block a selected-provider launch.
-        let probes = self.probe_accounts(&candidates).await;
-        let _guard = sync_lock().lock().await;
-        let mut policy = self.get_limit_policy().await?;
-        let mut added = false;
-        for (account, probe) in candidates.into_iter().zip(probes) {
-            if probe.authenticated
-                && !policy.dismissed_system_accounts.contains(&account.agent)
-                && !policy.accounts.iter().any(|a| {
-                    a.agent == account.agent && a.auth_mode == ProviderAccountAuthMode::System
-                })
-            {
-                policy.accounts.push(account);
-                added = true;
-            }
-        }
-        if added {
-            self.set_limit_policy(policy).await?;
-        }
-        Ok(())
     }
 
     /// Adds the provider CLI's default sign-in to the pool (again) and returns
@@ -422,6 +377,20 @@ impl AppCore {
         })
     }
 
+    pub async fn set_api_access(
+        &self,
+        id: &str,
+        access: am_proto::ApiAccess,
+    ) -> Result<(), CoreError> {
+        let account = self.account_by_id(id).await?;
+        if account.agent != AgentKind::ModelApi {
+            return Err(CoreError::Other("Expected a Model API profile".into()));
+        }
+        crate::api_agent::set_access(id, access)?;
+        self.invalidate_account_probes();
+        Ok(())
+    }
+
     pub async fn set_provider_account_token(&self, id: &str, token: &str) -> Result<(), CoreError> {
         let account = self.account_by_id(id).await?;
         if account.agent == AgentKind::ModelApi
@@ -529,7 +498,7 @@ impl AppCore {
             .provider_account_statuses_for(Some(agent))
             .await?
             .into_iter()
-            .filter(|s| required_id.is_none_or(|id| s.account.id == id))
+            .filter(|s| required_id.map_or_else(|| s.in_rotation(), |id| s.account.id == id))
             .collect();
         if statuses.is_empty() {
             return Ok(if required_id.is_some() || agent == AgentKind::ModelApi {
@@ -618,7 +587,7 @@ impl AppCore {
             .into_iter()
             .filter(|s| {
                 s.installed
-                    && s.account.enabled
+                    && s.in_rotation()
                     && s.authenticated
                     && s.availability == AvailabilityState::Limited
             })
@@ -771,6 +740,7 @@ impl AppCore {
             probe_key(account),
             sign_in_stamp(account, home.as_deref()),
             Probe {
+                api_access: None,
                 installed: true,
                 authenticated,
                 detail: None,
@@ -784,6 +754,7 @@ impl AppCore {
 
 fn failed_probe(detail: &str) -> Probe {
     Probe {
+        api_access: None,
         installed: true,
         authenticated: false,
         detail: Some(detail.into()),
@@ -828,7 +799,7 @@ fn mark_active(statuses: &mut [ProviderAccountStatus]) {
         if seen.contains(&status.account.agent) {
             continue;
         }
-        if is_ready(status) {
+        if status.in_rotation() && is_ready(status) {
             status.active = true;
             seen.push(status.account.agent);
         }
@@ -839,6 +810,7 @@ async fn probe_provider_account(account: &ProviderAccount, home: Option<&Path>) 
     if account.agent == AgentKind::ModelApi {
         let config = crate::api_agent::load(&account.id);
         return Probe {
+            api_access: config.as_ref().ok().map(|profile| profile.access()),
             installed: true,
             authenticated: config.is_ok(),
             email: None,
@@ -850,6 +822,7 @@ async fn probe_provider_account(account: &ProviderAccount, home: Option<&Path>) 
     if account.auth_mode == ProviderAccountAuthMode::OauthToken {
         let authenticated = account_token(account).ok().flatten().is_some();
         return Probe {
+            api_access: None,
             installed: am_agents::find_binary(cli_name(account.agent)).is_some(),
             authenticated,
             detail: (!authenticated).then(|| "Add a setup token to finish signing in".into()),
@@ -860,6 +833,7 @@ async fn probe_provider_account(account: &ProviderAccount, home: Option<&Path>) 
     }
     let Some(binary) = am_agents::find_binary(cli_name(account.agent)) else {
         return Probe {
+            api_access: None,
             installed: false,
             authenticated: false,
             detail: Some(format!("{} CLI is not installed", account.agent.label())),
@@ -914,6 +888,7 @@ async fn probe_cli_account_with_timeout(
                 claude_account_identity(&output.stdout)
             };
             return Probe {
+                api_access: None,
                 installed: true,
                 authenticated: ok,
                 detail: (!ok).then(|| "Not signed in".into()),
@@ -926,6 +901,7 @@ async fn probe_cli_account_with_timeout(
     // A credentials file can survive expiration, revocation, or a failed
     // refresh. Only the provider's successful status check establishes login.
     Probe {
+        api_access: None,
         installed: true,
         authenticated: false,
         detail: Some("Could not verify sign-in. Sign in again or retry the account check.".into()),
@@ -1062,7 +1038,9 @@ fn account_name(account: &ProviderAccount, email: Option<&str>) -> String {
 fn first_ready_status(
     statuses: impl Iterator<Item = ProviderAccountStatus>,
 ) -> Option<ProviderAccountStatus> {
-    statuses.into_iter().find(is_ready)
+    statuses
+        .into_iter()
+        .find(|status| status.in_rotation() && is_ready(status))
 }
 
 /// Environment that points a provider CLI at one account profile. The default
@@ -1309,6 +1287,7 @@ mod tests {
     }
     fn status(id: &str, agent: AgentKind) -> ProviderAccountStatus {
         ProviderAccountStatus {
+            api_access: None,
             account: account_with_id(id, agent),
             authenticated: true,
             email: None,

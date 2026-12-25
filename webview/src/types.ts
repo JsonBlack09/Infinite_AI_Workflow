@@ -265,6 +265,7 @@ export interface ProviderAccountProblem {
   since: string;
 }
 export interface ProviderAccountStatus extends ProviderAccount {
+  api_access?: import("../../src/modelChat").ApiAccess;
   email?: string | null;
   plan?: string | null;
   installed: boolean;
@@ -549,6 +550,8 @@ export interface SessionGroup {
 }
 
 export interface WorkbenchSnapshot {
+  favoriteModels?: Partial<Record<AgentKind, string[]>>;
+  defaultRotationStrategy?: RotationStrategy;
   modelConnections?: import("../../src/modelChat").ModelConnection[];
   claudeCloudAvailable?: boolean;
   hiddenRepoIds?: string[];
@@ -576,6 +579,7 @@ export interface WorkbenchSnapshot {
   defaultRepoIds?: string[];
   explicitFolderChoice?: boolean;
   initialAgent?: AgentKind;
+  initialAccountId?: string;
   limitPolicy: LimitPolicy | null;
   providerAccounts: ProviderAccountStatus[];
   authPendingAccountIds?: string[];

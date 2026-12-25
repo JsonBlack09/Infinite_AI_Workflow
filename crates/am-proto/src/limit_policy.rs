@@ -59,7 +59,17 @@ pub struct ProviderAccountProblem {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ApiAccess {
+    pub rotation: bool,
+    pub files: bool,
+    pub commands: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProviderAccountStatus {
+    /// Effective grants only. Credentials and endpoint configuration stay in the vault.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_access: Option<ApiAccess>,
     #[serde(flatten)]
     pub account: ProviderAccount,
     /// False as well when the provider refused the stored sign-in.
@@ -87,6 +97,13 @@ pub struct ProviderAccountStatus {
     /// has reported them for the first time.
     #[serde(default)]
     pub usage: Option<crate::ProviderUsage>,
+}
+
+impl ProviderAccountStatus {
+    /// A manual API profile is still selectable by its explicit account ID.
+    pub fn in_rotation(&self) -> bool {
+        self.account.enabled && self.api_access.as_ref().is_none_or(|a| a.rotation)
+    }
 }
 
 /// Description of a provider-owned interactive process. Environment values are

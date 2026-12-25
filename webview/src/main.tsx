@@ -15,6 +15,7 @@ import "./controls.css";
 import "./tabs.css";
 import "./autopilot.css";
 import "./modelChats.css";
+import "./connections.css";
 
 // Keep unsent work across retries from the error screen within this webview.
 const drafts = new ComposerDrafts();

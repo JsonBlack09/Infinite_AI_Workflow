@@ -3,12 +3,14 @@ import { isJetBrains, t } from "../../src/i18n";
 import { codingProviders, type CodingProvider, type ApiSettings, type BrowserProvider } from "../../src/modelChat";
 import type { WorkbenchSnapshot } from "./types";
 import { post, request } from "./bridge";
+import { connectionList } from "./connections";
 import { Icon } from "./icons";
 
 export const browserNames = { openrouter: "OpenRouter", huggingface: "Hugging Face" };
 type Props = {
   snapshot: WorkbenchSnapshot;
   accounts(): void;
+  cloud: boolean;
   close(): void;
   run(fn: () => Promise<void>): Promise<void>;
   login(provider: BrowserProvider, clientId?: string): void;
@@ -17,24 +19,24 @@ type Props = {
 type Discovered = { id: string; name: string; model: string; label: string };
 type Local = { name: string; endpoint: string; models: string[] };
 
-export function AccountProviders({ snapshot, accounts, run, start, close, login }: Props) {
+export function AccountProviders({ snapshot, accounts, run, start, close, login, cloud }: Props) {
   const [installed, setInstalled] = useState<CodingProvider[]>();
   const [models, setModels] = useState<Discovered[]>();
   const [clientId, setClientId] = useState("");
   const [signingIn, setSigningIn] = useState<CodingProvider>();
   const [error, setError] = useState("");
   useEffect(() => {
-    if (!snapshot.trusted) return;
+    if (cloud || !snapshot.trusted) return;
     let active = true;
     request<CodingProvider[]>({ type: "codingStatus" }).then(
       ids => { if (active) setInstalled(ids); },
       e => { if (active) setError(e.message); });
     return () => { active = false; };
-  }, [snapshot.trusted]);
-  return <>
+  }, [snapshot.trusted, cloud]);
+  if (!cloud) return <>
     <div className="provider-section"><strong>{t("Project agents")}</strong>
       <div className="model-buttons">
-        <button type="button" className="secondary-btn" onClick={accounts}>{t("Accounts")}</button>
+        <button type="button" className="secondary-btn" onClick={accounts}>{t("Add account")}</button>
         <button className="quiet-icon" type="button" title={t("Check connections")} aria-label={t("Check connections")}
           onClick={() => void run(async () => {
             setInstalled(await request<CodingProvider[]>({ type: "codingStatus" })); post({ type: "refreshReadiness" });
@@ -45,14 +47,19 @@ export function AccountProviders({ snapshot, accounts, run, start, close, login 
     <div className="provider-rows">
       {(["codex", "claude_code"] as const).map(agent => {
         const status = snapshot.agents.find(a => a.kind === agent);
-        const signedIn = status?.authenticated || snapshot.providerAccounts.some(a => a.agent === agent && a.authenticated && a.enabled);
+        const enrolled = snapshot.providerAccounts.find(a => a.agent === agent && a.auth_mode === "system");
+        const ready = connectionList(snapshot).automatic.some(a => a.agent === agent);
         return <div key={agent} className="provider-row">
           <strong>{agent === "codex" ? "ChatGPT · Codex" : "Claude Code"}</strong>
           {status && !status.installed
             ? <button className="secondary-btn" type="button" onClick={() => post({ type:"openExternal",
               url: agent === "codex" ? "https://developers.openai.com/codex/cli" : "https://code.claude.com/docs/en/setup" })}>{t("Install CLI")}</button>
-            : signedIn ? <button className="secondary-btn" type="button" onClick={() => { post({ type:"newSession", agent }); close(); }}>{t("New chat")}</button>
-            : <button className="secondary-btn" type="button" onClick={() => post({ type:"signInAgent", agent })}>{t("Sign in")}</button>}
+            : ready ? <button className="secondary-btn" type="button" onClick={() => { post({ type:"newSession", agent }); close(); }}>{t("New chat")}</button>
+            : enrolled ? <button className="secondary-btn" type="button" onClick={accounts}>{t("Add account")}</button>
+            : <button className="secondary-btn" type="button" onClick={() => void run(async () => {
+                await request({ type: "addSystemProviderAccount", agent });
+                close();
+              })}>{status?.authenticated ? t("Add connection") : t("Sign in")}</button>}
         </div>;
       })}
       {(Object.keys(codingProviders) as CodingProvider[]).map(provider => {
@@ -74,15 +81,11 @@ export function AccountProviders({ snapshot, accounts, run, start, close, login 
     </div>
     {error && <p className="inline-error">{error}</p>}
     {signingIn && <p role="status">{t("Finish signing in to {0} in the VS Code terminal, then select New chat.", codingProviders[signingIn].name)}</p>}
-    <div className="provider-section"><strong>{t("Text chats")}</strong>
-    </div>
+  </>;
+  return <details className="provider-advanced">
+    <summary>{t("Sign in with an account")} · {t("Text chats")}</summary>
     <p>{t("Text chat only. No project files or commands.")} {t("Your provider may charge for usage.")}</p>
     <div className="provider-rows">
-      {snapshot.providerAccounts.some(a => a.agent === "model_api" && a.enabled && a.authenticated && !a.problem) &&
-        <div className="provider-row">
-          <strong>Model API<small>{t("Accounts")}</small></strong>
-          <button className="secondary-btn" type="button" onClick={() => { post({ type: "newSession", agent: "model_api" }); close(); }}>{t("New chat")}</button>
-        </div>}
       {!isJetBrains && <div className="provider-row"><strong>GitHub Copilot<small>VS Code</small></strong>
         <button type="button" className="secondary-btn" onClick={() => void run(async () => {
           const all = await request<Discovered[]>({ type: "vscodeModels" });
@@ -102,7 +105,7 @@ export function AccountProviders({ snapshot, accounts, run, start, close, login 
       <p>{t("If automatic registration fails, use a public OAuth app with the redirect URL http://127.0.0.1/callback and inference-api access.")}</p>
       <label>{t("Public client ID")}<input type="text" autoComplete="off" maxLength={256} value={clientId} onChange={e => setClientId(e.target.value)} /></label>
     </details>
-  </>;
+  </details>;
 }
 
 export function LocalProviders({ trusted, choose }: { trusted: boolean; choose(settings: ApiSettings): void }) {
@@ -122,7 +125,7 @@ export function LocalProviders({ trusted, choose }: { trusted: boolean; choose(s
       <strong>{t("Local models")}</strong>
       <button type="button" className="secondary-btn" disabled={!servers && !error} onClick={() => rescan(revision+1)}>{t("Scan again")}</button>
     </div>
-    <p>{t("Start Ollama or LM Studio and choose a model. These chats cannot run commands or read project files.")}</p>
+
     {error ? <p className="inline-error">{error}</p> : !servers && <p role="status">{t("Loading")}…</p>}
     {servers?.map(({name,endpoint,models}) => <div key={name} className="provider-server">
       <div className="provider-section"><strong>{name}</strong><small>{new URL(endpoint).host}</small></div>

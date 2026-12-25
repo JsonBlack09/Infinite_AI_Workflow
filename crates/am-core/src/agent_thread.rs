@@ -3963,7 +3963,7 @@ impl AppCore {
                 .map(|statuses| {
                     statuses.into_iter().any(|status| {
                         status.account.agent == original
-                            && status.account.enabled
+                            && status.in_rotation()
                             && status.authenticated
                             && status.availability != AvailabilityState::Limited
                     })
@@ -5632,6 +5632,7 @@ mod tests {
         let pool = Pool::new(&[
             ("Start", AgentKind::Codex),
             ("A", AgentKind::ModelApi),
+            ("Text only", AgentKind::ModelApi),
             ("B", AgentKind::ModelApi),
         ])
         .await;
@@ -5660,7 +5661,9 @@ mod tests {
             (200,json!({"output":[{"type":"function_call","call_id":"change","name":"edit_file","arguments":edit.to_string()}]})),
             (200,json!({"output":[{"type":"message","content":[{"type":"output_text","text":"Done"}]}]})),
         ]).await;
-        for (index, data) in [(1, one), (2, two)] {
+        let mut text: serde_json::Value = serde_json::from_str(&one).unwrap();
+        text["tools"] = json!(false);
+        for (index, data) in [(1, one), (2, text.to_string()), (3, two)] {
             pool.core
                 .set_provider_account_token(&pool.accounts[index].id, &data)
                 .await
@@ -5693,6 +5696,7 @@ mod tests {
         .unwrap();
         pool.core.run_thread_queued_continuations().await.unwrap();
         let b = successor(&pool, &a).await;
+        assert_eq!(b.pinned_account_id.as_ref(), Some(&pool.accounts[3].id));
         assert_eq!(b.workspace_id(), original.id);
         let file = pool
             .core
@@ -5721,6 +5725,59 @@ mod tests {
         for acct in &pool.accounts[1..] {
             pool.core.delete_provider_account(&acct.id).await.unwrap();
         }
+    }
+
+    #[tokio::test]
+    async fn api_manual_profile_is_only_picked_explicitly() {
+        use crate::provider_accounts::AccountSelection;
+        let pool = Pool::new(&[("API", AgentKind::ModelApi)]).await;
+        let id = &pool.accounts[0].id;
+        let data = r#"{"endpoint":"https://example.test/v1","protocol":"openai","model":"test","key":"demo","tools":true}"#;
+        pool.core
+            .set_provider_account_token(id, data)
+            .await
+            .unwrap();
+        let initial = pool.status(0).await;
+        assert!(initial.in_rotation());
+        assert!(initial.api_access.unwrap().commands);
+        let access = am_proto::ApiAccess {
+            rotation: false,
+            files: true,
+            commands: false,
+        };
+        pool.core.set_api_access(id, access.clone()).await.unwrap();
+        let manual = pool.status(0).await;
+        assert!(!manual.in_rotation() && !manual.active && manual.authenticated);
+        assert_eq!(manual.api_access.as_ref(), Some(&access));
+        assert!(pool
+            .core
+            .next_ready_provider_account(None)
+            .await
+            .unwrap()
+            .is_none());
+        assert!(!serde_json::to_string(&manual).unwrap().contains("demo"));
+        assert!(crate::chat_rotation::pick_account(
+            &[manual],
+            None,
+            am_proto::RotationStrategy::InOrder,
+            |_| false
+        )
+        .is_none());
+        assert!(matches!(
+            pool.core
+                .select_provider_account(AgentKind::ModelApi)
+                .await
+                .unwrap(),
+            AccountSelection::SignedOut { .. }
+        ));
+        assert!(matches!(
+            pool.core
+                .select_provider_account_for(AgentKind::ModelApi, Some(id), None)
+                .await
+                .unwrap(),
+            AccountSelection::Ready(_)
+        ));
+        pool.core.delete_provider_account(id).await.unwrap();
     }
 
     #[tokio::test]

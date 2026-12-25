@@ -930,3 +930,20 @@ test("two editor submissions bind independently and never change the other chat'
     assert.equal(b.models, undefined);
   } finally { release(); controller.dispose(); }
 });
+
+test("favorites and default strategy persist and propagate between views", async () => {
+  const { WorkbenchController } = await bundle("src/node/workbenchController.ts", true);
+  const saved = new Map();
+  const controller = new WorkbenchController({subscriptions: [], workspaceState: {
+    get: (key:string) => saved.get(key), update: async (key:string, value:any) => saved.set(key,value),
+  }}, { onEvent: () => ({dispose(){}}) }, {appendLine(){}});
+  const updates: any[] = [];
+  controller.onDetectionUpdate((patch:any) => updates.push(patch));
+  for (const agent of ["codex","claude_code"]) await controller.handleMessage({type:"setFavoriteModel", agent, model:"same-id", favorite:true});
+  await controller.handleMessage({type:"setFavoriteModel", agent:"codex", model:"same-id", favorite:false});
+  await controller.handleMessage({type:"setDefaultRotationStrategy", strategy:"in_order"});
+  assert.deepEqual(saved.get("multiagent.favoriteModels"), {codex:[], claude_code:["same-id"]});
+  assert.equal(saved.get("multiagent.defaultRotationStrategy"),"in_order");
+  assert.equal(updates.at(-1).defaultRotationStrategy,"in_order");
+  controller.dispose();
+});

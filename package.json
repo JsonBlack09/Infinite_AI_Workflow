@@ -2,7 +2,7 @@
   "name": "octoai-infinite",
   "displayName": "Infinite AI Workflow",
   "description": "%description%",
-  "version": "0.9.18",
+  "version": "0.9.21",
   "publisher": "Darklight",
   "license": "SEE LICENSE IN LICENSE",
   "author": {
@@ -330,7 +330,8 @@
             "type": "string",
             "enum": [
               "claude_code",
-              "codex"
+              "codex",
+              "model_api"
             ]
           },
           "description": "%setting.fallbackPriority%"

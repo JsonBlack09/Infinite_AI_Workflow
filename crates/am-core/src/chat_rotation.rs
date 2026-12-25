@@ -57,6 +57,25 @@ pub(crate) fn exhausted_window(status: &ProviderAccountStatus) -> Option<&Provid
         .max_by_key(|window| window.reset_at)
 }
 
+/// A text request may use any profile. Once work has begun, automatic
+/// continuations must retain the tools already used on this request.
+fn supports_tools(candidate: &ProviderAccountStatus, tools: &[String]) -> bool {
+    if candidate.account.agent != AgentKind::ModelApi {
+        return true;
+    }
+    let access = candidate.api_access.as_ref();
+    tools.iter().all(|tool| match tool.as_str() {
+        "command" | "bash" | "powershell" | "run_command" | "exec_command" | "shell" => {
+            access.is_some_and(|a| a.commands)
+        }
+        "read" | "write" | "edit" | "multiedit" | "glob" | "grep" | "apply_patch" | "read_file"
+        | "edit_file" | "list_directory" | "list_files" | "search_files" => {
+            access.is_some_and(|a| a.files)
+        }
+        _ => true,
+    })
+}
+
 /// Start at the top for Auto, or just after the current account for a handoff.
 pub(crate) fn pick_account<'a>(
     choices: &'a [ProviderAccountStatus],
@@ -72,6 +91,7 @@ pub(crate) fn pick_account<'a>(
     for candidate in choices[start..].iter().chain(&choices[..start]) {
         let id = candidate.account.id.as_str();
         if Some(id) == current
+            || !candidate.in_rotation()
             || !is_ready(candidate)
             || candidate.problem.is_some()
             || cooling_down(id)
@@ -160,7 +180,19 @@ impl AppCore {
         if thread.rotation_strategy == RotationStrategy::WeeklyBalance {
             self.refresh_for_balance(None, current_id).await;
         }
-        let choices = self.provider_account_statuses().await?;
+        let mut choices = self.provider_account_statuses().await?;
+        if thread.active_request_id.is_some()
+            && choices
+                .iter()
+                .any(|s| s.account.agent == AgentKind::ModelApi && s.in_rotation())
+        {
+            let tools =
+                am_db::repos::agent_thread_message::request_tools(&self.db.pool, &thread.id)
+                    .await?;
+            // Keep the current position even if its grants changed during the run.
+            choices
+                .retain(|s| Some(s.account.id.as_str()) == current_id || supports_tools(s, &tools));
+        }
         let Some(next) = pick_account(&choices, current_id, thread.rotation_strategy, |id| {
             cooldowns.iter().any(|(account, _)| account == id)
         }) else {
@@ -220,6 +252,31 @@ mod tests {
     use super::*;
     use crate::agents::testing::Pool;
     use am_proto::{AgentThreadUpdate, ProviderUsage, RotationStrategy::*};
+
+    #[tokio::test]
+    async fn rotation_checks_commands_and_files_independently() {
+        let pool = Pool::new(&[("API", AgentKind::ModelApi)]).await;
+        let mut candidate = pool.status(0).await;
+        for files in [false, true] {
+            for commands in [false, true] {
+                candidate.api_access = Some(am_proto::ApiAccess {
+                    rotation: true,
+                    files,
+                    commands,
+                });
+                assert!(supports_tools(&candidate, &[]));
+                assert_eq!(
+                    supports_tools(&candidate, &["list_directory".into()]),
+                    files
+                );
+                assert_eq!(supports_tools(&candidate, &["bash".into()]), commands);
+                assert_eq!(
+                    supports_tools(&candidate, &["edit_file".into(), "run_command".into()]),
+                    files && commands
+                );
+            }
+        }
+    }
 
     fn window(used_percent: f64, minutes: u32) -> Option<ProviderUsageWindow> {
         Some(ProviderUsageWindow {

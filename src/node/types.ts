@@ -315,6 +315,7 @@ export interface ProviderAccountProblem {
   since: string;
 }
 export interface ProviderAccountStatus extends ProviderAccount {
+  api_access?: import("../modelChat").ApiAccess;
   email?: string | null;
   plan?: string | null;
   installed: boolean;
@@ -873,6 +874,9 @@ export interface ThreadDetails {
 }
 
 export interface WorkbenchSnapshot {
+  favoriteModels?: Partial<Record<AgentKind, string[]>>;
+  defaultRotationStrategy?: RotationStrategy;
+  initialAccountId?: string;
   modelConnections?: import("../modelChat").ModelConnection[];
   claudeCloudAvailable?: boolean;
   autopilotAvailable?: boolean;

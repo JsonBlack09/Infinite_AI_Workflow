@@ -186,6 +186,10 @@ export class DaemonClient extends EventEmitter implements DaemonApi {
     return responsePayload(await this.requestRaw(variant("provider_account_tooling_launch", { account_id: accountId })), "provider_account_tooling_launch");
   }
 
+  async setApiAccess(accountId: string, access: import("../modelChat").ApiAccess) {
+    expectUnit(await this.requestRaw(variant("set_api_access", { account_id: accountId, access })));
+  }
+
   async setProviderAccountToken(accountId: string, token: string) {
     await this.requestRaw(variant("set_provider_account_token", { account_id: accountId, token }));
   }

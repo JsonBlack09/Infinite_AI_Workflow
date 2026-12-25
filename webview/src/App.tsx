@@ -47,9 +47,11 @@ import type {
   WorkbenchSnapshot,
 } from "./types";
 import { BrandMark, Icon, ProviderLogo as AgentMark } from "./icons";
-import { Accounts, AccountAlert, AccountSwitcher, DEFAULT_ROTATION_STRATEGY, activeAccount, currentUsage, accountName, providers, providerName } from "./accounts";
+import { limitedUntil } from "./usageData";
+import { connectionList, chatRoute, fixedModel, type ChatRoute } from "./connections";
+import { Accounts, AccountAlert, AccountSwitcher, DEFAULT_ROTATION_STRATEGY, activeAccount, currentUsage, accountName, providerName } from "./accounts";
 import { SessionSidebar, threadStatusLabel, WAITING_STATUSES } from "./navigation";
-import { ModelComposer, ModelConnections } from "./ModelChats";
+import { ModelComposer } from "./ModelChats";
 import { SessionHistory } from "./sessions";
 import { resourceState, ResourceState, Spinner } from "./loading";
 import { ChangeLog } from "./changeLog";
@@ -167,7 +169,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   );
   const [pickedAccount, setPickedAccount] = useState<string | null | undefined>(persisted.pinnedAccountId);
   const [rotationChoice, setRotationChoice] = useState(persisted.rotateAccounts);
-  const [strategyChoice, setStrategyChoice] = useState<RotationStrategy>(persisted.rotationStrategy ?? DEFAULT_ROTATION_STRATEGY);
+  const [strategyChoice, setStrategyChoice] = useState<RotationStrategy | undefined>(persisted.rotationStrategy);
   const [changingRotation, setChangingRotation] = useState(false);
   const [pilotDraft, setPilotDraft] = useState<AutopilotConfig>();
   const [queueDraft, setQueueDraft] = useState(false);
@@ -459,11 +461,19 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   );
   // A menu choice applies once. Afterwards the service owns the chat's account,
   // including when Auto chose it or the chat moved to another account.
-  const pinnedAccountId = pickedAccount === undefined
-    ? selectedThread?.pinned_account_id ?? selectedThread?.provider_account_id ?? null
-    : pickedAccount;
+  // An exhausted account can become eligible while the user is still editing.
+  const [, refreshAvailability] = useState(0);
+  const connections = connectionList(snapshot);
+  const reset = Math.min(...connections.accounts.map(a => limitedUntil(a) ?? Infinity));
+  useEffect(() => {
+    if (!Number.isFinite(reset)) return;
+    const timer = window.setTimeout(() => refreshAvailability(n => n + 1), Math.min(2147483647, Math.max(1, reset - Date.now() + 1)));
+    return () => clearTimeout(timer);
+  }, [reset]);
+  const route = chatRoute(snapshot, connections, selectedThread, pickedAgent, pickedAccount);
+  const initialPin = !selectedThread && pickedAccount === undefined ? snapshot?.initialAccountId : undefined;
   const rotateAccounts = selectedThread?.rotate_accounts ?? rotationChoice ?? snapshot?.limitPolicy?.auto_switch ?? false;
-  const rotationStrategy = selectedThread?.rotation_strategy ?? strategyChoice;
+  const rotationStrategy = selectedThread?.rotation_strategy ?? strategyChoice ?? snapshot?.defaultRotationStrategy ?? DEFAULT_ROTATION_STRATEGY;
   const archived = selectedThread?.handoff_state === "continued";
   const currentChat = useMemo(() => {
     if (!archived || !snapshot || !selectedThread) return;
@@ -502,12 +512,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
 
   useEffect(() => {
     if (!snapshot) return;
-    const nextAgent =
-      pickedAgent ??
-      (selectedThread?.pinned_account_id ? selectedThread.preferred_agent : undefined) ??
-      selectedThread?.active_agent ??
-      selectedThread?.preferred_agent ??
-      snapshot.initialAgent ?? persisted.lastAgent ?? snapshot.defaults.agent;
+    const nextAgent = route.agent;
     const defaults = runDefaults(snapshot, nextAgent);
     const nextPermission =
       selectedThread?.permission ?? snapshot.defaults.permission;
@@ -580,7 +585,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
     }
   }, [
     effectiveSelectedId,
-    pickedAgent,
+    route.agent,
     selectedThread?.pinned_account_id,
     selectedThread?.active_agent,
     selectedThread?.preferred_agent,
@@ -605,6 +610,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
     snapshot?.explicitFolderChoice,
     snapshot?.runDefaults,
     snapshot?.modelCatalog,
+    snapshot?.limitPolicy?.agent_profiles,
     snapshot?.modelSelections,
   ]);
 
@@ -916,6 +922,10 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       void choosePermission(nextPermission);
       return true;
     }
+    if (!route.ready || route.agent !== agent) {
+      setNotice(t("Choose connection"), true);
+      return false;
+    }
     if (archived || changingRotation || applyingPermission || !snapshot?.trusted || effectiveSelectedId !== snapshot.selectedThreadId) return false;
     const localChat = !executionDeviceId && !activeCollaborationAssignment && backend === "host";
     if (localChat && !snapshot.queueAvailable && (queue || interrupt || isRunning || isWaiting)) {
@@ -993,7 +1003,9 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       steerTurnId: !queue && !editingEventId ? activeTurn : undefined,
       editEventId: editingEventId,
       threadId: selectedThread?.id ?? null,
-      pinnedAccountId: pickedAccount,
+      // Bind a single visible identity on the first turn. Later turns follow
+      // the service, which may have switched accounts during a refresh.
+      pinnedAccountId: pickedAccount === undefined ? initialPin ?? (firstTurn ? route.account?.id : undefined) : pickedAccount,
       autopilot: firstTurn ? pilotDraft : undefined,
       rotateAccounts,
       rotationStrategy,
@@ -1011,6 +1023,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       const saved = readPersistedState();
       if (!queue && pickedAccount !== undefined && saved.pinnedAccountId === pickedAccount && saved.lastAgent === agent) {
         setPickedAccount(undefined);
+        setPickedAgent(undefined);
         writePersistedState({ ...saved, pinnedAccountId: undefined });
       }
       if (editingEventId) drafts.finishEdit(effectiveSelectedId);
@@ -1051,7 +1064,6 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   const chooseReasoning = (nextReasoning: string) => saveModelSelection(model, nextReasoning);
 
   const pickAgent = (nextAgent: AgentKind, accountId?: string | null) => {
-    // Re-selecting a provider in the model picker must not clear its account.
     if (accountId === undefined && nextAgent === agent) return;
     accountId ??= null;
     setPickedAccount(accountId);
@@ -1159,7 +1171,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       {sidebar ? <SessionSidebar snapshot={snapshot} drafts={drafts} remoteDrafts={remoteDrafts}
         initialFoldedChats={persisted.foldedChats} initialLocation={persisted.chatLocation}
         onLocation={chatLocation => writePersistedState({ ...readPersistedState(), chatLocation })}
-        onProviders={() => { setSettingsStart("agents"); setSettingsOpen(true); }}
+        onProviders={() => { setSettingsStart("accounts"); setSettingsOpen(true); }}
         onFoldChats={foldedChats => writePersistedState({ ...readPersistedState(), foldedChats })}
         selectedId={effectiveSelectedId} onNew={startSession} onSelect={openThread}
         onDelete={removeThread} onSettings={() => { setSettingsStart("accounts"); setSettingsOpen(true); }} onReview={reviewThread} /> :
@@ -1194,7 +1206,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
             </button>
           )}
           <IconButton title={t("New chat")} onClick={selectedThread?.modelChat
-            ? () => { setSettingsStart("agents"); setSettingsOpen(true); } : newSession}>
+            ? () => { setSettingsStart("accounts"); setSettingsOpen(true); } : newSession}>
             <Icon name="plus" />
           </IconButton>
         </div>
@@ -1297,7 +1309,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           <UserQuestionCard key={prompt.id} prompt={prompt} />)}
       </section>}
       {snapshot && selectedThread?.modelChat ? <ModelComposer key={selectedThread.id} thread={selectedThread} snapshot={snapshot} drafts={drafts}
-        open={() => { setSettingsStart("agents"); setSettingsOpen(true); }} />
+        open={() => { setSettingsStart("accounts"); setSettingsOpen(true); }} />
       : archived ? <footer className="archived-chat">
         {currentChat ? <button className="continuation-link" onClick={() => openThread(currentChat.id)}>
           {t("Open current chat ·")} {currentChat.title} →
@@ -1319,7 +1331,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         selectedThread={selectedThread}
         agent={agent}
         setAgent={pickAgent}
-        pinnedAccountId={pinnedAccountId}
+        route={route}
         rotateAccounts={rotateAccounts}
         rotationStrategy={rotationStrategy}
         setRotation={setRotation}
@@ -1364,7 +1376,6 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         onRefresh={() => vscode.postMessage({ type: "refresh" })}
         onReviewChanges={reviewChanges}
         onOpenSettings={() => { setSettingsStart("accounts"); setSettingsOpen(true); }}
-        onProviders={() => { setSettingsStart("agents"); setSettingsOpen(true); }}
         onNotice={setNotice}
       />
       </>}
@@ -1463,7 +1474,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       {monitorOpen && snapshot && (
         <MonitorSheet
           snapshot={snapshot}
-          draftAgent={agent}
+          draftRoute={route}
           draftModel={model}
           permission={permission}
           selectedThread={selectedThread}
@@ -2392,7 +2403,7 @@ type ComposerProps = {
   selectedThread: AgentThread | null;
   agent: AgentKind;
   setAgent(value: AgentKind, accountId?: string | null): void;
-  pinnedAccountId: string | null;
+  route: ChatRoute;
   rotateAccounts: boolean;
   rotationStrategy: RotationStrategy;
   setRotation(value: boolean, strategy: RotationStrategy): void;
@@ -2428,7 +2439,6 @@ type ComposerProps = {
   onRefresh(): void;
   onReviewChanges(): void;
   onOpenSettings(): void;
-  onProviders(): void;
   onNotice(message: string): void;
 };
 
@@ -2524,7 +2534,7 @@ function Composer(props: ComposerProps) {
     !queueCommand.saving &&
     !reading && (!!draft.trim() || !!attachments.length) &&
     (isAppOnlyCommand ||
-      (!!props.snapshot?.trusted && props.snapshot.selectedThreadId === threadId &&
+      (props.route.ready && props.agent === props.route.agent && !!props.snapshot?.trusted && props.snapshot.selectedThreadId === threadId &&
         resourceState(props.snapshot, "threads") === "ready" && props.snapshot.loadState !== "error" &&
         !noRepoSelected &&
         (!localOn || !!props.model.trim())));
@@ -2532,6 +2542,7 @@ function Composer(props: ComposerProps) {
     ? t("Connecting to Infinite AI Workflow")
     : !props.snapshot.trusted
       ? t("Trust this workspace in VS Code to send messages")
+      : !props.route.ready ? t("Choose connection")
       : noRepoSelected
         ? t("Choose a working folder before sending")
         : localOn && !props.model.trim()
@@ -2716,19 +2727,21 @@ function Composer(props: ComposerProps) {
 
         <div className="toolbar">
           <div className="toolbar-chips">
-            {props.agent !== "model_api" && <button type="button" className="chip-btn attach-trigger" aria-label={t("Attach files")} title={t("Attach images, PDFs, or files")} disabled={reading || props.submitting} onClick={() => picker.current?.click()}><Icon name="plus" /></button>}
+            {props.route.ready && props.agent !== "model_api" && <button type="button" className="chip-btn attach-trigger" aria-label={t("Attach files")} title={t("Attach images, PDFs, or files")} disabled={reading || props.submitting} onClick={() => picker.current?.click()}><Icon name="plus" /></button>}
             <button type="button" className="chip-btn repository-trigger" title={reposTitle} aria-label={t("Choose working folders")} aria-haspopup="dialog" aria-expanded={reposOpen} onClick={() => setReposOpen(true)}><Icon name="folder" /><span className="repository-name">{reposLabel}</span><span className="repository-short">{t("Folder")}</span><Icon name="caret" /></button>
             {reposOpen && <RepositoryPicker key={threadId ?? "draft"} repos={repos} selected={props.repoIds}
               hidden={props.snapshot?.hiddenRepoIds ?? []} state={reposState} locked={props.reposLocked}
               shared={sharedRepoMember} onSelect={props.setRepoIds} onClose={() => setReposOpen(false)} />}
 
-            <AccountSwitcher snapshot={props.snapshot} agent={props.agent} pinnedAccountId={props.pinnedAccountId}
+            <AccountSwitcher snapshot={props.snapshot} route={props.route} onNotice={props.onNotice}
               currentAccountId={props.selectedThread?.provider_account_id}
               rotate={props.rotateAccounts} strategy={props.rotationStrategy} weeklyBudget={props.taskBudget.mode === "weekly_percent"}
               busy={props.submitting} onRotate={props.setRotation} onManage={props.onOpenSettings} onPickAgent={props.setAgent} />
-            {props.agent === "model_api"
-              ? <button type="button" className="chip-btn" onClick={props.onOpenSettings} title={t("Settings") + " · API"}>Model API</button>
-              : <ModelControls agent={props.agent} snapshot={props.snapshot} model={props.model} reasoning={props.reasoning} options={modelOptions(props.agent, props.snapshot, null, props.model)} onAgent={props.setAgent} onModel={props.setModel} onReasoning={props.setReasoning} onProviders={props.onProviders} />}
+            {props.route.ready && props.agent === props.route.agent && (props.agent === "model_api"
+              ? props.route.account && <span className="fixed-model" title={props.route.account.detail ?? ""}>{fixedModel(props.route.account)}</span>
+              : <ModelControls key={props.agent} agent={props.agent} snapshot={props.snapshot} model={props.model} reasoning={props.reasoning}
+                options={modelOptions(props.agent, props.snapshot, null, props.model)} onModel={props.setModel} onReasoning={props.setReasoning}
+                onNotice={props.onNotice} />)}
 
             {props.snapshot?.collaboration.connected && (
               <Dropdown
@@ -2822,12 +2835,11 @@ function Composer(props: ComposerProps) {
               <BudgetMenu
                 budget={props.taskBudget}
                 agent={props.agent}
-                usage={props.pinnedAccountId ? props.snapshot?.providerAccounts.find((a) => a.id === props.pinnedAccountId)?.usage ?? null : currentUsage(props.snapshot, props.agent)}
+                usage={props.route.account ? props.route.account.usage ?? null : currentUsage(props.snapshot, props.agent)}
                 backend={props.backend}
                 localOn={localOn}
                 authenticated={
-                  props.snapshot?.agents.find((item) => item.kind === props.agent)
-                    ?.authenticated ?? false
+                  props.route.ready
                 }
                 isRunning={props.isRunning}
                 customValue={customBudget}
@@ -4363,7 +4375,7 @@ function relativeDeviceSeen(value: string): string {
 
 function MonitorSheet(props: {
   snapshot: WorkbenchSnapshot;
-  draftAgent: AgentKind;
+  draftRoute: ChatRoute;
   draftModel?: string;
   permission: PermissionPolicy;
   selectedThread: AgentThread | null;
@@ -4377,11 +4389,11 @@ function MonitorSheet(props: {
   const activeCloud = CLOUD_CONTINUITY_ENABLED
     ? props.details?.cloudRuns.find((run) => isActiveCloudRun(run.status))
     : undefined;
-  const agent = thread?.active_agent ?? thread?.preferred_agent ?? props.draftAgent;
-  const accountId = thread?.provider_account_id ?? thread?.pinned_account_id;
+  const agent = thread?.active_agent ?? thread?.preferred_agent ?? props.draftRoute.agent;
+  const accountId = thread?.provider_account_id ?? thread?.pinned_account_id ?? props.draftRoute.account?.id;
   const account = accountId
     ? props.snapshot.providerAccounts.find(item => item.id === accountId)
-    : activeAccount(props.snapshot, agent);
+    : props.draftRoute.auto ? activeAccount(props.snapshot, agent) : undefined;
   const activeTurn = props.details?.turns.find((turn) => !turn.ended_at);
   const cloudReady =
     !!agent &&
@@ -4413,12 +4425,12 @@ function MonitorSheet(props: {
         <div className="sheet-body monitor-body">
           <div className="monitor-session"><strong>{thread?.title ?? t("New session")}</strong><span>{thread ? threadStatusLabel(thread) : t("Draft")}</span></div>
           <div className="monitor-grid">
-            <MonitorMetric label={t("Provider")} value={thread ? routeLabel(thread, activeCloud) : labelAgent(agent)} />
+            <MonitorMetric label={t("Provider")} value={thread ? routeLabel(thread, activeCloud) : props.draftRoute.ready ? labelAgent(agent) : t("Not selected")} />
             {!thread?.modelChat && <MonitorMetric label={t("Account")} value={account ? accountName(account) : t("Not selected")} />}
             <MonitorMetric
               label={t("Model")}
               value={
-                agent === "model_api" && account?.detail && !account.problem
+                !thread && !props.draftRoute.ready ? t("Not selected") : agent === "model_api" && account?.detail && !account.problem
                   ? account.detail
                   : thread?.local_provider
                   ? t("{0} via {1}", prettyModel(thread.model ?? "Local"), labelLocalProvider(thread.local_provider))
@@ -4446,7 +4458,7 @@ function MonitorSheet(props: {
             )}
           </div>
 
-          {!thread?.modelChat && !thread?.local_provider && <div className="monitor-usage">
+          {account && !thread?.modelChat && !thread?.local_provider && <div className="monitor-usage">
             <UsageLimits agent={agent} provider={account ?? props.snapshot.agents.find(item => item.kind === agent)}
               usage={accountId ? account?.usage ?? null : currentUsage(props.snapshot, agent)}
               loading={props.snapshot.detectionState === "loading" || props.snapshot.detectionState === "idle"}
@@ -4509,8 +4521,7 @@ function routeLabel(thread: AgentThread | null, cloud: CloudRun | undefined): st
 
 const ALL_SETTINGS_SECTIONS = [
   ["general", "General", "Chat defaults"],
-  ["accounts", "Accounts", "Manage sign-ins"],
-  ["agents", "Providers", "Check connections"],
+  ["accounts", "Connections", "Manage sign-ins"],
   ["switching", "Models & limits", "Defaults and routing"],
   ["local", "Local models", "Offline fallback"],
   ["sandbox", "Sandbox", "Isolated execution"],
@@ -4561,7 +4572,7 @@ function SettingsSheet(props: {
   const policy = props.snapshot.limitPolicy;
   const initialPolicy = useRef(policy);
   const available = !!policy && props.snapshot.trusted;
-  const start = available || props.start === "agents" ? props.start : "general";
+  const start = available || props.start === "accounts" ? props.start : "general";
   const [section, setSection] = useState<SettingsSection>(start);
   useEffect(() => {
     if (policy && !initialPolicy.current) {
@@ -4572,6 +4583,18 @@ function SettingsSheet(props: {
   useEffect(() => setSection(start), [start]);
   const defaults = props.snapshot.defaults;
   const [defaultAgent, setDefaultAgent] = useState(defaults.agent);
+  const [strategy, setStrategy] = useState<RotationStrategy>();
+  const connections = connectionList(props.snapshot);
+  const automatic = [...new Set(connections.rotating.map(a => a.agent))];
+  const order = [...new Set([...(limit.agent_priority ?? []), ...automatic])];
+  const visibleOrder = order.filter(agent => automatic.includes(agent));
+  const moveProvider = (index: number, delta: number) => {
+    const next = moveItem(visibleOrder, index, index + delta);
+    let cursor = 0;
+    setLimit({ ...limit, agent_priority: order.map(agent => automatic.includes(agent) ? next[cursor++] : agent) });
+  };
+  const configurable = connections.providers.filter(agent => agent !== "model_api");
+  const accountLoad = resourceState(props.snapshot, "accounts");
   const [permission, setPermission] = useState(defaults.permission);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -4612,7 +4635,7 @@ function SettingsSheet(props: {
         <div className="settings-layout">
           <nav className="settings-nav" aria-label={t("Settings sections")}>
             {SETTINGS_SECTIONS.map(([value, label, description]) => (
-              <button key={value} type="button" id={`settings-nav-${value}`} disabled={value !== "general" && value !== "agents" && !available}
+              <button key={value} type="button" id={`settings-nav-${value}`} disabled={value !== "general" && value !== "accounts" && !available}
                 aria-current={section === value ? "page" : undefined}
                 aria-controls={`settings-panel-${value}`}
                 className={section === value ? "active" : ""}
@@ -4626,11 +4649,11 @@ function SettingsSheet(props: {
             <div className="group-title">{t("General")}</div>
             <div className="general-language">{t("Interface language")}<LanguageSwitch /></div>
             {!available && <p role="status">{props.snapshot.trusted ? t("Additional settings require the background service.") : t("Trust this workspace to edit chat settings.")}</p>}
-            <label className="field"><span>{t("Default provider for new chats")}</span>
-              <select disabled={!props.snapshot.trusted} value={defaultAgent} onChange={event => setDefaultAgent(event.target.value as AgentKind)}>
-                {providers.map(kind => <option key={kind} value={kind}>{providerName(kind)}</option>)}
+            {automatic.length > 1 && <label className="field"><span>{t("Default provider for new chats")}</span>
+              <select disabled={!props.snapshot.trusted} value={automatic.includes(defaultAgent) ? defaultAgent : automatic[0]} onChange={event => setDefaultAgent(event.target.value as AgentKind)}>
+                {automatic.map(kind => <option key={kind} value={kind}>{providerName(kind)}</option>)}
               </select>
-            </label>
+            </label>}
             <label className="field"><span>{t("Access for new chats")}</span>
               <select disabled={!props.snapshot.trusted} value={permission} onChange={event => setPermission(event.target.value as PermissionPolicy)}>
                 <option value="read_only">{t("Read only")}</option><option value="workspace_write">{t("Workspace")}</option>
@@ -4644,16 +4667,13 @@ function SettingsSheet(props: {
               <p>{t("Changes to the service take effect after reloading VS Code.")}</p>
             </details>
           </div>
-          <div className="settings-group" data-settings-section="accounts" id="settings-panel-accounts" role="region" aria-labelledby="settings-nav-accounts" hidden={section !== "accounts"}><Accounts snapshot={props.snapshot} /></div>
-          <div className="settings-group" data-settings-section="agents" id="settings-panel-agents" role="region" aria-labelledby="settings-nav-agents" hidden={section !== "agents"}>
-            <div className="group-title">{t("Providers")}</div>
-            {section === "agents" && <ModelConnections snapshot={props.snapshot} close={props.onClose}
-              accounts={() => setSection("accounts")} />}
-            <details className="service-settings provider-checks">
-            <summary>{t("Check Codex and Claude Code connections")}</summary>
-            {!props.snapshot.agents.length && (props.snapshot.detectionState === "ready" ? <p className="menu-empty">{t("No providers detected")}</p> : <ResourceState state={props.snapshot.detectionState === "error" ? "error" : "loading"} label={t("providers")} />)}
+          <div className="settings-group" data-settings-section="accounts" id="settings-panel-accounts" role="region" aria-labelledby="settings-nav-accounts" hidden={section !== "accounts"}>
+            {section === "accounts" && <Accounts snapshot={props.snapshot} close={props.onClose} />}
+            {configurable.length > 0 && <details className="service-settings provider-checks">
+            <summary>{t("Check connections")}</summary>
+            {!props.snapshot.agents.some(a => connections.providers.includes(a.kind)) && (props.snapshot.detectionState === "ready" ? <p className="menu-empty">{t("No providers detected")}</p> : <ResourceState state={props.snapshot.detectionState === "error" ? "error" : "loading"} label={t("providers")} />)}
             <div className="readiness-grid">
-              {props.snapshot.agents.map((agent) => (
+              {props.snapshot.agents.filter(a => connections.providers.includes(a.kind)).map((agent) => (
                 <div key={agent.kind} className="readiness-row">
                   <span className="connection-provider"><AgentMark agent={agent.kind} />{labelAgent(agent.kind)}</span>
                   <small>{agentReadinessLabel(agent, limit)}</small>
@@ -4722,14 +4742,17 @@ function SettingsSheet(props: {
               <Icon name="refresh" />
               <span>{t("Refresh readiness")}</span>
             </button>
-            </details>
+            </details>}
           </div>
 
           <div className="settings-group" data-settings-section="switching" id="settings-panel-switching" role="region" aria-labelledby="settings-nav-switching" hidden={section !== "switching"}>
             <div className="group-title">{t("Models & limits")}</div>
-            {resourceState(props.snapshot, "models") !== "ready" && <ResourceState state={resourceState(props.snapshot, "models") as "loading" | "error"} label={t("models")} />}
+            {accountLoad !== "ready" && <ResourceState state={accountLoad} label={t("accounts")} />}
+            {accountLoad === "ready" && !connections.accounts.length && !connections.text.length &&
+              <button type="button" className="secondary-btn" onClick={() => setSection("accounts")}><Icon name="plus" />{t("Add connection")}</button>}
+            {configurable.length > 0 && resourceState(props.snapshot, "models") !== "ready" && <ResourceState state={resourceState(props.snapshot, "models") as "loading" | "error"} label={t("models")} />}
             <div className="agent-profile-grid">
-              {(["claude_code", "codex"] as const).map((profileAgent) => {
+              {configurable.map((profileAgent) => {
                 const profile = limit.agent_profiles?.find(
                   (item) => item.agent === profileAgent,
                 ) ?? { agent: profileAgent, model: null, reasoning: null };
@@ -4755,14 +4778,19 @@ function SettingsSheet(props: {
                       <span>{t("Model")}</span>
                       <ChoiceSelect label={t("{0} model", labelAgent(profileAgent))} searchable value={profile.model ?? ""} disabled={resourceState(props.snapshot, "models") !== "ready"} options={[{ value: "", label: t("Provider default") }, ...models]} onChange={(model) => updateAgentProfile(profileAgent, { model: model || null, reasoning: reasoningAfterModelChange(profileAgent, props.snapshot, model, profile.reasoning ?? "") || null })} />
                     </label>
-                    <label className="field">
+                    {efforts.length > 1 && <label className="field">
                       <span>{t("Reasoning")}</span>
                       <ChoiceSelect label={t("{0} reasoning", labelAgent(profileAgent))} value={profile.reasoning ?? ""} options={efforts} onChange={(reasoning) => updateAgentProfile(profileAgent, { reasoning: reasoning || null })} />
-                    </label>
+                    </label>}
                   </div>
                 );
               })}
+              {connections.accounts.filter(a => a.agent === "model_api").map(a =>
+                <div className="fixed-connection" key={a.id}><strong>{accountName(a)}</strong><span>{fixedModel(a) || t("Connection unavailable.")}</span></div>)}
+              {connections.text.map(profile =>
+                <div className="fixed-connection" key={profile.id}><strong>{profile.name}</strong><span>{profile.model} · {t("Text only")}</span></div>)}
             </div>
+            {connections.rotating.length > 1 && <>
             <label className="toggle">
               <input
                 type="checkbox"
@@ -4775,6 +4803,13 @@ function SettingsSheet(props: {
                 {t("Auto-switch accounts in new chats")}
               </span>
             </label>
+            {limit.auto_switch && <label className="field"><span>{t("Rotation strategy")}</span>
+              <ChoiceSelect label={t("Rotation strategy")} value={strategy ?? props.snapshot.defaultRotationStrategy ?? DEFAULT_ROTATION_STRATEGY}
+                options={[{ value: "weekly_balance", label: t("Balance limits") }, { value: "in_order", label: t("In order") }]}
+                onChange={value => setStrategy(value as RotationStrategy)} />
+            </label>}
+            </>}
+            {connections.rotating.length > 0 && <>
             <label className="toggle">
               <input
                 type="checkbox"
@@ -4788,7 +4823,8 @@ function SettingsSheet(props: {
               />
               <span>{t("Resume after reset")}</span>
             </label>
-            <label className="toggle">
+            <details className="service-settings"><summary>{t("Advanced")}</summary>
+            {visibleOrder.length > 1 && <label className="toggle">
               <input
                 type="checkbox"
                 checked={limit.switch_back}
@@ -4798,7 +4834,7 @@ function SettingsSheet(props: {
                 }
               />
               <span>{t("Return to preferred provider")}</span>
-            </label>
+            </label>}
             <label className="field">
               <span>{t("Retry interval (seconds)")}</span>
               <input
@@ -4813,63 +4849,20 @@ function SettingsSheet(props: {
                 }
               />
             </label>
-            <div className="field">
+            {visibleOrder.length > 1 && <div className="field">
               <span>{t("Provider order")}</span>
               <div className="fallback-order" aria-label={t("Provider order")}>
-                {normalizeAgentOrder(limit.agent_priority).map((agent, index) => (
-                  <div
-                    key={agent}
-                    className="fallback-order-row agent-order"
-                  >
-                    <span>
-                      {labelAgent(agent)}
-
-                    </span>
-                    <button
-                      type="button"
-                      title={t("Move up")}
-                      disabled={index === 0}
-                      onClick={() =>
-                        setLimit({
-                          ...limit,
-                          agent_priority: normalizeAgentOrder(
-                            moveItem(
-                              normalizeAgentOrder(limit.agent_priority),
-                              index,
-                              index - 1,
-                            ),
-                          ),
-                        })
-                      }
-                    >
-                      <Icon name="up" />
-                    </button>
-                    <button
-                      type="button"
-                      title={t("Move down")}
-                      disabled={
-                        index ===
-                        normalizeAgentOrder(limit.agent_priority).length - 1
-                      }
-                      onClick={() =>
-                        setLimit({
-                          ...limit,
-                          agent_priority: normalizeAgentOrder(
-                            moveItem(
-                              normalizeAgentOrder(limit.agent_priority),
-                              index,
-                              index + 1,
-                            ),
-                          ),
-                        })
-                      }
-                    >
-                      <Icon name="down" />
-                    </button>
+                {visibleOrder.map((agent, index) => (
+                  <div key={agent} className="fallback-order-row agent-order">
+                    <span>{labelAgent(agent)}</span>
+                    <button type="button" title={t("Move up")} disabled={index === 0} onClick={() => moveProvider(index, -1)}><Icon name="up" /></button>
+                    <button type="button" title={t("Move down")} disabled={index === visibleOrder.length - 1} onClick={() => moveProvider(index, 1)}><Icon name="down" /></button>
                   </div>
                 ))}
               </div>
-            </div>
+            </div>}
+            </details>
+            </>}
           </div>
 
           <div className="settings-group" data-settings-section="continuity" id="settings-panel-continuity" role="region" aria-labelledby="settings-nav-continuity" hidden={section !== "continuity"}>
@@ -5289,7 +5282,7 @@ function SettingsSheet(props: {
         </div>
 
         {saveError && <p className="inline-error" role="alert">{saveError}</p>}
-        {((section !== "agents" && section !== "accounts") || limit !== initialPolicy.current || defaultAgent !== defaults.agent || permission !== defaults.permission) && <footer>
+        {(section !== "accounts" || strategy || limit !== initialPolicy.current || defaultAgent !== defaults.agent || permission !== defaults.permission) && <footer>
           <button type="button" className="secondary-btn" disabled={saving} onClick={props.onClose}>{t("Cancel")}</button>
           <button
             type="button"
@@ -5299,6 +5292,7 @@ function SettingsSheet(props: {
               if (savingRef.current) return;
               savingRef.current = true; setSaving(true); setSaveError(null);
               try {
+                if (available && strategy) await request({ type: "setDefaultRotationStrategy", strategy });
                 if (props.snapshot.trusted && (defaultAgent !== defaults.agent || permission !== defaults.permission)) {
                   await request({ type: "setDefaults", agent: defaultAgent, permission });
                 }
@@ -5470,7 +5464,8 @@ export function modelOptions(
         : t("Custom"),
     });
   }
-  return out;
+  const favorites = new Set(snapshot?.favoriteModels?.[agent]);
+  return out.sort((a, b) => Number(favorites.has(b.value)) - Number(favorites.has(a.value)));
 }
 
 // Only shown when the installed CLI could not be queried at all; the live
@@ -5534,19 +5529,6 @@ function moveItem<T>(items: T[], from: number, to: number): T[] {
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item);
   return next;
-}
-
-function normalizeAgentOrder(value: readonly AgentKind[] | null | undefined): AgentKind[] {
-  const out: AgentKind[] = [];
-  for (const agent of value ?? []) {
-    if ((agent === "claude_code" || agent === "codex") && !out.includes(agent)) {
-      out.push(agent);
-    }
-  }
-  for (const agent of ["claude_code", "codex"] as const) {
-    if (!out.includes(agent)) out.push(agent);
-  }
-  return out;
 }
 
 export function reasoningOptions(

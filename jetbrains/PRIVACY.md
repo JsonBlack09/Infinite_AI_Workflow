@@ -29,19 +29,22 @@ sign-in or a separate local profile. Saved Claude setup tokens use the
 operating system credential vault. Keep secrets out of messages, attachments,
 repository files and tool output.
 
-Since 0.9.18, **Accounts → Model API** stores the
+An API agent profile under **Settings → Connections** stores the
 endpoint, protocol, model and key in the operating system credential vault.
 The host and model may appear in account settings. The service sends the
 request and a bounded task summary to the chosen endpoint during rotation.
-The summary can include code or filenames. With **Agent · Project files**
-enabled, the chosen provider also receives requested directory listings,
-file contents and command output. Its model can request file changes and host
-commands under the current chat permissions. Full access allows commands
-without confirmation. The local transcript can include file names and command
-arguments. Each API profile defaults to text access. **Remove account** removes
-its vault entry.
+The summary can include code or filenames. With **Project files** enabled, the chosen provider receives requested
+directory listings and file contents. **Run commands** can grant access to
+files independently and sends command output to the provider. Each API command
+requires confirmation, even with full access. The local transcript can include
+file names and command arguments. New API connections start in manual text mode.
+Removing the agent profile removes its vault entry. Returning to text only
+retains the original text connection and its key in Password Safe.
 
 ## When data leaves your computer
+
+- **Support the author.** Choosing this item in the chat menu opens the
+  Tribute page in your browser. Displaying the menu uses a bundled image.
 
 - **Connecting a provider.** Sign-in, discovery, model lists and quota
   checks can contact the provider or configured server, including before
@@ -73,7 +76,7 @@ data. The plugin publisher cannot remove copies held by another service.
 1. Stop running tasks and remove unwanted conversations in **Session Manager**.
    Review earlier parts of a task and any exported files separately.
 2. Use **Remove connection** to remove a saved text connection and its key.
-   In **Settings → Accounts**, use **Remove account** to remove a saved
+   In **Settings → Connections**, use **Remove account** to remove a saved
    agent profile. Existing conversations remain available. A shared system
    CLI sign-in remains signed in. Revoke access at the provider if needed.
 3. For a full local project reset, remove connections and profiles first,

@@ -21,14 +21,29 @@ Provider limits and charges still apply.
 
 ## Choose a connection
 
+Open **Settings → Connections
+→ Add connection**. **Connections** combines the account list and saved models.
+Chat and model settings show enabled connections only. Star a model to
+list it first. Choose a rotation strategy under **Models & limits** and
+open the account menu for the estimated next account. Expand **At limit**
+to see quota percentages and reset times. You can select an account again
+once its limit resets.
+
+In agent and model chats, **☰ → Support the author** opens
+[Tribute](https://web.tribute.tg/d/Xmp) in the browser. The menu icon
+is bundled with the extension.
+
+See the [local installation guide](listing/local.md#open-your-first-chat) and
+[screenshots](product/connections.md).
+
 | What you want to do | What to connect | How it works |
 | --- | --- | --- |
 | Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
-| Edit files with an API model | [Model API](#model-api-accounts) under **Settings → Accounts** | Choose a model with tool support and enable **Agent · Project files**. The provider receives file contents and command output. |
+| Edit files with an API model | [Model API](#model-api-accounts) under **Settings → Connections** | Choose a model with tool support and enable **Agent · Project files**. The provider receives file contents and command output. |
 | Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
-| Keep a coding task running across usage limits | Two or more accounts in **Settings → Accounts** | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
+| Keep a coding task running across usage limits | Two or more accounts in **Settings → Connections** | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
 
-Open **Settings → Providers** to get started. For a custom API, choose
+Open **Settings → Connections → Add connection** to get started. For a custom API, choose
 OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.
 Check the endpoint before entering a key. Provider charges may apply.
 
@@ -39,7 +54,7 @@ The next agent continues on the same files and reports the test results.*
 
 ## Continue a task after a usage limit
 
-Connect at least two accounts under **Settings → Accounts**.
+Connect at least two accounts under **Settings → Connections**.
 Enable **Auto-switch accounts** in the chat’s agent menu. At every usage
 limit, the extension automatically moves the task to the next available account.
 
@@ -159,10 +174,10 @@ assignment, progress, provider session identifiers, and transcript.
 
 ### Connecting models and agents
 
-Open **Settings → Providers** or **Cloud → New session**.
-To see which accounts are available for automatic rotation, open **Settings → Accounts**.
+Open **Settings → Connections → Add connection** or **Cloud → New session**.
+To see which accounts are available for automatic rotation, open **Settings → Connections**.
 
-- **Sign in with an account** includes Codex, Claude Code and three ACP
+- **Installed agent** includes Codex, Claude Code and three ACP
   agents. Install Google Antigravity, Mistral Vibe or Kimi Code, choose
   **Sign in** and follow the instructions in the VS Code terminal.
   Select **New chat** to work in a trusted local folder inside Infinite AI Workflow.
@@ -173,10 +188,10 @@ To see which accounts are available for automatic rotation, open **Settings → 
   window using your browser. If automatic registration fails, enter a public
   Hugging Face client ID under **Advanced**. **Find VS Code models** lists
   accessible models including GitHub Copilot.
-- **Local models** checks Ollama and LM Studio on ports 11434 and 1234.
+- **Local model** checks Ollama and LM Studio on ports 11434 and 1234.
   Choose **Other local server** to enter a different URL.
 
-Under **API**, pick a preset,
+Under **Cloud provider**, pick a preset,
 check the API domain, enter the key for that service and select or type a
 model ID. **Save and start chat** opens a new Infinite AI Workflow tab. **Custom API**
 supports OpenAI Chat Completions, Responses and Anthropic Messages.
@@ -247,7 +262,7 @@ With **Auto-switch accounts** enabled, each time an account reaches its
 usage limit the next available account automatically continues the same
 task. Rotation repeats until the task finishes or no account is available.
 
-Arrange accounts in **Settings → Accounts**. In the chat's agent menu, choose
+Arrange accounts in **Settings → Connections**. In the chat's agent menu, choose
 **Auto** for a provider or pick a specific starting account. With **Auto-switch
 accounts** on, Auto applies the chat's strategy to the first message. With
 switching off, Auto chooses the first available account for that provider and
@@ -267,9 +282,13 @@ disables rotation for that task.
 
 ### Model API accounts
 
-**Since 0.9.18.** Open **Settings → Accounts → Add account**
-and choose **Model API**. Add one profile per account. A connection saved
-under **Providers** remains a separate text chat unless you add a profile here.
+Under **Connections → … → Permissions**,
+set **Automatic rotation**, **Project files** and **Run commands** independently.
+New API connections default to manual text chat. Each API command needs
+confirmation even with full access.
+
+Open **Settings → Connections → Add connection → Custom API**.
+You can also select a preset under **Cloud provider**.
 
 1. Name the account and select the API format. Chat Completions, Responses and
    Messages append `/chat/completions`, `/responses` and `/messages` respectively.
@@ -278,23 +297,22 @@ under **Providers** remains a separate text chat unless you add a profile here.
    out of the URL. A server on localhost can use HTTP without a key.
 3. Enter the model ID and the API key. Check that you trust the destination
    with your messages and task summary. The provider may charge for requests.
-   Select **Add account**. The first request checks access to the model.
-4. Choose the account in the agent menu. To try automatic switching, enable
+   Save the connection and review **… → Permissions**. The first request checks access to the model.
+4. Enable **Automatic rotation** for eligible accounts and open a **New chat**. Enable
    **Auto-switch accounts** and choose **In order**. HTTP 429 marks this profile
    as limited. The service uses the retry time when supplied. Profiles without
    weekly readings rank behind measured accounts under **Balance limits**.
 
-**Project tools are optional.** Before saving, enable **Agent · Project files**
-only for a trusted provider and a model that supports function calls. Leave it
-off for text chat. Re-select it when replacing the connection. For coding tasks,
-pause text profiles in the rotation list. A summary can contain code, filenames
-and earlier messages. Raw attachments are excluded.
+**Project tools are optional.** Choose **Project files** only for a trusted
+provider and a model that supports function calls. Choose **Run commands**
+separately. Commands can access files directly. The next provider can receive
+a summary containing code, filenames and earlier messages. Rotation skips API
+profiles that lack the tools the task has used. Raw attachments are excluded.
 
 The provider receives file contents and command output when it uses tools.
 Read-only access permits directory listings and reading files. Workspace write
 also allows creating files and replacing a unique passage in a file the model
-has read. Commands require approval in that mode. With full access they can run
-on the host without a prompt, including outside the workspace. Review permissions
+has read. Each API command needs confirmation, even with full access. Review permissions
 before switching accounts. A new account can reread saved changes without
 replaying the previous provider's tool transcript.
 
@@ -372,7 +390,7 @@ would affect the estimate when the difference exceeds a minute. It is
 an indication of variability. The forecast stops at one week and excludes
 paid credits.
 
-Add the accounts you want to use in **Settings → Accounts**.
+Add the accounts you want to use in **Settings → Connections**.
 In the chat's account menu, expand **At limit** for the accounts waiting
 on quota, sorted by when they can work again.
 Infinite AI Workflow tracks limits separately. If every account is exhausted, it can
@@ -473,7 +491,7 @@ code --install-extension ./Infinite-AI-Workflow-<target>-<version>.vsix
 
 After installation, open the Infinite AI Workflow icon in the Activity Bar or run
 **Infinite AI Workflow: Open Chat** from the Command Palette. In **☰ → Open
-Settings → Providers**, connect a model or sign in to a project agent.
+Settings → Connections → Add connection**, connect a model or sign in to a project agent.
 For Codex and Claude Code, choose a working folder and access level before
 sending the first request.
 
@@ -635,7 +653,7 @@ scripts/             Build, packaging, and daemon lifecycle helpers
 ## Configuration
 
 Open **☰ → Open Settings** next to Autopilot. The dialog contains General,
-Accounts, Providers, and Models & limits. The Command Palette opens the same
+Connections, and Models & limits. The Command Palette opens the same
 dialog.
 
 English is the default. Click the globe beside the composer to open the

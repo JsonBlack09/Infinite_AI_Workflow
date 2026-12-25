@@ -47,7 +47,7 @@ async fn perform(
 #[tokio::test]
 async fn verifies_reads_and_preserves_concurrent_changes() {
     let (_dir, spec) = fixture(PermissionPolicy::WorkspaceWrite);
-    let mut work = Workspace::new(&spec).unwrap();
+    let mut work = Workspace::new(&spec, &full_access()).unwrap();
     let file = spec.worktree.join("a.txt");
     let edit = json!({"path":"a.txt","old_text":"one","new_text":"two"});
     std::fs::write(&file, "one").unwrap();
@@ -84,7 +84,7 @@ async fn verifies_reads_and_preserves_concurrent_changes() {
 #[tokio::test]
 async fn restrictions_apply_even_if_a_model_sends_hidden_tools() {
     let (dir, mut spec) = fixture(PermissionPolicy::ReadOnly);
-    let mut work = Workspace::new(&spec).unwrap();
+    let mut work = Workspace::new(&spec, &full_access()).unwrap();
     assert_eq!(work.names, ["list_directory", "read_file"]);
     assert!(perform(
         &mut work,
@@ -116,7 +116,7 @@ async fn restrictions_apply_even_if_a_model_sends_hidden_tools() {
     let policy = spec.policy.as_mut().unwrap();
     policy.denied_context_globs.push("*.private".into());
     policy.denied_tools.push("edit_file".into());
-    let work = Workspace::new(&spec).unwrap();
+    let work = Workspace::new(&spec, &full_access()).unwrap();
     assert!(work.path("file.private", true).is_err());
     assert!(!work.names.contains(&"run_command"));
     assert!(!work.names.contains(&"edit_file"));
@@ -128,7 +128,7 @@ async fn ask_denies_and_workspace_write_requires_command_approval() {
     spec.approver = Some(ApprovalResponder::new(|_| {
         Box::pin(async { ApprovalDecision::Deny })
     }));
-    let mut work = Workspace::new(&spec).unwrap();
+    let mut work = Workspace::new(&spec, &full_access()).unwrap();
     assert_eq!(
         perform(&mut work, &spec, "list_directory", json!({"path":"."}))
             .await
@@ -136,7 +136,7 @@ async fn ask_denies_and_workspace_write_requires_command_approval() {
         DENIED
     );
     spec.permission = PermissionPolicy::WorkspaceWrite;
-    let mut work = Workspace::new(&spec).unwrap();
+    let mut work = Workspace::new(&spec, &full_access()).unwrap();
     let cmd = json!({"command":["git","--version"]});
     assert_eq!(
         perform(&mut work, &spec, "run_command", cmd.clone())
@@ -160,4 +160,57 @@ async fn ask_denies_and_workspace_write_requires_command_approval() {
     .await
     .unwrap();
     assert!(!failed.0);
+}
+
+fn full_access() -> am_proto::ApiAccess {
+    am_proto::ApiAccess {
+        files: true,
+        commands: true,
+        rotation: true,
+    }
+}
+
+#[tokio::test]
+async fn api_permissions_filter_hidden_tools_and_require_command_approval() {
+    let (_dir, mut spec) = fixture(PermissionPolicy::Autonomous);
+    spec.approver = Some(ApprovalResponder::new(|_| {
+        Box::pin(async { ApprovalDecision::Deny })
+    }));
+    let cmd = json!({"command":["git","--version"]});
+    let mut files = Workspace::new(
+        &spec,
+        &am_proto::ApiAccess {
+            commands: false,
+            ..full_access()
+        },
+    )
+    .unwrap();
+    assert_eq!(files.names, ["list_directory", "read_file", "edit_file"]);
+    assert_eq!(
+        perform(&mut files, &spec, "run_command", cmd.clone())
+            .await
+            .unwrap_err(),
+        INVALID
+    );
+    let mut commands = Workspace::new(
+        &spec,
+        &am_proto::ApiAccess {
+            files: false,
+            ..full_access()
+        },
+    )
+    .unwrap();
+    assert_eq!(commands.names, ["run_command"]);
+    assert_eq!(
+        perform(&mut commands, &spec, "read_file", json!({"path":"x"}))
+            .await
+            .unwrap_err(),
+        INVALID
+    );
+    assert_eq!(
+        perform(&mut commands, &spec, "run_command", cmd)
+            .await
+            .unwrap_err(),
+        DENIED
+    );
 }

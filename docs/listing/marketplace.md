@@ -39,19 +39,32 @@ and review its changes in VS Code.
 | What you want to do | What to connect | How it works |
 | --- | --- | --- |
 | Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
+| Edit files with an API model | A compatible API connection with **Project files** enabled | Select a model with tool support. Allow commands separately if needed. |
 | Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
-| Keep a coding task running across usage limits | Two or more accounts in **Settings → Accounts** | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
+| Keep a coding task running across usage limits | Two or more accounts in **Settings → Connections** | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
 
-Open **Settings → Providers** to get started. For a custom API, choose
+**Settings → Connections** brings accounts and models together. Choose
+**Add connection** to sign in with an installed agent, pick a cloud provider,
+find a local model or enter a custom API. Star favorite models and check
+the next account in the rotation forecast. Only enabled connections appear
+in the chat menu. Pausing a connection keeps its credentials and history.
+
+Use **… → Permissions** on a compatible API connection to allow automatic
+rotation, project files and commands independently. You confirm each API
+command before it runs. The provider can receive file contents and command
+output. Existing connections keep their permissions after the update.
+Choose **☰ → Support the author** in chat to open the Tribute page.
+
+For a custom API, choose
 OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.
 Check the endpoint before entering a key. Provider charges may apply.
 
 ## Continue a task after a usage limit
 
-Connect at least two accounts in **Settings → Accounts**
+Connect at least two accounts in **Settings → Connections**
 and enable **Auto-switch accounts** in the chat’s agent menu. Each time an
 account hits a limit, the extension automatically moves the task to the next
-available account.
+available account. Rotation skips API profiles that cannot use the tools the task has already used.
 
 The next agent works on the same files in the same tab and gets a locally
 generated progress summary. If work never started, the full request is retried.
@@ -171,7 +184,7 @@ VS Code profile without sending a license check to a server.
    platform and open a trusted workspace. If upgrading from 0.7.x, disable the
    old extension and restart VS Code when your tasks finish.
 2. Open the Infinite AI Workflow icon in the Activity Bar or run **Infinite AI Workflow: Open Chat**.
-3. Choose **☰ → Open Settings → Providers**. Connect a text model or sign in
+3. Choose **☰ → Open Settings → Connections → Add connection**. Connect a text model or sign in
    to a local agent. Install only the CLI for the agent you plan to use.
 4. Choose **New chat** or **Save and start chat**. For a coding task, check
    the working folder and permissions before sending your request.

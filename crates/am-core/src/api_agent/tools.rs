@@ -59,7 +59,10 @@ pub(super) struct Workspace {
 }
 
 impl Workspace {
-    pub fn new(spec: &SessionSpec) -> std::result::Result<Self, Event> {
+    pub fn new(
+        spec: &SessionSpec,
+        access: &am_proto::ApiAccess,
+    ) -> std::result::Result<Self, Event> {
         let policy = spec.policy.as_ref();
         let mut builder = GlobSetBuilder::new();
         let bad_policy = || failure("Unsupported project file policy");
@@ -79,16 +82,20 @@ impl Workspace {
         let names = ["list_directory", "read_file", "edit_file", "run_command"]
             .into_iter()
             .filter(|name| {
+                let allowed = if *name == "run_command" {
+                    access.commands
+                } else {
+                    access.files
+                };
+                if !allowed {
+                    return false;
+                }
                 if spec.permission == PermissionPolicy::ReadOnly
                     && matches!(*name, "edit_file" | "run_command")
                 {
                     return false;
                 }
-                if *name == "run_command"
-                    && (!deny.is_empty()
-                        || (spec.permission != PermissionPolicy::Autonomous
-                            && spec.approver.is_none()))
-                {
+                if *name == "run_command" && (!deny.is_empty() || spec.approver.is_none()) {
                     return false;
                 }
                 policy.is_none_or(|p| {
@@ -297,9 +304,7 @@ impl Workspace {
             Action::EditFile { .. } => (ApprovalKind::FileChange, None),
             _ => (ApprovalKind::Tool, None),
         };
-        if spec.permission == PermissionPolicy::Ask
-            || (kind == ApprovalKind::Command && spec.permission != PermissionPolicy::Autonomous)
-        {
+        if spec.permission == PermissionPolicy::Ask || kind == ApprovalKind::Command {
             let decision = spec
                 .approver
                 .as_ref()

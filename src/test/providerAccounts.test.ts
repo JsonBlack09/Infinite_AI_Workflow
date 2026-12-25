@@ -618,3 +618,87 @@ test("the icon and the accounts page follow the refused accounts, even in a wind
   (globalThis as any).onCommand = undefined;
   provider.dispose();
 });
+
+test("opting a text connection into tools uses only its saved destination and scoped permissions", async () => {
+  const { WorkbenchController } = await bundle("src/node/workbenchController.ts", HOST_STUB);
+  const { rotationCounts } = await bundle("webview/src/accounts.tsx");
+  const saved = { id: "local-connection", name: "Team", protocol: "openai", endpoint: "https://team.example/v1", model: "test" };
+  const writes: any[] = [];
+  let policy: any = { accounts: [account], agent_priority: ["codex"], unknown_reset_retry_secs: 60 };
+  const api = {
+    getLimitPolicy: async () => policy,
+    setLimitPolicy: async (value: unknown) => { policy = value; },
+    setProviderAccountToken: async (id: string, value: string) => writes.push({ id, ...JSON.parse(value) }),
+    setApiAccess: async (id: string, value: any) => writes.push({ id, ...value }),
+  };
+  const host = new WorkbenchController({
+    subscriptions: [],
+    globalState: { get: (name: string) => name === "octoai.modelConnection." + saved.id ? saved : undefined },
+    secrets: { get: async (name: string) => name === "octoai.providerKey." + saved.id ? "demo-key" : undefined },
+  }, { onEvent: () => ({ dispose() {} }), getLocalClient: async () => api }, { appendLine() {} });
+  host.refreshProviderAccounts = async () => [];
+  const replies: any[] = [];
+  const invoke = (message: object) => host.handleMessage({ ...message, requestId: "test" }, (reply: any) => replies.push(reply));
+  const access = { rotation: false, files: true, commands: false };
+  const message = { type: "enableModelAccess", id: saved.id, endpoint: "https://wrong.example", access };
+  await invoke({ ...message, access: { ...access, rotation: "false" } });
+  await invoke({ ...message, id: "missing-id" });
+  await invoke({ ...message, access: { ...access, files: false } });
+  assert.equal(writes.length, 0);
+  await invoke(message);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].endpoint, saved.endpoint);
+  assert.equal(writes[0].key, "demo-key");
+  assert.deepEqual(writes[0].access, access);
+  assert.equal(rotationCounts([account, { ...account, ...policy.accounts[1], api_access: access }]).ready, 1);
+  await invoke({ type: "setApiAccess", accountId: writes[0].id, access: { ...access, rotation: true } });
+  assert.deepEqual(writes[1], { id: writes[0].id, ...access, rotation: true });
+  assert.doesNotMatch(JSON.stringify({ policy, replies }), /demo-key|team\.example/);
+  host.dispose();
+});
+
+test("connection visibility follows saved accounts, independent of detections and catalogs", async () => {
+  const { connectionList, chatRoute } = await bundle("webview/src/connections.ts");
+  const snapshot = {
+    defaults: { agent: "claude_code" }, agents: [{kind: "claude_code", authenticated: true}],
+    modelCatalog: [{agent: "claude_code"}], providerAccounts: [account, {...account, agent: "claude_code", id: "paused", enabled: false}],
+  };
+  const list = connectionList(snapshot);
+  assert.deepEqual(list.providers, ["codex"]);
+  assert.deepEqual(chatRoute(snapshot, list, null), { agent: "codex", account, ready: true, auto: false });
+  for (const id of ["removed", "paused"]) {
+    const thread = { preferred_agent: "claude_code", pinned_account_id: id };
+    assert.equal(chatRoute(snapshot, list, thread).ready, false);
+    assert.equal(chatRoute(snapshot, list, thread, "codex", account.id).account, account);
+  }
+  assert.equal(connectionList({ ...snapshot, providerAccounts: [] }).providers.length, 0);
+});
+
+test("only explicit selection starts manual profiles and text profiles never duplicate linked agents", async () => {
+  const { connectionList, chatRoute, fixedModel } = await bundle("webview/src/connections.ts");
+  const manual = { ...account, agent: "model_api", id: "linked-demo", email: null, detail: "host · example-model",
+    api_access: {rotation: false, files: true, commands: false} };
+  const snapshot = { defaults: {agent: "model_api"}, providerAccounts: [manual], modelConnections: [{id:"demo"}, {id:"text"}] };
+  const list = connectionList(snapshot);
+  assert.deepEqual(list.text, [{id:"text"}]);
+  assert.equal(chatRoute(snapshot, list, null).ready, false);
+  assert.equal(chatRoute(snapshot, list, null, "model_api", manual.id).ready, true);
+  assert.equal(fixedModel(manual), "example-model");
+  assert.deepEqual(connectionList({...snapshot, providerAccounts: [{...manual, enabled:false}]}).text, [{id:"text"}]);
+});
+
+test("Auto and forecast skip unavailable accounts and follow quota, order and tools", async () => {
+  const { connectionList, chatRoute, forecastRotation } = await bundle("webview/src/connections.ts");
+  const a = measured("a", 0, 40), b = measured("b", 0, 30), c = measured("c", 0, 20);
+  const api = { ...measured("api",0,10), agent:"model_api", api_access: {rotation:true, files:false, commands:true} };
+  const snapshot = {defaults: {agent:"codex"}, providerAccounts: [a, b, revoked, blocked, {...account, id:"limit", availability:"limited"}, c, api]};
+  const list = connectionList(snapshot);
+  assert.deepEqual(list.automatic.map((a: any) => a.id), ["a","b","c","api"]);
+  assert.equal(chatRoute(snapshot, list, null).auto, true);
+  const route = chatRoute(snapshot, list, null,"codex","a");
+  const order = (strategy: string, events: any[] = []) => forecastRotation(list, route, strategy,{events}).map((item:any) => item.id);
+  assert.deepEqual(order("in_order"), ["a","b","c"]);
+  assert.deepEqual(order("weekly_balance"), ["a","api","c"]);
+  assert.deepEqual(order("weekly_balance", [{kind:"file_changed"}]), ["a","c","b"]);
+  assert.deepEqual(order("weekly_balance", [{kind:"tool_use",text:"Command"}]), ["a","api","c"]);
+});

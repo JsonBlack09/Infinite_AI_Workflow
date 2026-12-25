@@ -6,7 +6,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import * as vscode from "vscode";
 import { isAccountProvider } from "../accountProviders";
-import { apiConnection } from "./modelApi";
+import { apiConnection, CONNECTION, SECRET } from "./modelApi";
+import { linkedAccountId, type ApiAccess, type ModelConnection, type ApiSettings } from "../modelChat";
 import { CLOUD_CONTINUITY_ENABLED, LAN_COLLABORATION_ENABLED, LOCAL_MODELS_ENABLED, DOCKER_SANDBOX_ENABLED } from "./featureFlags";
 import type { DaemonApi } from "./protocol";
 import { TranscriptCache } from "./transcriptCache";
@@ -107,6 +108,8 @@ type WebviewMessage = (
   | { type: "assignRepos"; threadId: string; repoIds: string[] }
   | { type: "loadDiff"; threadId: string }
   | { type: "reviewVisibility"; threadId: string; visible: boolean }
+  | { type: "setFavoriteModel"; agent: AgentKind; model: string; favorite: boolean }
+  | { type: "setDefaultRotationStrategy"; strategy: RotationStrategy }
   | { type: "setModelSelection"; agent: AgentKind; model: string; reasoning: string }
   | { type: "applyThreadChanges"; threadId: string }
   | { type: "deleteRepo"; repoId: string }
@@ -114,7 +117,9 @@ type WebviewMessage = (
   | { type: "setLimitPolicy"; policy: LimitPolicy; preserveAccounts?: boolean }
   | { type: "activateProviderAccount"; accountId: string }
   | { type: "addSystemProviderAccount"; agent: AgentKind }
-  | { type: "saveApiProfile"; accountId: string; settings: import("../modelChat").ApiSettings & { tools?: boolean }; replace: boolean }
+  | { type: "saveApiProfile"; accountId: string; settings: ApiSettings & { tools?: boolean }; replace: boolean; access?: ApiAccess }
+  | { type: "setApiAccess"; accountId: string; access: ApiAccess }
+  | { type: "enableModelAccess"; id: string; access: ApiAccess }
   | { type: "addProviderAccount"; account: import("./types").ProviderAccount }
   | { type: "updateProviderAccount"; accountId: string; patch: Partial<import("./types").ProviderAccount> }
   | { type: "reorderProviderAccounts"; orderedIds: string[] }
@@ -243,6 +248,13 @@ export interface ChatEditor {
   visible(): boolean;
   models?: WorkbenchSnapshot["modelSelections"];
   queue: Promise<void>;
+}
+
+function checkedAccess(value: ApiAccess): ApiAccess {
+  if (!value || typeof value.rotation !== "boolean" || typeof value.files !== "boolean" || typeof value.commands !== "boolean") {
+    throw new Error(t("Connection unavailable."));
+  }
+  return { rotation: value.rotation, files: value.files, commands: value.commands };
 }
 
 export class WorkbenchController implements vscode.Disposable {
@@ -452,6 +464,27 @@ export class WorkbenchController implements vscode.Disposable {
             throw new Error(t("Update the Infinite AI Workflow service to change account switching."));
           }
           await this.refresh();
+          return;
+        }
+        case "setFavoriteModel": {
+          if (!isAccountProvider(message.agent) || typeof message.model !== "string" || !message.model.trim()
+            || typeof message.favorite !== "boolean") throw new Error(t("Invalid model selection."));
+          const current = this.context.workspaceState.get<WorkbenchSnapshot["favoriteModels"]>("multiagent.favoriteModels") ?? {};
+          const models = new Set(current[message.agent] ?? []);
+          if (message.favorite) models.add(message.model);
+          else models.delete(message.model);
+          const favoriteModels = { ...current, [message.agent]: [...models] };
+          await this.context.workspaceState.update("multiagent.favoriteModels", favoriteModels);
+          if (this.lastSnapshot) this.lastSnapshot = { ...this.lastSnapshot, favoriteModels };
+          this.detectionUpdates.fire({ favoriteModels });
+          return;
+        }
+        case "setDefaultRotationStrategy": {
+          const defaultRotationStrategy = message.strategy;
+          if (defaultRotationStrategy !== "in_order" && defaultRotationStrategy !== "weekly_balance") throw new Error(t("Invalid chat defaults."));
+          await this.context.workspaceState.update("multiagent.defaultRotationStrategy", defaultRotationStrategy);
+          if (this.lastSnapshot) this.lastSnapshot = { ...this.lastSnapshot, defaultRotationStrategy };
+          this.detectionUpdates.fire({ defaultRotationStrategy });
           return;
         }
         case "setModelSelection": {
@@ -664,13 +697,39 @@ export class WorkbenchController implements vscode.Disposable {
           return;
         case "addSystemProviderAccount": {
           const id = await this.withLocalClient((client) => client.addSystemProviderAccount(message.agent));
-          await this.refreshProviderAccounts();
-          await this.startProviderAccountSignIn(id, reply);
+          const accounts = await this.refreshProviderAccounts();
+          if (!accounts.some(account => account.id === id && account.authenticated)) {
+            await this.startProviderAccountSignIn(id, reply);
+          }
           return;
         }
+        case "setApiAccess": {
+          this.assertTrusted();
+          const access = checkedAccess(message.access);
+          await this.withLocalClient(client => client.setApiAccess(message.accountId, access));
+          await this.refreshProviderAccounts();
+          return;
+        }
+        case "enableModelAccess":
         case "saveApiProfile": {
           this.assertTrusted();
-          const { accountId, settings, replace } = message;
+          const linked = message.type === "enableModelAccess";
+          const access = linked || message.access !== undefined ? checkedAccess(message.access!) : undefined;
+          const replace = !linked && message.replace;
+          const accountId = linked ? linkedAccountId(message.id) : message.accountId;
+          let settings: ApiSettings & { tools?: boolean };
+          if (linked) {
+            // A webview may request enrollment by ID only. Never accept a destination
+            // from it for credentials already held by the editor.
+            const saved = this.context.globalState.get<ModelConnection>(CONNECTION + message.id);
+            if (!saved || saved.id !== message.id || saved.oauth || saved.protocol === "vscode"
+                || !(access?.rotation || access?.files || access?.commands)) throw new Error(t("Connection unavailable."));
+            settings = { name: saved.name.slice(0, 80), protocol: saved.protocol, endpoint: saved.endpoint,
+              model: saved.model, key: await this.context.secrets.get(SECRET + saved.id) ?? "" };
+          } else {
+            if (accountId.startsWith("linked-")) throw new Error(t("Connection unavailable."));
+            settings = message.settings;
+          }
           const { name, endpoint, model, protocol, location } = apiConnection(settings, accountId);
           const key = settings.key.trim();
           if ((!key && location === "cloud") || /[^\x21-\x7e]/.test(key)) throw new Error(t("Enter an API key."));
@@ -692,7 +751,7 @@ export class WorkbenchController implements vscode.Disposable {
               }] }));
             }
             try {
-              await client.setProviderAccountToken(accountId, JSON.stringify({ endpoint, protocol, model, key, ...(settings.tools === true ? { tools: true } : {}) }));
+              await client.setProviderAccountToken(accountId, JSON.stringify({ endpoint, protocol, model, key, ...(access ? { access } : settings.tools === true ? { tools: true } : {}) }));
             } catch (error) {
               if (!replace) await client.deleteProviderAccount(accountId);
               throw error;
@@ -1250,6 +1309,8 @@ export class WorkbenchController implements vscode.Disposable {
         repos,
         agents,
         runDefaults,
+        favoriteModels: this.context.workspaceState?.get<WorkbenchSnapshot["favoriteModels"]>("multiagent.favoriteModels"),
+        defaultRotationStrategy: this.context.workspaceState?.get<RotationStrategy>("multiagent.defaultRotationStrategy"),
         modelSelections: this.context.workspaceState?.get<WorkbenchSnapshot["modelSelections"]>("multiagent.modelSelections"),
         modelCatalog,
         localModels,
@@ -1913,7 +1974,7 @@ export class WorkbenchController implements vscode.Disposable {
           .catch(() => { probeFailed = true; return this.detectionCache?.limitPolicy ?? null; }),
         client.providerAccountStatuses().then(async (providerAccounts) => {
           publish({ providerAccounts, accountState: "ready" }, true);
-          // Discovery may have registered a shared CLI sign-in while probing.
+          // Another window or an older service may have changed the pool during the probes.
           const limitPolicy = normalizeLimitPolicy(await client.getLimitPolicy());
           publish({ limitPolicy }, true);
           return providerAccounts;

@@ -26,16 +26,22 @@ Select **New session** to open a chat. Use the tool window actions for settings,
 refresh and license management.
 
 To set up automatic rotation, connect at least two accounts in the plugin’s
-**Settings → Accounts** and enable **Auto-switch accounts** in the agent menu.
+**Settings → Connections** and enable **Auto-switch accounts** in the agent menu.
 Choose **In order** to follow your list or **Balance limits** to prefer the
 account with the most weekly quota left. The next agent receives a progress
 summary and works on the same files. If all accounts reach their limits, the
 plugin can wait and resume your task automatically when a quota resets.
 
-Version 0.9.18 supports [Model API profiles](../docs/README.md#model-api-accounts)
-under **Accounts**. Enable **Agent · Project files** to grant a compatible model
-access to files and commands according to chat permissions. Leave it disabled
-for text replies. Review [what is sent to the provider](PRIVACY.md).
+**Settings → Connections** brings accounts and models together. Choose
+**Add connection** to sign in with an installed agent, pick a cloud provider,
+find a local model or enter a custom API. Star favorite models and check
+the next account in the rotation forecast. Only enabled connections appear
+in the chat menu. Pausing a connection keeps its credentials and history.
+
+For [Model API profiles](../docs/README.md#model-api-accounts) use
+**… → Permissions** to choose rotation, file access and commands separately.
+Every API command requires confirmation. The chat menu **☰ → Support the
+author** opens the donation page in your browser. Review [what is sent to the provider](PRIVACY.md).
 
 ## One task across multiple accounts
 
@@ -73,11 +79,10 @@ Providers that require the VS Code language model API are unavailable in this ho
 
 Each project has its own chat history, provider configuration, license
 declaration and daemon data under `infinite-ai-workflow` in the IDE configuration
-directory. Text connections under **Providers** use JetBrains Password Safe.
-**Model API** profiles under **Accounts** store the endpoint, model, protocol
+directory. Text connections use JetBrains Password Safe.
+**Model API** profiles store the endpoint, model, protocol
 and key together in the operating system credential vault. Profiles and
-history are separate from VS Code. Installed system CLIs may still discover existing
-sign-ins. The [license](../LICENSE) applies to both editions.
+history are separate from VS Code. Add a system CLI sign-in explicitly under **Installed agent**. The [license](../LICENSE) applies to both editions.
 
 Read the [privacy policy](PRIVACY.md) before connecting accounts. A switch
 can send the original request, attachments and a progress summary to a

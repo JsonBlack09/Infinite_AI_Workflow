@@ -40,12 +40,24 @@
   color: var(--vscode-foreground);
 }
 .action-menu.extension-menu {
-  width: min(238px, calc(100vw - 24px));
+  width: min(294px, calc(100vw - 24px));
   min-width: 0;
   transform-origin: var(--radix-dropdown-menu-content-transform-origin);
 }
-.extension-menu .action-menu-item { cursor: pointer; }
+.extension-menu .action-menu-item { min-height: 32px; font-size: 13px; cursor: pointer; }
 .extension-menu .action-menu-item[data-highlighted] > svg { color: inherit; }
+.extension-menu .support-author {
+  padding: 4px 5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.extension-menu .support-author::before {
+  content: "";
+  flex: 0 0 32px;
+  height: 32px;
+  margin-inline-start: -2px;
+  background: url("./support-octopus.webp?inline") center / contain no-repeat;
+}
 .pilot-group, .pilot-controls, .pilot-activity {
   display: inline-flex;
   align-items: center;

@@ -187,6 +187,10 @@ pub enum DaemonRequest {
     ProviderAccountToolingLaunch {
         account_id: String,
     },
+    SetApiAccess {
+        account_id: String,
+        access: am_proto::ApiAccess,
+    },
     SetProviderAccountToken {
         account_id: String,
         token: String,

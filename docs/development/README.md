@@ -11,7 +11,8 @@
 | Навигация, правила, журналы | `python scripts/check_docs.py` |
 | Расширение и веб-интерфейс | `npm test`, затем `npm run build` |
 | Справка по манифесту | `npm run compile`, затем `node scripts/docs-reference.mjs --check` |
-| Выбор модели и индикатор | После сборки интерфейса и установки зависимостей сайта запусти `npm run test:model-controls` и `npm run test:loader` |
+| Выбор модели и индикатор | После сборки интерфейса и установки зависимостей сайта запусти `npm run test:model-controls`, `node scripts/check-connections.mjs` и `npm run test:loader` |
+| Меню ☰ и лимиты | `node scripts/check-connections.mjs` проверяет значок, выбор ссылки, закрытие без перехода и читаемость недоступных аккаунтов |
 | Локальная служба Rust | `cargo test --workspace`. После копирования бинарного файла и сборки клиента запусти `node scripts/smoke-daemon.mjs` |
 | Ротация профилей API | После `npm run compile` и `cargo build -p am-daemon` задай `AM_DAEMON_BINARY` равным пути к собранной службе и запусти `node scripts/smoke-daemon.mjs --api-rotation`. Нужен доступ к системному хранилищу учётных данных |
 | Хост JetBrains | Сборка и `npm run jetbrains:smoke` по [инструкции](../../jetbrains/README.md#build-and-test). Для новой сборки каталога с профилями API запусти `npm run jetbrains:smoke -- --marketplace --api-rotation` |

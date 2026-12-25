@@ -38,6 +38,7 @@ const REOPEN_PERIOD_MS = 10 * 60_000;
 
 type ChatOptions = {
   initialAgent?: AgentKind;
+  initialAccountId?: string;
   column?: vscode.ViewColumn;
   preserveFocus?: boolean;
   review?: boolean;
@@ -47,6 +48,7 @@ type ChatOptions = {
 type View = {
   loginAttempt?: string;
   initialAgent?: ChatOptions["initialAgent"];
+  initialAccountId?: string;
   webview: vscode.Webview;
   /** The view in a side bar or the panel area, `null` for the editor tab. */
   viewId: string | null;
@@ -219,6 +221,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     view.reviewRequested = options.review;
     view.initialRepoIds = options.initialRepoIds;
     view.initialAgent = options.initialAgent;
+    view.initialAccountId = options.initialAccountId;
     const thread = this.controller.currentSnapshot?.threads.find(t => t.id === threadId);
     view.followContinuation = follow ?? (!threadId || (!!thread && thread.handoff_state !== "continued"));
     view.editor = { threadId, transcript: new TranscriptCache(), details: null, visible: view.isVisible, queue: Promise.resolve() };
@@ -363,6 +366,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     this.post(view, { type: "snapshot", snapshot: {
       ...snapshot, selectedThreadId: threadId, details, modelSelections: editor.models,
       defaultRepoIds, explicitFolderChoice: !!initial, hiddenRepoIds, initialAgent: threadId ? undefined : view.initialAgent,
+      initialAccountId: threadId ? undefined : view.initialAccountId,
     } });
     if (view.reviewRequested) this.requestReview(view);
   }
@@ -429,7 +433,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
   private async reopen(view: View): Promise<void> {
     const column = view.panel?.viewColumn;
     const threadId = view.editor?.threadId ?? null;
-    const options = { column, preserveFocus: true, initialRepoIds: view.initialRepoIds, initialAgent: view.initialAgent };
+    const options = { column, preserveFocus: true, initialRepoIds: view.initialRepoIds, initialAgent: view.initialAgent, initialAccountId: view.initialAccountId };
     this.removeView(view);
     // At the restart limit the user may dismiss the warning. A subsequent
     // Open Panel command must create a working tab instead of revealing this one.
@@ -631,7 +635,8 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
         if (message?.type === "newSession" || message?.type === "selectThread") {
           const initialAgent = message.type === "newSession" && isAccountProvider(message.agent)
             ? message.agent : undefined;
-          this.openChat(message.type === "newSession" ? null : message.threadId, { review: message.review, initialAgent });
+          const initialAccountId = initialAgent && typeof message.accountId === "string" ? message.accountId : undefined;
+          this.openChat(message.type === "newSession" ? null : message.threadId, { review: message.review, initialAgent, initialAccountId });
           return;
         }
         if (modelActions.has(message?.type) || (isModelChat(message?.threadId) &&

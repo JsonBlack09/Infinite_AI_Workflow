@@ -6,7 +6,7 @@ Each time an account reaches its limit, Infinite AI Workflow automatically picks
 
 ### Set up rotation
 
-1. In the plugin's **Settings → Accounts**, connect at least two eligible accounts. Use only accounts and providers authorized for your project.
+1. In the plugin's **Settings → Connections**, connect at least two eligible accounts. Use only accounts and providers authorized for your project.
 2. In the chat's agent menu, enable **Auto-switch accounts**.
 3. Choose **In order** to follow your list or **Balance limits** to prefer the highest percentage of weekly quota remaining.
 4. Leave the budget unlimited or set a token budget. A percentage of one account's weekly quota pins the task to that account.
@@ -24,3 +24,7 @@ Expand the task in **Session Manager** to read earlier conversations. In this ex
 ![Account and usage with example five-hour and weekly quotas](https://raw.githubusercontent.com/JsonBlack09/Infinite_AI_Workflow/main/media/jetbrains-account-quota.png)
 
 Open **Account & usage** to see the current account and reset times. Here the forecast estimates 1 h 30 min on this account and 14 h 48 min with rotation. The estimate changes with usage. If all eligible accounts reach their limits, the plugin can wait and resume when a quota resets. Provider limits, terms and fees still apply.
+
+### Compatibility when switching
+
+Open **Connections → … → Permissions** to choose which API accounts participate. The forecast shows a possible next account. At the limit, the service checks availability and skips API profiles that lack tools the task has used. Each API command requires confirmation.

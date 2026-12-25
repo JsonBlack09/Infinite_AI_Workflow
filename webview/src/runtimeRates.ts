@@ -88,7 +88,7 @@ export function preparePool(accounts: ProviderAccountStatus[], current: Provider
   const ordered = rotate ? [...accounts.slice(start), ...accounts.slice(0, start)] : [current];
   let partial = false;
   const eligible = ordered.flatMap(account => {
-    if (account.agent !== current.agent || !account.enabled || !account.installed
+    if ((account.id !== current.id && account.api_access?.rotation === false) || account.agent !== current.agent || !account.enabled || !account.installed
       || !account.authenticated || account.problem) return [];
     const identity = account.email?.trim().toLowerCase() || account.id;
     if (seen.has(identity)) return [];

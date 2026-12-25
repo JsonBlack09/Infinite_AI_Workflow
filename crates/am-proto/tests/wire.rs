@@ -224,6 +224,7 @@ fn app_event_is_tagged_with_type_and_data() {
 fn account_status_carries_its_problem_and_its_limits() {
     let reset = now() + chrono::Duration::hours(2);
     let status = ProviderAccountStatus {
+        api_access: None,
         account: ProviderAccount {
             id: "codex-1".into(),
             label: "Work".into(),

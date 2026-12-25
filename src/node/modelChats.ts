@@ -6,13 +6,11 @@ import { browserHosts, browserLogin, registerHuggingFace, refreshLogin, type Cre
 import { codingProgram } from "./acpClient";
 import { CodingChat, type StoredChat as Chat, type PilotChange } from "./codingChat";
 import type { AgentThread, AgentThreadEvent, ThreadDetails, WorkbenchSnapshot } from "./types";
-import { apiConnection, complete, listModels, type ChatLine } from "./modelApi";
+import { apiConnection, CONNECTION, SECRET, complete, listModels, type ChatLine } from "./modelApi";
 import { claudeBinary, readClaude } from "./claudeSessions";
 import { exportChat } from "./chatExport";
 
-const CONNECTION = "octoai.modelConnection.";
 const CHAT = "octoai.chat.";
-const SECRET = "octoai.providerKey.";
 export const isModelChat = (id?: string | null) => typeof id === "string" && /^(?:model:|claude-cloud:)/.test(id);
 
 type Frame = ModelAction | PilotChange | { type: "renameThread" | "deleteThread" | "stopThread" | "exportChat"; threadId: string; title?: string };

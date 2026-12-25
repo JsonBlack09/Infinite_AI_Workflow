@@ -1,6 +1,9 @@
 import { t } from "../i18n";
 import type { ApiSettings, ModelConnection } from "../modelChat";
 
+export const CONNECTION = "octoai.modelConnection.";
+export const SECRET = "octoai.providerKey.";
+
 export type ChatLine = { role: "user" | "assistant"; content: string };
 
 export function validateEndpoint(raw: string) {

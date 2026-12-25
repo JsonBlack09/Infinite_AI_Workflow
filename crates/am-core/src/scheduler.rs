@@ -444,7 +444,7 @@ impl AppCore {
                 .await?
                 .into_iter()
                 .find(|status| {
-                    status.account.enabled
+                    status.in_rotation()
                         && status.authenticated
                         && status.availability != AvailabilityState::Limited
                 })
@@ -482,7 +482,7 @@ impl AppCore {
                 .await?
                 .into_iter()
                 .any(|status| {
-                    status.account.enabled
+                    status.in_rotation()
                         && status.authenticated
                         && status.availability != AvailabilityState::Limited
                 }));
@@ -978,6 +978,7 @@ fn thread_resume_account<'a>(
             && s.availability != AvailabilityState::Limited
             && match thread.pinned_account_id.as_deref() {
                 Some(id) => s.account.id == id,
+                None if !s.in_rotation() => false,
                 None if thread.rotate_accounts.is_none()
                     && policy.auto_switch
                     && policy.resume_with_earliest =>
@@ -1208,6 +1209,7 @@ mod tests {
         let mut waiting = thread(AgentKind::ClaudeCode);
         waiting.provider_account_id = Some("original".into());
         let account = |id: &str, agent, availability| am_proto::ProviderAccountStatus {
+            api_access: None,
             account: am_proto::ProviderAccount {
                 id: id.into(),
                 label: id.into(),

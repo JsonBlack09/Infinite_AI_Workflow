@@ -67,10 +67,12 @@ impl AppCore {
             return None;
         }
         let chat = scope.thread_id.clone().zip(scope.session_id.clone());
-        let interactive = matches!(
-            permission,
-            PermissionPolicy::Ask | PermissionPolicy::WorkspaceWrite
-        );
+        let interactive = (agent == AgentKind::ModelApi
+            && permission == PermissionPolicy::Autonomous)
+            || matches!(
+                permission,
+                PermissionPolicy::Ask | PermissionPolicy::WorkspaceWrite
+            );
         if !interactive && chat.is_none() {
             return None;
         }

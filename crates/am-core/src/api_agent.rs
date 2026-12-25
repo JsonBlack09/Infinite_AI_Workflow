@@ -10,7 +10,7 @@ use am_agents::{
 use am_proto::{AccountProblemKind, AgentKind};
 use async_trait::async_trait;
 use reqwest::{Client, Url};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -22,7 +22,7 @@ struct Reply {
     calls: Vec<wire::Call>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum Protocol {
     Openai,
@@ -30,7 +30,7 @@ enum Protocol {
     Anthropic,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Profile {
     endpoint: String,
@@ -39,6 +39,8 @@ pub(crate) struct Profile {
     key: String,
     #[serde(default)]
     tools: bool,
+    #[serde(default)]
+    access: Option<am_proto::ApiAccess>,
 }
 
 #[cfg(test)]
@@ -74,6 +76,16 @@ pub(crate) fn store(id: &str, data: &str) -> Result<(), CoreError> {
     }
     #[cfg(not(test))]
     entry(id)?.set_password(data).map_err(|_| vault_error())
+}
+
+pub(crate) fn set_access(id: &str, access: am_proto::ApiAccess) -> Result<(), CoreError> {
+    let mut profile = load(id)?;
+    profile.tools = false;
+    profile.access = Some(access);
+    store(
+        id,
+        &serde_json::to_string(&profile).map_err(|_| vault_error())?,
+    )
 }
 
 pub(crate) fn remove(id: &str) -> Result<(), CoreError> {
@@ -121,6 +133,15 @@ impl Profile {
         Ok(profile)
     }
 
+    pub(crate) fn access(&self) -> am_proto::ApiAccess {
+        // Pre-0.9.19 API accounts were in the pool and had a single tool grant.
+        self.access.clone().unwrap_or(am_proto::ApiAccess {
+            rotation: true,
+            files: self.tools,
+            commands: self.tools,
+        })
+    }
+
     pub(crate) fn description(&self) -> String {
         let url = Url::parse(&self.endpoint).expect("validated endpoint");
         format!("{} · {}", url.host_str().unwrap_or_default(), self.model)
@@ -138,9 +159,9 @@ impl Profile {
         prompt: &str,
         tx: &mpsc::Sender<Event>,
     ) -> Result<(), Event> {
-        let mut workspace = self
-            .tools
-            .then(|| tools::Workspace::new(spec))
+        let access = self.access();
+        let mut workspace = (access.files || access.commands)
+            .then(|| tools::Workspace::new(spec, &access))
             .transpose()?;
         let definitions = workspace
             .as_ref()

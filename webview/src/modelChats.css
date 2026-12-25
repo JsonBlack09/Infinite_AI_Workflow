@@ -70,37 +70,6 @@
 .chat-list .session-copy > small { display: block; }
 .model-composer-controls .extension-menu { flex-shrink: 0; }
 
-.sheet.settings-sheet:has(.model-connections) {
-  height: min(810px, calc(100dvh - 32px));
-  max-height: calc(100dvh - 32px);
-}
-.provider-tabs {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr minmax(44px, .6fr);
-  gap: 3px;
-  padding: 3px;
-  border-radius: 8px;
-  background: var(--am-surface-2);
-}
-.provider-tabs button {
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.35;
-  white-space: normal;
-  background: transparent;
-  color: var(--am-muted);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 7px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.provider-tabs button[aria-pressed=true] {
-  background: var(--vscode-editor-background);
-  color: var(--vscode-foreground);
-  border-color: var(--am-border);
-  font-weight: 600;
-}
 .provider-rows, .provider-server {
   display: grid;
   gap: 0;
@@ -126,7 +95,6 @@
 .provider-advanced { font-size: 12px; color: var(--am-muted); }
 .provider-advanced > summary { cursor:pointer; padding-block: 5px; }
 .provider-advanced p { margin-bottom: 6px; }
-.model-connections[data-account-tab="false"] + .provider-checks { display: none; }
 .login-progress { padding-block: 10px; }
 .agent-folder, .agent-activity {
   color: var(--am-muted);

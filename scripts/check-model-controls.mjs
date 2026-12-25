@@ -10,6 +10,7 @@ const bundle = await build({
     import { useState } from "react";
     import { createRoot } from "react-dom/client";
     import { setLanguage } from "./src/i18n";
+    import { configureTransport } from "./webview/src/bridge";
     import { ModelControls } from "./webview/src/modelControls";
     setLanguage("ru");
     const reasoning = ["low", "medium", "high"];
@@ -22,14 +23,21 @@ const bundle = await build({
       { agent: "codex", default_model: "gpt", models: [{ id: "gpt", label: "GPT", reasoning }] },
     ] };
     function Fixture() {
-      const [agent, setAgent] = useState("claude_code");
+      const agent = "claude_code";
+      const [favorites, setFavorites] = useState([]);
+      configureTransport(action => {
+        if (action.type === "setFavoriteModel") {
+          setFavorites(action.favorite ? [action.model] : []);
+          window.postMessage({type: "operationResult", requestId: action.requestId}, "*");
+        }
+      });
       const [model, setModel] = useState("");
       const [level, setLevel] = useState("");
       const options = snapshot.modelCatalog.find(c => c.agent === agent).models
         .map(m => ({ value: m.id, label: m.label, source: "catalog" }));
-      return <ModelControls snapshot={snapshot} agent={agent} options={options}
+      return <ModelControls snapshot={{...snapshot, favoriteModels: {[agent]: favorites}}} agent={agent} options={options}
         model={model} reasoning={level} onModel={setModel} onReasoning={setLevel}
-        onAgent={next => { setAgent(next); setModel(""); setLevel(""); }} />;
+        onNotice={message => {throw Error(message)}} />;
     }
     createRoot(document.querySelector("#fixture")).render(<Fixture/>);`,
     resolveDir: process.cwd(), loader: "tsx" },
@@ -71,16 +79,17 @@ try {
   await closed();
   assert.equal(await trigger.textContent(), "Fixed");
 
-  // Switching away from a provider with a default must never show an orphaned effort.
-  for (const name of ["Codex", "Claude Code"]) {
-    if (name === "Codex") await trigger.click();
-    await page.locator(".model-provider-button").click();
-    await page.getByRole("menuitemradio", { name }).click();
-    if (name === "Codex") await slider.waitFor();
-  }
-  await list.waitFor();
-  assert.equal(await trigger.textContent(), "Выбрать модель");
-  console.log("Model picker passed: first click, Escape, selection, effort, fixed model and provider defaults.");
+  await trigger.click();
+  await page.locator(".model-summary-choice").click();
+  assert.equal(await page.locator(".model-provider-button").count(), 0);
+  const favorite = page.getByRole("button", { name: "Избранное · Fixed" });
+  await favorite.click();
+  await page.waitForSelector('.model-star[aria-pressed=true]');
+  assert.equal(await page.getByRole("menuitemradio").first().innerText(), "Fixed");
+  await favorite.click();
+  await page.waitForSelector('.model-star[aria-pressed=true]', { state: "hidden" });
+  assert.equal(await page.getByRole("menuitemradio").first().innerText(), "Claude Sonnet 4.6");
+  console.log("Model picker passed: first click, Escape, selection, effort, fixed model and favorites.");
 } finally {
   await browser.close();
 }

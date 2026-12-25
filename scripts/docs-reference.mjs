@@ -43,7 +43,9 @@ for (const agent of Object.values(codingProviders)) {
   rows.push("| [" + agent.name + "](" + agent.install + ") | " + code(agent.command) + " |");
 }
 rows.push("", "## API presets", "",
-  "The [catalog](../src/providerCatalog.ts) contains **" + providerCatalog.length + " presets**. Search by name or domain in **Settings → Providers → API**. Verify the destination before entering a key.",
+  "The [catalog](../src/providerCatalog.ts) contains **" + providerCatalog.length + " presets**. Search by name or domain and verify the destination before entering a key.",
+  "",
+  "- Open **Settings → Connections → Add connection → Cloud provider**.",
   "",
   "The count is the number of bundled model suggestions for that endpoint. Zero means you may need to enter an ID manually. Availability, billing and live model lists depend on the provider and your account. Custom API connections can also use the Responses protocol.",
   "", "| Provider | API base URL | Protocol | Model suggestions |", "| --- | --- | --- | ---: |");

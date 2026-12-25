@@ -13,7 +13,7 @@ Choose from 300+ API presets or connect your own compatible endpoint.
 [paid license](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml)
 before use. Donations do not buy a license.
 
-If Infinite AI Workflow saves you time, consider donating via Tribute.
+To donate via Tribute, choose **☰ → Support the author** in chat.
 Found a bug? Tell us how to reproduce it.
 
 **[💜 Donate via Tribute][donate]** · **[🐛 Report a bug][bug]** · **[💡 Suggest a feature][feature]**
@@ -35,7 +35,7 @@ You can change or clear your choice there. The extension stores it in your
 VS Code profile without sending a license check to a server.
 
 1. Open a trusted workspace and select the Infinite AI Workflow icon in the Activity Bar.
-2. Open **☰ → Open Settings → Providers** and choose a connection below.
+2. Open **☰ → Open Settings → Connections → Add connection** and choose a connection below.
 3. Select **New chat** or **Save and start chat**.
 
 Ask a model to explain a code snippet, or give a coding agent a project folder
@@ -44,10 +44,11 @@ and review its changes in VS Code.
 | What you want to do | What to connect | How it works |
 | --- | --- | --- |
 | Ask questions or discuss code you paste | Ollama, LM Studio, a VS Code model such as GitHub Copilot, OpenRouter, Hugging Face or a compatible API | Text chat with local history. The model receives the conversation and has no project file or command tools. |
+| Edit project files with an API model | A compatible API connection with **Project files** enabled | Choose a model with tool support. Allow commands separately if needed. You confirm each command before it runs. |
 | Work on files with an ACP agent | Google Antigravity, Mistral Vibe or Kimi Code | Install the local program and sign in. The agent controls file and command access. Handle questions, permissions and Autopilot in the chat. |
-| Keep a coding task running across usage limits | Two or more accounts in **Settings → Accounts** | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
+| Keep a coding task running across usage limits | Two or more accounts in **Settings → Connections** | Enable automatic account rotation. At each limit, the next available account continues the same task. You can queue requests and review changes in the same tab. |
 
-Open **Settings → Providers** to get started. For a custom API, choose
+Open **Settings → Connections → Add connection** to get started. For a custom API, choose
 OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.
 Check the endpoint before entering a key. Provider charges may apply.
 
@@ -56,14 +57,34 @@ to pick a working folder. Empty folders work without Git. With write access
 to one folder, the agent edits that folder directly. Review Git changes
 with `/diff`.
 
-**Local** and **Cloud** switch the chat list. Use **Cloud → New session**
-or **Settings → Providers**. Under **Sign in with an account**, connect
-Google Antigravity, Mistral Vibe or Kimi Code through their installed
-ACP programs. Use OpenRouter, Hugging Face or an available VS Code model
-for a text chat. **Local models** finds Ollama and LM Studio.
-Under **API**, review the endpoint before entering its key.
-Keys stay in VS Code SecretStorage. API chats are saved locally and have
-no access to files or commands. Localhost connections appear in **Local**.
+Choose **Installed agent** for a CLI or ACP program, **Cloud provider**
+for the catalog, browser sign-in and VS Code models, **Local model** for
+Ollama and LM Studio or **Custom API** for another endpoint. Check the
+domain before entering a key. New API connections start in manual text mode.
+
+Open **… → Permissions** on a compatible connection to enable rotation, project
+files or individually confirmed commands. The provider can receive the task
+summary, file contents and command output. Commands can access files directly.
+VS Code stores text chat keys in SecretStorage. Agent credentials use the
+system vault. Adding agent features to a text connection keeps its original
+chats and key. Start a **New chat** from the connection's **…** menu to use
+the new permissions. To remove the agent profile and keep the original
+connection, choose **… → Return to text only**.
+
+Only enabled connections appear in the chat menu. Add an existing CLI
+sign-in explicitly under **Installed agent**. Choose **Pause** to hide a
+profile while keeping its credentials and history. Choose **Resume** to
+restore it. A saved text connection opens its own chat.
+
+Use the star beside a model to keep it at the top of its provider's list.
+Favorites and the default **Rotation strategy** in **Models & limits** are
+saved for the current VS Code workspace. An existing chat keeps its strategy.
+
+Upgrading from 0.9.18 keeps text connections in manual mode. Existing
+Model API accounts retain their rotation settings. The old **Agent · Project
+files** option sets the initial state of both file and command access.
+You can change each permission independently.
+
 With a compatible signed-in Claude Code extension, refresh its cloud history
 to read available conversations inside Infinite AI Workflow.
 
@@ -105,7 +126,7 @@ also copy the full path, show the file in its folder or open HTML in the browser
 
 **Account & usage** shows the selected chat's account. Below the account name, the
 bars show the remaining five-hour and weekly quotas and their reset times
-when reported. Choose **All accounts** to compare and manage accounts.
+when reported. Choose **Connections** to compare and manage accounts.
 The forecast shows time until a quota pause and the expected wait.
 Expand it for the next stretch of work, local times, active chats
 and consumption rates. The forecast updates when new
@@ -133,10 +154,14 @@ VS Code workspace. **Ungroup sessions** removes the group and keeps its chats.
 
 ## Choose how a task continues
 
-Connect at least two accounts in **Settings → Accounts**.
+Connect at least two accounts in **Settings → Connections**.
 Enable **Auto-switch accounts** to continue the task automatically each time
 an account reaches its limit. In the chat's agent menu, select
-**Auto** for a provider, or pick a specific starting account.
+a specific starting account. **Auto** appears for a provider with multiple
+available accounts in rotation. **Rotation forecast** estimates which account
+will take over. Live limits and recent failures can change the choice.
+Automatic handoffs skip API profiles without access to files or commands
+already used by the current request.
 With **Auto-switch accounts** off, Auto picks the first available account
 for that provider and stays with it. With switching on, Auto uses the
 selected strategy from the first message.

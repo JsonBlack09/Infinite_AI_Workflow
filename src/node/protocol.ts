@@ -102,6 +102,7 @@ export interface DaemonApi {
   refreshAccountLimits(maxAgeSecs: number): Promise<void>;
   providerAccountAuthLaunch(accountId: string): Promise<ProviderAccountAuthLaunch>;
   providerAccountToolingLaunch(accountId: string): Promise<ProviderAccountAuthLaunch>;
+  setApiAccess(accountId: string, access: import("../modelChat").ApiAccess): Promise<void>;
   setProviderAccountToken(accountId: string, token: string): Promise<void>;
   deleteProviderAccount(accountId: string): Promise<void>;
   activateProviderAccount(accountId: string): Promise<void>;

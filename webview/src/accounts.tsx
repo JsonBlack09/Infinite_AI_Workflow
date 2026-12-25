@@ -1,3 +1,9 @@
+import { accountState, uniqueAccountChoices, connectionList, isAvailable, forecastRotation, weeklyLeft, fixedModel, type ChatRoute } from "./connections";
+export { accountState, uniqueAccountChoices } from "./connections";
+import { providerCatalog } from "../../src/providerCatalog";
+import { ModelConnections, type ConnectionMethod } from "./ModelChats";
+import { ConnectionAccess, needsAgent, textOnly, accessSummary } from "./ConnectionAccess";
+import { linkedAccountId, type ModelConnection, type ApiAccess } from "../../src/modelChat";
 import { accountProviders, providerKinds } from "../../src/accountProviders";
 import { t } from "../../src/i18n";
 import { useEffect, useRef, useState } from "react";
@@ -18,22 +24,13 @@ export const planName = (plan?: string | null) => {
   return PLAN_NAMES[value.toLowerCase().replace(/[ _-]/g, "")] ?? value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 };
 export const accountName = (account: ProviderAccountStatus) => account.email || account.label || t("{0} sign-in", providerName(account.agent));
-export function accountState(account: ProviderAccountStatus, now = Date.now()) {
-  if (!account.installed) return "missing";
-  if (!account.enabled) return "paused";
-  if (account.problem?.kind === "sign_in") return "revoked";
-  if (!account.authenticated) return "signed-out";
-  if (account.problem) return "blocked";
-  if (limitedUntil(account, now) != null) return "limited";
-  return account.active ? "active" : "ready";
-}
 export function accountStateLabel(account: ProviderAccountStatus) {
   const state = accountState(account);
   return ({ missing: t("CLI not installed"), paused: t("Paused"), revoked: t("Sign-in revoked"), "signed-out": t("Signed out"), blocked: t("Refused by the provider"), limited: t("At usage limit"), active: t("Active"), ready: t("Ready") })[state];
 }
 const withPlan = (text: string, account: ProviderAccountStatus) => [text, planName(account.plan)].filter(Boolean).join(", ");
 export function activeAccount(snapshot: WorkbenchSnapshot | null, agent: AgentKind) {
-  return snapshot?.providerAccounts.find((account) => account.agent === agent && account.active);
+  return snapshot?.providerAccounts.find((account) => account.agent === agent && account.enabled && account.active);
 }
 /** The limits that the next message would count against. */
 export function currentUsage(snapshot: WorkbenchSnapshot | null, agent: AgentKind) {
@@ -76,18 +73,6 @@ export function AccountSummary({ account, checking }: { account: ProviderAccount
     {missing && <span className="account-limits">{missing}</span>}
   </small>;
 }
-/** Show identities once while preserving their stored profiles and credentials. */
-export function uniqueAccountChoices(accounts: ProviderAccountStatus[]) {
-  const choices = new Map<string, ProviderAccountStatus>();
-  for (const account of accounts) {
-    const key = account.authenticated && account.email?.trim()
-      ? `${account.agent}:${account.email.trim().toLowerCase()}` : `${account.agent}:profile:${account.id}`;
-    const previous = choices.get(key);
-    const rank = (item: ProviderAccountStatus) => item.active ? 4 : !item.enabled ? 0 : !item.installed || !item.authenticated ? 1 : item.availability === "limited" ? 2 : 3;
-    if (!previous || rank(account) > rank(previous)) choices.set(key, account);
-  }
-  return [...choices.values()];
-}
 export function ProviderBadge({ agent }: { agent: AgentKind }) {
   return <span className={`provider-avatar ${agent}`} aria-hidden="true"><ProviderLogo agent={agent} /></span>;
 }
@@ -106,7 +91,7 @@ export function groupAccountChoices(accounts: ProviderAccountStatus[], now = Dat
 
 /** Availability spans providers, even when an account has no quota samples yet. */
 export function rotationCounts(accounts: ProviderAccountStatus[], now = Date.now()) {
-  const { ready, limited } = groupAccountChoices(accounts, now);
+  const { ready, limited } = groupAccountChoices(accounts.filter(a => a.api_access?.rotation !== false), now);
   return {
     ready: uniqueAccountChoices(ready).length,
     total: uniqueAccountChoices([...ready, ...limited.map(item => item.account)]).length,
@@ -127,13 +112,14 @@ function AccountOptions({ accounts, pinned, busy, checking, onPick }: {
     return () => clearTimeout(timer);
   }, [first]);
   const option = (account: ProviderAccountStatus) => <MenuItem key={account.id} role="menuitemradio"
-    aria-checked={account.id === pinned} disabled={busy}
+    aria-checked={account.id === pinned} disabled={busy || !isAvailable(account)}
     className={"account-option " + accountState(account)} title={limitsTooltip(account)}
     onSelect={() => onPick(account.agent, account.id)}>
-    <ProviderBadge agent={account.agent} /><span><span className="account-option-name"><strong>{accountName(account)}</strong>{account.id === pinned && <Icon name="check" />}</span><AccountSummary account={account} checking={checking} /></span>
+    <ProviderBadge agent={account.agent} /><span><span className="account-option-name"><strong>{accountName(account)}{fixedModel(account) && " · " + fixedModel(account)}</strong>{account.id === pinned && <Icon name="check" />}</span><AccountSummary account={account} checking={checking} />{account.api_access?.rotation === false && <small>{t("Manual")}</small>}</span>
   </MenuItem>;
   return <>
     {ready.map(option)}
+    {accounts.filter(a => !isAvailable(a) && accountState(a) !== "limited").map(option)}
     {limited.length > 0 && <MenuItem className="limited-accounts" aria-expanded={expanded}
       onSelect={event => { event.preventDefault(); setExpanded(value => !value); }}>
       <Icon name="clock" />
@@ -147,35 +133,49 @@ function AccountOptions({ accounts, pinned, busy, checking, onPick }: {
 }
 
 /** Changes the next turn in this editor only. Pool order is managed in Settings. */
-export function AccountSwitcher({ snapshot, agent, pinnedAccountId, currentAccountId, rotate, strategy, weeklyBudget, busy, onRotate, onManage, onPickAgent }: {
-  snapshot: WorkbenchSnapshot | null; agent: AgentKind; pinnedAccountId: string | null;
+export function AccountSwitcher({ snapshot, route, currentAccountId, rotate, strategy, weeklyBudget, busy, onRotate, onManage, onPickAgent, onNotice }: {
+  snapshot: WorkbenchSnapshot | null; route: ChatRoute;
   currentAccountId?: string | null;
   rotate: boolean; strategy: RotationStrategy; weeklyBudget: boolean; busy: boolean;
   onRotate(enabled: boolean, strategy: RotationStrategy): void;
   onManage(): void; onPickAgent(agent: AgentKind, accountId: string | null): void;
+  onNotice(message: string): void;
 }) {
   const [open, setOpen] = useState(false);
-  // The pool's active flag marks its default. In this menu, mark the account
-  // actually running this chat, even if it is further down the list.
-  const choices = snapshot?.providerAccounts.map(account => ({ ...account, active: account.id === currentAccountId })) ?? [];
-  const selected = choices.find((item) => item.id === pinnedAccountId);
   const checking = useLimitsCheck(open);
-  const label = pinnedAccountId ? (selected ? accountName(selected) : t("Unavailable account")) : t("{0} · Auto", providerName(agent));
+  const list = connectionList(snapshot);
+  const { agent, account: selected } = route;
+  const pinnedAccountId = selected?.id;
+  const choices = list.accounts.map(a => ({ ...a, active: a.id === currentAccountId }));
+  const state = resourceState(snapshot, "accounts");
+  if (!choices.length && !list.text.length && state !== "ready") {
+    return <ResourceState state={state} label={t("accounts")} />;
+  }
+  if (!choices.length && !list.text.length) {
+    return <button className="chip-btn" disabled={!snapshot?.trusted} onClick={onManage}><Icon name="plus" />{snapshot?.selectedThreadId ? t("Choose connection") : t("Add connection")}</button>;
+  }
+  const label = selected
+    ? [accountName(selected), !route.ready && accountStateLabel(selected)].filter(Boolean).join(" · ")
+    : route.auto ? t("{0} · Auto", providerName(agent)) : t("Choose connection");
+  const canRotate = list.rotating.length > 1 || (!!selected && list.rotating.some(a => a.id !== selected.id));
+  const forecast = open && rotate && !weeklyBudget && canRotate
+    ? forecastRotation(list, route, strategy, snapshot?.details) : [];
   const autoHint = rotate && !weeklyBudget && strategy === "weekly_balance"
     ? t("Start with the most weekly quota left")
     : t("Start with the first available account in list order");
   return <ActionMenu open={open} onOpenChange={setOpen} label={t("Agent for this chat")} side="top" align="start" className="account-switch-menu" trigger={
     <button className="account-switch-trigger chat-agent" disabled={!snapshot?.trusted} title={t("Agent for this chat · ") + label} aria-label={t("Agent for this chat: ") + label}>
-      <ProviderBadge agent={agent} /><span>{label}</span><Icon name="caret" />
+      {selected || route.auto ? <ProviderBadge agent={agent} /> : <Icon name="plus" />}<span>{label}</span><Icon name="caret" />
     </button>
   }>
+    {canRotate && <>
     <MenuItem role="menuitemcheckbox" aria-checked={rotate && !weeklyBudget} className="rotation-option"
       disabled={weeklyBudget || busy} onSelect={(event) => { event.preventDefault(); onRotate(!rotate, strategy); }}>
       <span>{t("Auto-switch accounts")}<small>{weeklyBudget ? t("Weekly budget stays with this account") : rotate
         ? t("Continue in this tab on limit or failure") : t("Stay on this account")}</small></span>
       <span className="rotation-switch" aria-hidden="true" />
     </MenuItem>
-    {rotate && !weeklyBudget && <>
+    {rotate && !weeklyBudget && list.rotating.length > 1 && <>
       <MenuItem role="menuitemradio" aria-checked={strategy === "in_order"} className="rotation-option"
         disabled={busy} onSelect={(event) => { event.preventDefault(); onRotate(true, "in_order"); }}>
         <span>{t("In order")}<small>{t("Follow the account list and wrap around")}</small></span>
@@ -188,24 +188,39 @@ export function AccountSwitcher({ snapshot, agent, pinnedAccountId, currentAccou
       </MenuItem>
     </>}
     <MenuSeparator />
-    {providers.filter(kind => accountProviders[kind].cli || choices.some(a => a.agent === kind)).map((provider) => <div key={provider}>
-      <MenuLabel>{providerName(provider)}</MenuLabel>
-      <MenuItem role="menuitemradio" aria-checked={agent === provider && !pinnedAccountId} disabled={busy} title={autoHint}
+    </>}
+    {forecast.length > 1 && <div className="rotation-preview">
+      <MenuLabel>{t("Rotation forecast")}</MenuLabel>
+      {forecast.map((a, i) => <div key={a.id}>
+        <small>{[t("Current account"), t("Next "), t("Backup")][i]}</small>
+        <span title={accountName(a)}>{accountName(a)}</span>
+        {weeklyLeft(a) >= 0 && <b title={t("Weekly limit")}>{Math.round(weeklyLeft(a))}%</b>}
+      </div>)}
+      <MenuSeparator />
+    </div>}
+    {list.providers.map(provider => <div key={provider}>
+      {list.providers.length > 1 && <MenuLabel>{providerName(provider)}</MenuLabel>}
+      {list.automatic.filter(a => a.agent === provider).length > 1 && <MenuItem role="menuitemradio" aria-checked={agent === provider && route.auto} disabled={busy} title={autoHint}
         onSelect={() => onPickAgent(provider, null)}>
         <ProviderBadge agent={provider} />{providerName(provider)} {t("· Auto")}
-        {agent === provider && !pinnedAccountId && <Icon name="check" />}
-      </MenuItem>
-      <AccountOptions accounts={choices.filter(account => account.agent === provider)} pinned={pinnedAccountId}
+        {agent === provider && route.auto && <Icon name="check" />}
+      </MenuItem>}
+      <AccountOptions accounts={choices.filter(account => account.agent === provider)} pinned={pinnedAccountId ?? null}
         busy={busy} checking={checking} onPick={onPickAgent} />
     </div>)}
+    {list.text.length > 0 && <MenuLabel>{t("New chat")} · {t("Text only")}</MenuLabel>}
+    {list.text.map(profile => <MenuItem key={profile.id} disabled={busy}
+      onSelect={() => void request({ type: "newModelChat", id: profile.id }).catch(error => onNotice(String(error)))}>
+      <Icon name="plus" />{profile.name} · {profile.model}
+    </MenuItem>)}
     <MenuSeparator />
-    <MenuItem onSelect={onManage}><Icon name="settings" />{t("Manage accounts")}</MenuItem>
+    <MenuItem onSelect={onManage}><Icon name="settings" />{t("Connections")}</MenuItem>
   </ActionMenu>;
 }
 
 /** Stays above the composer until the account works again, unlike a notification. */
 export function AccountAlert({ snapshot, onManage }: { snapshot: WorkbenchSnapshot | null; onManage(): void }) {
-  const waiting = (snapshot?.providerAccounts ?? []).filter((account) => accountState(account) === "revoked");
+  const waiting = (snapshot?.providerAccounts ?? []).filter((account) => account.enabled && accountState(account) === "revoked");
   if (!waiting.length) return null;
   return <button className="account-alert" title={waiting.map(accountName).join(", ")} onClick={onManage}><Icon name="alert" /><span>{waiting.length === 1 ? t("{0} needs a new sign-in", accountName(waiting[0])) : t("{0} accounts need a new sign-in", waiting.length)}</span></button>;
 }
@@ -227,36 +242,39 @@ function CardLimits({ account, checking }: { account: ProviderAccountStatus; che
   </div>;
 }
 
-function ApiProfileFields({ busy }: { busy: boolean }) {
-  const [tools, setTools] = useState(false);
-  return <>
-    <label>{t("API format")}<select name="protocol" disabled={busy}>
-      <option value="openai">Chat Completions</option>
-      <option value="responses">Responses</option>
-      <option value="anthropic">Messages</option>
-    </select></label>
-    <label>{t("API base URL")}<input type="url" required name="endpoint" placeholder="https://example.com/v1" disabled={busy} /></label>
-    <label>{t("Model ID")}<input required maxLength={300} name="model" disabled={busy} /></label>
-    <label>{t("API key")}<input type="password" autoComplete="off" name="key" disabled={busy} /></label>
-    <label className="api-access"><input type="checkbox" name="tools" checked={tools} disabled={busy}
-      onChange={event => setTools(event.target.checked)} />{t("Agent")} · {t("Project files")}</label>
-    <p>{tools ? <>{t("Agents can read files, edit code and run commands according to their own permissions.")} {t("The provider receives file contents and command output.")}</> : t("Text chat only. No project files or commands.")}</p>
-    <p>{t("This account receives the task summary during rotation.")} {t("Your provider may charge for usage.")}</p>
-  </>;
-}
+type AccessTarget = { name: string; detail?: string | null; accountId?: string; modelId?: string; access: ApiAccess };
+type ModelEdit = { profile: ModelConnection; remove: boolean; key: string };
 
-export function Accounts({ snapshot }: { snapshot: WorkbenchSnapshot }) {
+export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; close(): void }) {
+  const [page, setPage] = useState<"list" | "choose" | "cli" | ConnectionMethod>(() =>
+    resourceState(snapshot, "accounts") === "ready" && !snapshot.providerAccounts.length && !snapshot.modelConnections?.length
+      ? "choose" : "list");
+  const [access, setAccess] = useState<AccessTarget>();
+  const [editModel, setEditModel] = useState<ModelEdit>();
+  const [reconnect, setReconnect] = useState<ModelConnection>();
+  const [replaceApi, setReplaceApi] = useState<ProviderAccountStatus>();
+  const methods = [
+    ["account", "terminal", t("Installed agent"), t("Sign in with an account")],
+    ["cloud", "cloud", t("Cloud provider"), t("API providers ({0})", providerCatalog.length)],
+    ["local", "monitor", t("Local model"), "Ollama · LM Studio"],
+    ["api", "code", t("Custom API"), [t("API base URL"), t("Model ID"), t("API key")].join(" · ")],
+  ] as const;
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
   const [agent, setAgent] = useState<AgentKind>("codex");
   const [label, setLabel] = useState("");
   const [auth, setAuth] = useState<"isolated_cli" | "oauth_token">("isolated_cli");
-  const [apiId, setApiId] = useState<string | null>(null);
-  const resetForm = () => { setAdding(false); setApiId(null); setLabel(""); };
-  const configureApi = (account: ProviderAccount) => {
-    setAgent("model_api"); setAdding(true); setApiId(account.id); setLabel(account.label);
+  const resetForm = () => {
+    setPage("list"); setLabel(""); setAccess(undefined); setEditModel(undefined);
+    setError(null); setReconnect(undefined); setReplaceApi(undefined); setAuth("isolated_cli");
+  };
+  const configureApi = (account: ProviderAccountStatus) => { setReplaceApi(account); setPage("api"); };
+  const editAccess = (account: ProviderAccountStatus) => setAccess({
+    name: account.label, detail: account.detail, accountId: account.id, access: account.api_access ?? textOnly,
+  });
+  const start = (account: ProviderAccountStatus) => {
+    post({ type: "newSession", agent: account.agent, accountId: account.id }); close();
   };
   const [editing, setEditing] = useState<string | null>(null);
   const [rename, setRename] = useState("");
@@ -266,7 +284,12 @@ export function Accounts({ snapshot }: { snapshot: WorkbenchSnapshot }) {
   const [credits, setCredits] = useState<ProviderAccountStatus | null>(null);
   const accounts = uniqueAccountChoices(snapshot.providerAccounts);
   const state = resourceState(snapshot, "accounts");
-  const checking = useLimitsCheck(true);
+  const models = snapshot.modelConnections ?? [];
+  const linked = (account: ProviderAccountStatus) => account.agent === "model_api" &&
+    models.some(profile => linkedAccountId(profile.id) === account.id);
+  const manual = connectionList(snapshot).text;
+  const checking = useLimitsCheck(snapshot.trusted && !!snapshot.limitPolicy);
+  const ready = state === "ready" && !!snapshot.limitPolicy;
   const run = async (action: Record<string, unknown> & { type: string }, done?: () => void) => {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError(null);
@@ -283,66 +306,109 @@ export function Accounts({ snapshot }: { snapshot: WorkbenchSnapshot }) {
     [orderedIds[from], orderedIds[to]] = [orderedIds[to], orderedIds[from]];
     void run({ type: "reorderProviderAccounts", orderedIds });
   };
-  const add = (form: HTMLFormElement) => {
-    if (agent === "model_api") {
-      const fields = new FormData(form);
-      void run({ type: "saveApiProfile", accountId: apiId ?? "api-" + crypto.randomUUID(), replace: !!apiId,
-        settings: { name: label.trim(), endpoint: fields.get("endpoint"), model: fields.get("model"),
-          key: fields.get("key"), protocol: fields.get("protocol"), tools: fields.has("tools") } }, resetForm);
-      return;
-    }
+  const add = () => {
     const id = `${agent === "codex" ? "codex" : "claude"}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     void run({ type: "addProviderAccount", account: { id, label: label.trim(), agent, enabled: true, use_credits: false, auth_mode: agent === "claude_code" ? auth : "isolated_cli" } }, resetForm);
   };
-  if (state !== "ready") return <div className="desktop-accounts"><h2>{t("Accounts")}</h2><ResourceState state={state} label={t("accounts")} /></div>;
-  return <div className="desktop-accounts">
+  const heading = access?.name ?? editModel?.profile.name ?? replaceApi?.label ?? reconnect?.name ??
+    (page === "choose" ? t("Add connection") : page === "cli" ? t("Add account") :
+      methods.find(([id]) => id === page)?.[2] ?? t("Connections"));
+  const list = page === "list" && !access && !editModel;
+  const back = () => {
+    if (page === "cli") setPage("account");
+    else if (!reconnect && !replaceApi && page !== "list" && page !== "choose") setPage("choose");
+    else resetForm();
+    setError(null);
+  };
+  const submitAccess = () => {
+    if (!access) return;
+    if (access.accountId) void run({ type: "setApiAccess", accountId: access.accountId, access: access.access }, resetForm);
+    else if (needsAgent(access.access)) void run({ type: "enableModelAccess", id: access.modelId, access: access.access }, resetForm);
+    else resetForm();
+  };
+  return <div className="desktop-accounts connections" data-page={list ? "list" : "edit"}>
     <div className="account-page-heading">
-      <h2>{t("Accounts")}{accounts.length > 0 && <small> · {accounts.length}</small>}</h2>
-      <button className="quiet-icon" title={t("Refresh accounts")} aria-label={t("Refresh accounts")} disabled={busy} onClick={() => void run({ type: "refreshReadiness" })}><Icon name="refresh" /></button>
-      {!adding && <button className="secondary-btn" disabled={busy} onClick={() => setAdding(true)}><Icon name="plus" />{t("Add account")}</button>}
+      {!list && <button className="quiet-icon" type="button" disabled={busy} onClick={back} aria-label={t("Back")}><Icon name="back" /></button>}
+      <h2>{heading}</h2>
+      {list && snapshot.trusted && <>
+        {ready && <button className="quiet-icon" title={t("Refresh accounts")} aria-label={t("Refresh accounts")} disabled={busy} onClick={() => void run({ type: "refreshReadiness" })}><Icon name="refresh" /></button>}
+        <button className="secondary-btn" disabled={busy} onClick={() => setPage("choose")}><Icon name="plus" />{t("Add connection")}</button>
+      </>}
     </div>
     {error && <p className="inline-error" role="alert">{error}</p>}
-    {adding && <form className="account-form add-profile" onSubmit={(event) => { event.preventDefault(); if (label.trim()) add(event.currentTarget); }}>
+    {!snapshot.trusted ? <p>{t("Trust this workspace to edit chat settings.")}</p> : access ? <>
+      {access.detail && <p className="connection-note">{access.detail}</p>}
+      <ConnectionAccess disabled={busy} value={access.access} onChange={value => setAccess({ ...access, access: value })} />
+      {access.modelId && needsAgent(access.access) && <p className="connection-note">{t("Agent credentials are stored in the system vault.")} {t("Existing conversations stay available.")}</p>}
+      <div className="model-buttons">
+        <button type="button" className="secondary-btn" disabled={busy} onClick={resetForm}>{t("Cancel")}</button>
+        <button type="button" className="primary-btn" disabled={busy} onClick={submitAccess}>{t("Save")}</button>
+      </div>
+    </> : editModel ? <div className="account-form">
+      <p>{editModel.profile.endpoint}</p>
+      {editModel.remove ? <p>{t("Remove the connection and its key? Saved chats will remain readable.")}</p> :
+        <input type="password" autoComplete="off" placeholder={t("API key")} aria-label={t("API key")} value={editModel.key}
+          onChange={e => setEditModel({ ...editModel, key: e.target.value })} />}
+      <div>
+        <button type="button" className="secondary-btn" disabled={busy} onClick={resetForm}>{t("Cancel")}</button>
+        <button type="button" className="primary-btn" disabled={busy || (!editModel.remove && !editModel.key.trim())} onClick={() => void run(
+          editModel.remove ? { type: "removeModelConnection", id: editModel.profile.id } :
+            { type: "replaceModelKey", id: editModel.profile.id, key: editModel.key }, resetForm
+        )}>{editModel.remove ? t("Remove connection") : t("Update API key")}</button>
+      </div>
+    </div> : page === "choose" ? <div className="connection-rows">
+      {methods.map(([id, icon, title, detail]) => <button key={id} type="button" className="connection-row" onClick={() => setPage(id)}>
+        <Icon name={icon} /><span><strong>{title}</strong><small>{detail}</small></span><Icon name="down" className="connection-next" />
+      </button>)}
+    </div> : page === "cli" ? <form className="account-form add-profile" onSubmit={(event) => { event.preventDefault(); if (label.trim()) add(); }}>
       <label>{t("Provider")}
-        <ChoiceSelect label={t("Account provider")} value={agent} disabled={busy || !!apiId}
+        <ChoiceSelect label={t("Account provider")} value={agent} disabled={busy}
           onChange={(value) => { setAgent(value as AgentKind); setAuth("isolated_cli"); }}
-          options={providers.map(value => ({ value, label: providerName(value) }))} />
+          options={providers.filter(value => accountProviders[value].cli).map(value => ({ value, label: providerName(value) }))} />
       </label>
       {accountProviders[agent].cli && !snapshot.providerAccounts.some(account => account.agent === agent && account.auth_mode === "system") &&
         <button type="button" className="text-btn" disabled={busy}
-          onClick={() => void run({ type: "addSystemProviderAccount", agent }, () => { setAdding(false); setLabel(""); })}>
+          onClick={() => void run({ type: "addSystemProviderAccount", agent }, resetForm)}>
           {t("Use existing {0} CLI sign-in", providerName(agent))}
         </button>}
-      <label>{t("Account name")}<input autoFocus value={label} disabled={busy || !!apiId} onChange={(event) => setLabel(event.target.value)} placeholder={t("Personal or work")} maxLength={80} /></label>
-      {apiId && <p>{t("Update API key")} · {t("API base URL")} · {t("Model ID")}</p>}
+      <label>{t("Account name")}<input autoFocus value={label} disabled={busy} onChange={(event) => setLabel(event.target.value)} placeholder={t("Personal or work")} maxLength={80} /></label>
       {agent === "claude_code" && <label>{t("Authentication")}
         <ChoiceSelect label={t("Account authentication")} value={auth} disabled={busy} onChange={(value) => setAuth(value as typeof auth)}
           options={[{value: "isolated_cli", label: t("Browser sign-in")}, {value: "oauth_token", label: t("Setup token")}]} />
       </label>}
-      {agent === "model_api" ? <ApiProfileFields key={apiId ?? "new"} busy={busy} /> : <p>{t("This profile has its own credentials and provider session history.")}</p>}
+      <p>{t("This profile has its own credentials and provider session history.")}</p>
       <div>
         <button className="secondary-btn" type="button" disabled={busy} onClick={resetForm}>{t("Cancel")}</button>
-        <button className="primary-btn" disabled={busy || !label.trim()}>{busy ? t("Adding…") : apiId ? t("Save profile") : t("Add account")}</button>
+        <button className="primary-btn" disabled={busy || !label.trim()}>{busy ? t("Adding…") : t("Add account")}</button>
       </div>
-    </form>}
+    </form> : page !== "list" ? <ModelConnections snapshot={snapshot} close={close} tab={page} accounts={() => setPage("cli")}
+      done={resetForm} reconnect={reconnect} replaceApi={replaceApi} /> : <>
+    {!ready && <ResourceState state={state === "ready" ? "error" : state} label={t("accounts")} />}
     <div className="account-list" aria-busy={busy}>
       {accounts.map((account, index) => <article className={`account-card ${accountState(account)}`} key={account.id}>
         <div className="account-card-main">
           <ProviderBadge agent={account.agent} />
           <div className="account-identity">
             <strong title={accountName(account)}>{accountName(account)}</strong>
-            <small>{withPlan(providerName(account.agent), account)}</small>
+            <small>{account.api_access ? <>
+              {account.detail && <><span className="connection-detail" title={account.detail}>{account.detail}</span>{" · "}</>}
+              {accessSummary(account.api_access)}
+            </> : withPlan(providerName(account.agent), account)}</small>
           </div>
-          {(accountState(account) !== "ready" || snapshot.authPendingAccountIds?.includes(account.id)) &&
+          {["ready", "active"].includes(accountState(account)) && !snapshot.authPendingAccountIds?.includes(account.id)
+            ? <span className="state-badge connection-status" data-rotation={account.api_access?.rotation !== false}>
+              {account.api_access?.rotation === false ? t("Manual") : t("In rotation")}</span> :
             <span className={`state-badge ${accountState(account)}`}>{snapshot.authPendingAccountIds?.includes(account.id) ? t("Connecting…") : accountStateLabel(account)}</span>}
         </div>
-        <CardLimits account={account} checking={checking} />
+        {account.agent !== "model_api" && <CardLimits account={account} checking={checking} />}
         <div className="account-card-actions">
-          {account.agent === "model_api" ? (!account.authenticated || account.problem) && <button className="secondary-btn" disabled={busy} onClick={() => configureApi(account)}>{t("Settings") + " · API"}</button> : !account.installed ? <button className="secondary-btn" onClick={() => post({ type: "openExternal", url: account.agent === "codex" ? "https://developers.openai.com/codex/cli" : "https://code.claude.com/docs/en/setup" })}>{t("Install CLI")}</button> : !account.authenticated ? <button className="primary-btn" disabled={busy || snapshot.authPendingAccountIds?.includes(account.id)} onClick={() => void run({ type: "signInProviderAccount", accountId: account.id })}>{account.auth_mode === "oauth_token" ? t("Generate setup token") : account.problem ? t("Sign in again") : t("Sign in")}</button> : account.problem ? <button className="secondary-btn" disabled={busy} onClick={() => void run({ type: "activateProviderAccount", accountId: account.id })}>{t("Try now")}</button> : null}
+          {account.agent === "model_api" ? !linked(account) && (!account.authenticated || account.problem) && <button className="secondary-btn" disabled={busy} onClick={() => configureApi(account)}>{t("Settings") + " · API"}</button> : !account.installed ? <button className="secondary-btn" onClick={() => post({ type: "openExternal", url: account.agent === "codex" ? "https://developers.openai.com/codex/cli" : "https://code.claude.com/docs/en/setup" })}>{t("Install CLI")}</button> : !account.authenticated ? <button className="primary-btn" disabled={busy || snapshot.authPendingAccountIds?.includes(account.id)} onClick={() => void run({ type: "signInProviderAccount", accountId: account.id })}>{account.auth_mode === "oauth_token" ? t("Generate setup token") : account.problem ? t("Sign in again") : t("Sign in")}</button> : account.problem ? <button className="secondary-btn" disabled={busy} onClick={() => void run({ type: "activateProviderAccount", accountId: account.id })}>{t("Try now")}</button> : null}
           <ActionMenu label={t("Manage {0}", accountName(account))} className="account-details-menu" trigger={<button className="quiet-icon" title={t("Manage {0}", accountName(account))} aria-label={t("Manage {0}", account.label || accountName(account))} disabled={busy}><Icon name="more" /></button>}>
             <MenuLabel>{account.label || providerName(account.agent)}</MenuLabel>
-            {account.authenticated && <MenuItem disabled={busy || !account.enabled} onSelect={() => void run({ type: "activateProviderAccount", accountId: account.id })}><Icon name="up" />{t("Move to top")}</MenuItem>}
-            {account.agent === "model_api" && <MenuItem disabled={busy} onSelect={() => configureApi(account)}><Icon name="settings" />{t("Settings") + " · API"}</MenuItem>}
+            {isAvailable(account) && <MenuItem disabled={busy} onSelect={() => start(account)}><Icon name="plus" />{t("New chat")}</MenuItem>}
+            {account.api_access && <MenuItem disabled={busy} onSelect={() => editAccess(account)}><Icon name="shield" />{t("Permissions")}</MenuItem>}
+            {account.authenticated && account.api_access?.rotation !== false && <MenuItem disabled={busy || !account.enabled} onSelect={() => void run({ type: "activateProviderAccount", accountId: account.id })}><Icon name="up" />{t("Move to top")}</MenuItem>}
+            {account.agent === "model_api" && !linked(account) && <MenuItem disabled={busy} onSelect={() => configureApi(account)}><Icon name="settings" />{t("Settings") + " · API"}</MenuItem>}
             {accountProviders[account.agent].cli && <MenuItem disabled={busy || !account.installed || snapshot.authPendingAccountIds?.includes(account.id)} onSelect={() => void run({ type: "signInProviderAccount", accountId: account.id })}><Icon name="agent" />{account.authenticated ? t("Sign in again") : t("Sign in")}</MenuItem>}
             {accountProviders[account.agent].cli && <MenuItem disabled={busy || !account.installed} onSelect={() => void run({ type: "openProviderAccountCli", accountId: account.id })}><Icon name="terminal" />{t("Open terminal")}</MenuItem>}
             {account.auth_mode === "oauth_token" && <MenuItem disabled={busy} onSelect={() => { setTokenId(account.id); setToken(""); }}>{t("Paste setup token")}</MenuItem>}
@@ -350,20 +416,49 @@ export function Accounts({ snapshot }: { snapshot: WorkbenchSnapshot }) {
             <MenuItem disabled={busy} onSelect={() => { setEditing(account.id); setRename(account.label); }}>{t("Rename")}</MenuItem>
             <MenuItem disabled={busy || index === 0} onSelect={() => move(index, -1)}><Icon name="up" />{t("Move up")}</MenuItem>
             <MenuItem disabled={busy || index === accounts.length - 1} onSelect={() => move(index, 1)}><Icon name="down" />{t("Move down")}</MenuItem>
-            <MenuItem disabled={busy} onSelect={() => update(account.id, { enabled: !account.enabled })}>{account.enabled ? t("Pause rotation") : t("Resume rotation")}</MenuItem>
+            <MenuItem disabled={busy} onSelect={() => update(account.id, { enabled: !account.enabled })}>{account.enabled ? t("Pause") : t("Resume")}</MenuItem>
             {account.agent === "codex" && <MenuItem disabled={busy} onSelect={() => account.use_credits ? update(account.id, { use_credits: false }) : setCredits(account)}>{account.use_credits ? t("Stop using reset credits") : t("Use earned reset credits")}</MenuItem>}
             <MenuSeparator />
-            <MenuItem danger disabled={busy} onSelect={() => setRemove(account)}><Icon name="trash" />{t("Remove account")}</MenuItem>
+            <MenuItem danger disabled={busy} onSelect={() => setRemove(account)}><Icon name="trash" />{linked(account) ? t("Return to text only") : t("Remove account")}</MenuItem>
           </ActionMenu>
         </div>
-        {account.detail && account.detail !== "Not signed in" && !account.detail.endsWith(" CLI is not installed") &&
+        {!account.api_access && account.detail && account.detail !== "Not signed in" && !account.detail.endsWith(" CLI is not installed") &&
           <p className="account-detail">{t(account.detail)}</p>}
       </article>)}
-      {accounts.length === 0 && <div className="accounts-empty"><Icon name="agent" /><strong>{t("Connect your first account")}</strong><p>{t("Use your existing CLI sign-in or add a separate profile.")}</p></div>}
+      {manual.map(profile => <article key={profile.id} className="account-card">
+        <div className="account-card-main">
+          <span className="provider-avatar"><Icon name={profile.location === "local" ? "monitor" : "cloud"} /></span>
+          <button type="button" className="account-identity connection-start" title={t("New chat") + " · " + profile.endpoint}
+            disabled={busy} onClick={() => void run({ type: "newModelChat", id: profile.id }, close)}>
+            <strong title={profile.name}>{profile.name}</strong>
+            <small><span className="connection-detail" title={profile.model}>{profile.model}</span> · {t("Text only")}</small>
+          </button>
+          <span className="state-badge connection-status">{t("Manual")}</span>
+        </div>
+        <div className="account-card-actions">
+          <ActionMenu label={t("Manage {0}", profile.name)} trigger={<button type="button" className="quiet-icon"
+            aria-label={t("Manage {0}", profile.name)} disabled={busy}><Icon name="more" /></button>}>
+            <MenuLabel>{profile.name}</MenuLabel>
+            <MenuItem onSelect={() => void run({ type: "newModelChat", id: profile.id }, close)}><Icon name="plus" />{t("New chat")}</MenuItem>
+            {ready && !profile.oauth && profile.protocol !== "vscode" && <MenuItem onSelect={() => setAccess({
+              modelId: profile.id, detail: profile.endpoint + " · " + profile.model, name: profile.name, access: textOnly,
+            })}><Icon name="shield" />{t("Permissions")}</MenuItem>}
+            <MenuItem onSelect={() => {
+              if (profile.oauth) { setReconnect(profile); setPage("cloud"); }
+              else setEditModel({ profile, key: "", remove: false });
+            }}><Icon name="settings" />{profile.oauth ? t("Sign in again") : t("Update API key")}</MenuItem>
+            <MenuSeparator />
+            <MenuItem danger onSelect={() => setEditModel({ profile, key: "", remove: true })}><Icon name="trash" />{t("Remove connection")}</MenuItem>
+          </ActionMenu>
+        </div>
+      </article>)}
+      {ready && accounts.length + manual.length === 0 && <div className="accounts-empty"><Icon name="agent" /><strong>{t("Connect your first account")}</strong></div>}
     </div>
+    <p className="connection-note"><Icon name="refresh" />{t("When a limit is reached, the next available account continues the task.")}</p>
     {editing && <form className="account-form" onSubmit={(event) => { event.preventDefault(); if (rename.trim()) update(editing, { label: rename.trim() }, () => setEditing(null)); }}><h3>{t("Rename account")}</h3><input aria-label={t("Account name")} autoFocus value={rename} disabled={busy} onChange={(event) => setRename(event.target.value)} maxLength={128} /><div><button type="button" className="secondary-btn" disabled={busy} onClick={() => setEditing(null)}>{t("Cancel")}</button><button className="primary-btn" disabled={busy || !rename.trim()}>{t("Save name")}</button></div></form>}
     {tokenId && <form className="account-form" onSubmit={(event) => { event.preventDefault(); if (token.trim()) void run({ type: "setProviderAccountToken", accountId: tokenId, token: token.trim() }, () => { setToken(""); setTokenId(null); }); }}><h3>{t("Connect with a setup token")}</h3><p>{t("Generate a token in the provider terminal, then paste it here.")}</p><input aria-label={t("Setup token")} autoFocus type="password" autoComplete="off" value={token} disabled={busy} onChange={(event) => setToken(event.target.value)} /><div><button type="button" className="secondary-btn" disabled={busy} onClick={() => { setToken(""); setTokenId(null); }}>{t("Cancel")}</button><button className="primary-btn" disabled={busy || !token.trim()}>{busy ? t("Connecting…") : t("Store token")}</button></div></form>}
-    {remove && <div className="account-form" role="alertdialog" aria-label={t("Remove account")}><h3>{t("Remove")} {accountName(remove)}?</h3><p>{remove.auth_mode === "system" ? t("Your shared CLI sign-in will stay signed in.") : t("This removes the saved credentials and isolated profile from Infinite AI Workflow.")} {t("Existing conversations stay available.")}</p><div><button className="secondary-btn" disabled={busy} onClick={() => setRemove(null)}>{t("Cancel")}</button><button className="primary-btn danger" disabled={busy} onClick={() => void run({ type: "deleteProviderAccount", accountId: remove.id }, () => setRemove(null))}>{t("Remove account")}</button></div></div>}
+    {remove && <div className="account-form" role="alertdialog" aria-label={t("Remove account")}><h3>{t("Remove")} {accountName(remove)}?</h3><p>{linked(remove) ? t("Return to text only") : remove.auth_mode === "system" ? t("Your shared CLI sign-in will stay signed in.") : t("This removes the saved credentials and isolated profile from Infinite AI Workflow.")} {t("Existing conversations stay available.")}</p><div><button className="secondary-btn" disabled={busy} onClick={() => setRemove(null)}>{t("Cancel")}</button><button className="primary-btn danger" disabled={busy} onClick={() => void run({ type: "deleteProviderAccount", accountId: remove.id }, () => setRemove(null))}>{linked(remove) ? t("Return to text only") : t("Remove account")}</button></div></div>}
     {credits && <div className="account-form" role="alertdialog" aria-label={t("Use reset credits")}><h3>{t("Use earned reset credits?")}</h3><p>{t("This allows Codex to use optional reset credits for")} {accountName(credits)}. {t("It is off by default.")}</p><div><button className="secondary-btn" disabled={busy} onClick={() => setCredits(null)}>{t("Cancel")}</button><button className="primary-btn" disabled={busy} onClick={() => update(credits.id, { use_credits: true }, () => setCredits(null))}>{t("Enable credits")}</button></div></div>}
+    </>}
   </div>;
 }

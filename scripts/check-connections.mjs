@@ -1,0 +1,149 @@
+// Exercise the compiled VS Code webview with synthetic accounts and no service.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(new URL("../landing/package.json", import.meta.url))("playwright");
+const { sponsor } = createRequire(import.meta.url)("../package.json");
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const page = await browser.newPage({ viewport: { width: 800, height: 790 } });
+page.setDefaultTimeout(4000);
+const errors = [];
+page.on("pageerror", error => errors.push(error.message));
+const account = (id, used, agent = "codex") => ({
+  id, agent, label: id, auth_mode: "isolated_cli", installed: true, authenticated: true,
+  active: false, enabled: true, availability: "available", usage: { weekly: { used_percent: used } },
+});
+const first = account("Personal", 75);
+const second = account("Work", 12);
+const other = account("Other", 30, "claude_code");
+const model = {id:"gpt-test", label:"GPT Test", available:true, source:"cli", reasoning:["low","medium","high"]};
+const base = {
+  defaults: { agent: "claude_code", permission:"workspace_write", execution_backend:"host" },
+  selectedThreadId:null, threads:[], repos:[], trusted:true, loadState:"ready", detectionState:"ready",
+  agents:[{kind:"claude_code",installed:true,authenticated:true,availability:"available"},{kind:"codex",installed:true,authenticated:true,availability:"available"}],
+  modelCatalog:[{agent:"codex", default_model:model.id, models:[model], reasoning:model.reasoning},
+    {agent:"claude_code",models:[{...model,id:"other",label:"Claude test"}]}],
+  runDefaults:[], cloudAvailability:[], details:null, localModels:[], providerAccounts:[],
+  limitPolicy:{auto_switch:true, resume_with_earliest:true, agent_priority:["claude_code","codex"], agent_profiles:[],
+    unknown_reset_retry_secs:600, switch_back:false, accounts:[]},
+  collaboration:{connected:false,assignments:[],devices:[],members:[]},
+};
+const post = message => page.evaluate(message => window.postMessage(message, "*"), message);
+const update = async (providerAccounts, extra = {}) => {
+  await post({type:"snapshot",snapshot:{...base, providerAccounts, ...extra}});
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+};
+const switcher = page.locator(".account-switch-trigger");
+const menu = page.locator(".account-switch-menu");
+const models = page.locator("#settings-panel-switching");
+const general = page.locator("#settings-panel-general");
+const openSettings = async () => {
+  await post({type:"showSettings"});
+  await general.waitFor();
+};
+const closeSettings = async () => {
+  await page.locator(".settings-sheet header button").first().click();
+  await general.waitFor({state:"detached"});
+};
+try {
+  await page.setContent('<div id="root" data-view="editor"></div>');
+  await page.evaluate(() => {
+    let state = {lastAgent:"claude_code"};
+    window.actions = [];
+    window.acquireVsCodeApi = () => ({
+      getState: () => state, setState: next => { state = next; },
+      postMessage: value => {
+        window.actions.push(value);
+        if (value.requestId) window.postMessage({type:"operationResult", requestId:value.requestId}, "*");
+      },
+    });
+  });
+  await page.addStyleTag({path:"dist/webview/assets/index.css"});
+  await page.addScriptTag({path:"dist/webview/assets/index.js"});
+  await page.locator(".toolbar").waitFor();
+  await update([], { accountDetectionState:"loading" });
+  await page.locator(".toolbar .resource-loading").waitFor();
+  await update([]);
+  await page.getByRole("button", {name:"Add connection", exact:true}).waitFor();
+  await update([first, {...other,enabled:false}]);
+  await switcher.waitFor();
+  assert.equal(await switcher.innerText(), "Personal");
+  const trigger = page.locator(".extension-menu-trigger");
+  const support = page.getByRole("menuitem", {name:"Support the author", exact:true});
+  const links = () => page.evaluate(() => window.actions.filter(a => a.type === "openExternal"));
+  await trigger.click();
+  await support.waitFor();
+  assert.ok(await support.evaluate(item =>
+    !item.nextElementSibling && item.previousElementSibling.matches(".action-menu-separator")
+    && getComputedStyle(item, "::before").backgroundImage.includes("data:image/webp")));
+  await page.keyboard.press("Escape");
+  await support.waitFor({state:"detached"});
+  assert.deepEqual(await links(), []);
+  await trigger.click();
+  await support.click();
+  await support.waitFor({state:"detached"});
+  assert.deepEqual(await links(), [{type:"openExternal", url:sponsor.url}]);
+  await switcher.click();
+  assert.doesNotMatch(await menu.innerText(), /Claude|Auto|Other|Model API/);
+  await page.keyboard.press("Escape");
+  await page.locator(".model-choice-trigger").click();
+  await page.locator(".model-summary-choice").click();
+  assert.doesNotMatch(await page.locator(".model-studio").innerText(), /Claude|Run with/);
+  await page.locator(".model-row-choice").first().click();
+  await openSettings();
+  assert.doesNotMatch(await general.innerText(), /Default provider|Claude|Model API/);
+  await page.locator("#settings-nav-switching").click();
+  assert.equal(await models.locator(".agent-profile-card").count(), 1);
+  assert.doesNotMatch(await models.textContent(), /Claude|Provider order|preferred provider|Auto-switch/);
+  await update([first,second]);
+  assert.match(await models.innerText(), /Auto-switch/);
+  assert.equal(await models.locator(".agent-profile-card").count(), 1);
+  assert.doesNotMatch(await models.textContent(), /Claude|Provider order/);
+  await update([first,second,other]);
+  assert.equal(await models.locator(".agent-profile-card").count(), 2);
+  assert.equal(await models.locator(".agent-order").count(), 2);
+  await page.locator("#settings-nav-general").click();
+  assert.equal(await general.locator("select").first().locator("option").count(), 2);
+  await closeSettings();
+  const reset = new Date(Date.now() + 3600000).toISOString();
+  await update([first, second,
+    { ...account("Hourly", 16), usage:{five_hour:{used_percent:100,reset_at:reset},weekly:{used_percent:16}} },
+    { ...account("Weekly", 100), usage:{five_hour:{used_percent:0},weekly:{used_percent:100,reset_at:reset}} },
+  ]);
+  await switcher.click();
+  await menu.locator(".limited-accounts").click();
+  const limited = menu.locator(".account-option.limited");
+  assert.equal(await limited.count(), 2);
+  for (const row of await limited.all()) {
+    assert.equal(await row.getAttribute("aria-disabled"), "true");
+    assert.equal(await row.evaluate(el => getComputedStyle(el).opacity), "1");
+    assert.equal(await row.evaluate(el => getComputedStyle(el).pointerEvents), "none");
+    assert.match(await row.locator(".account-summary-state").innerText(), /Limited until/);
+    assert.equal(await row.locator(".account-limits .low").innerText(), "0%");
+  }
+  await page.keyboard.press("Escape");
+  await menu.waitFor({state:"detached"});
+  await update([first,second]);
+  await switcher.click();
+  assert.match(await menu.innerText(), /Auto/);
+  assert.equal(await menu.locator(".rotation-preview span").first().innerText(), "Work");
+  await menu.locator(".account-option").filter({hasText:"Personal"}).click();
+  await update([second]);
+  assert.equal(await switcher.innerText(), "Choose connection");
+  await page.locator(".composer textarea").first().fill("Check this");
+  await page.locator(".composer textarea").first().press("Enter");
+  assert.equal(await page.evaluate(() => window.actions.filter(a => a.type === "submit").length), 0);
+  await switcher.click();
+  await menu.locator(".account-option").filter({hasText:"Work"}).click();
+  await page.locator(".composer textarea").first().press("Enter");
+  const submit = await page.evaluate(() => window.actions.find(a => a.type === "submit"));
+  assert.equal(submit.agent, "codex");
+  assert.equal(submit.pinnedAccountId, "Work");
+  assert.equal(submit.model, "gpt-test");
+  assert.deepEqual(errors, []);
+  console.log("Passed: loading, empty, single and mixed providers, support link, limited accounts, forecast, stale pin and explicit replacement.");
+} catch (error) {
+  console.error(await page.evaluate(() => window.actions.slice(-4)), errors, (await page.locator("body").innerText()).slice(0, 800));
+  throw error;
+} finally {
+  await browser.close();
+}

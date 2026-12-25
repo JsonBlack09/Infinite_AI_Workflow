@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState, useSyncExternalStore } from "react";
 import { t } from "../../src/i18n";
-import type { ApiSettings, ModelApi, BrowserProvider, AgentPrompt } from "../../src/modelChat";
+import { linkedAccountId } from "../../src/modelChat";
+import type { ApiSettings, ModelApi, BrowserProvider, AgentPrompt, ModelConnection } from "../../src/modelChat";
 import { providerCatalog } from "../../src/providerCatalog";
 import type { AgentThread, WorkbenchSnapshot } from "./types";
 import type { ComposerDrafts } from "./composerDrafts";
@@ -10,6 +11,7 @@ import { ExtensionMenu } from "./ExtensionMenu";
 import { LanguageSwitch } from "./language";
 
 import { AccountProviders, LocalProviders, browserNames } from "./ProviderChooser";
+import { ConnectionAccess, needsAgent, textOnly } from "./ConnectionAccess";
 import { AutopilotBar } from "./AutopilotBar";
 
 type Login = { provider: BrowserProvider; id: string; models: string[]; model: string };
@@ -20,8 +22,12 @@ const rank = (name: string) => featured.includes(name) ? featured.indexOf(name) 
 const catalog = [...providerCatalog].sort((a,b) => rank(a.name) - rank(b.name));
 const aliases: Record<string, string> = { Alibaba: "Qwen", "Moonshot AI": "Kimi", Anthropic: "Claude", "Z.AI": "GLM", OpenAI: "GPT" };
 
-export function ModelConnections({ snapshot, close, accounts }: { snapshot: WorkbenchSnapshot; close(): void; accounts(): void }) {
-  const [tab, setTab] = useState<"account" | "local" | "api">("account");
+export type ConnectionMethod = "account" | "local" | "cloud" | "api";
+export function ModelConnections({ snapshot, close, accounts, tab, done, reconnect, replaceApi }: {
+  snapshot: WorkbenchSnapshot; close(): void; accounts(): void; tab: ConnectionMethod;
+  done(): void; reconnect?: ModelConnection; replaceApi?: import("./types").ProviderAccountStatus;
+}) {
+  const [access, setAccess] = useState(replaceApi?.api_access ?? textOnly);
   const [login, setLogin] = useState<Login>();
   const [signingIn, setSigningIn] = useState<BrowserProvider>();
   const attempt = useRef<string>();
@@ -31,13 +37,11 @@ export function ModelConnections({ snapshot, close, accounts }: { snapshot: Work
   };
   useEffect(() => cancel, []);
   const [query, setQuery] = useState("");
-  const [settings, setSettings] = useState<ApiSettings>();
+  const [settings, setSettings] = useState<ApiSettings | undefined>(tab === "api" ? { ...custom, name: replaceApi?.label ?? "" } : undefined);
   const [preset, setPreset] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [edit, setEdit] = useState<{ id: string; remove: boolean; key: string }>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const profiles = snapshot.modelConnections ?? [];
   const matches = catalog.filter(p => [p.name, p.endpoint, aliases[p.name]].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -45,7 +49,7 @@ export function ModelConnections({ snapshot, close, accounts }: { snapshot: Work
     try { await fn(); } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   };
-  const reset = () => { cancel(); setLogin(undefined); setSettings(undefined); setEdit(undefined); setError(""); setSuggestions([]); setQuery(""); };
+  const reset = () => { cancel(); setLogin(undefined); setSettings(undefined); setAccess(textOnly); setError(""); setSuggestions([]); setQuery(""); };
   const start = async (id: string) => { await request({ type: "newModelChat", id }); close(); };
   const signIn = (provider: BrowserProvider, clientId?: string, replace?: string) => void run(async () => {
     const owner = attempt.current = crypto.randomUUID();
@@ -56,16 +60,24 @@ export function ModelConnections({ snapshot, close, accounts }: { snapshot: Work
       if (replace) {
         await request({type:"saveBrowserModel", loginId:result.id, model:"", replace});
         attempt.current = undefined;
+        done();
       } else setLogin({...result,provider,model:""});
     } catch (e) {
       if (attempt.current === owner) { cancel(); throw e; }
     } finally { setSigningIn(undefined); }
   });
   const save = (startNow: boolean) => void run(async () => {
+    if (settings && (replaceApi || needsAgent(access))) {
+      const accountId = replaceApi?.id ?? "api-" + crypto.randomUUID();
+      await request({ type: "saveApiProfile", settings, accountId, access, replace: !!replaceApi });
+      done();
+      if (startNow) { post({ type: "newSession", agent: "model_api", accountId }); close(); }
+      return;
+    }
     const id = await request<string>(login ? {type:"saveBrowserModel", loginId:login.id, model:login.model}
       : { type: "addModelConnection", settings });
     reset();
-    if (startNow) await start(id);
+    if (startNow) await start(id); else done();
   });
   const patch = (change: Partial<ApiSettings>) => { setError(""); setSettings({ ...settings!, ...change }); };
   const valid = login ? login.model.trim() : settings?.name.trim() && settings.endpoint.trim() && settings.model.trim();
@@ -75,45 +87,18 @@ export function ModelConnections({ snapshot, close, accounts }: { snapshot: Work
       <span>{t("Finish signing in to {0} in your browser.", browserNames[signingIn])}</span>
       <button type="button" className="secondary-btn" onClick={cancel}>{t("Cancel")}</button>
     </div>}
-    <fieldset className="model-connections" data-account-tab={choosing && !edit && tab === "account"} disabled={busy || !snapshot.trusted}>
+    <fieldset className="model-connections" disabled={busy || !snapshot.trusted}>
     {!snapshot.trusted && <p>{t("Trust this workspace to edit chat settings.")}</p>}
-    {choosing && profiles.length > 0 && <strong>{t("Saved connections")}</strong>}
-    {choosing && profiles.map(profile => <div key={profile.id} className="model-profile">
-      <div className="model-profile-actions">
-        <button type="button" className="model-start" title={profile.endpoint} onClick={() => void run(() => start(profile.id))}>
-          <Icon name={profile.location === "local" ? "monitor" : "cloud"} />
-          <span><strong>{profile.name}</strong><small>{profile.model}</small></span><Icon name="plus" />
-        </button>
-        <button type="button" className="quiet-icon" aria-label={profile.oauth ? t("Sign in again") : t("Update API key")} title={profile.oauth ? t("Sign in again") : t("Update API key")}
-          onClick={() => { reset(); if (profile.oauth) return signIn(profile.oauth, undefined, profile.id); setEdit({ id: profile.id, key: "", remove: false }); }}><Icon name="settings" /></button>
-        <button type="button" className="quiet-icon" aria-label={t("Remove connection")} title={t("Remove connection")}
-          onClick={() => { reset(); setEdit({ id: profile.id, key: "", remove: true }); }}><Icon name="trash" /></button>
-      </div>
-      {edit?.id === profile.id && <>
-        <p>{profile.endpoint}</p>
-        {edit.remove ? <p>{t("Remove the connection and its key? Saved chats will remain readable.")}</p>
-          : <input type="password" autoComplete="off" placeholder={t("API key")} aria-label={t("API key")} value={edit.key} onChange={e => setEdit({ ...edit, key: e.target.value })} />}
-        <div className="model-buttons">
-          <button type="button" className="secondary-btn" onClick={reset}>{t("Cancel")}</button>
-          <button type="button" className="primary-btn" disabled={!edit.remove && !edit.key.trim()} onClick={() => void run(async () => {
-            await request(edit.remove ? { type: "removeModelConnection", id: profile.id } : { type: "replaceModelKey", id: profile.id, key: edit.key });
-            reset();
-          })}>{edit.remove ? t("Remove connection") : t("Update API key")}</button>
-        </div>
-      </>}
-    </div>)}
     {error && <p className="inline-error" role="alert">{error}</p>}
-    {choosing && !edit && <>
-      <div role="group" aria-label={t("Connection method")} className="provider-tabs">
-        {([["account",t("Sign in with an account")],["local",t("Local models")],["api","API"]] as const).map(([id,label]) =>
-          <button type="button" key={id} aria-pressed={tab===id} onClick={() => { reset(); setTab(id); }}>{label}</button>)}
-      </div>
-      {tab === "account" ? <AccountProviders {...{ snapshot, accounts, run, start, close }} login={signIn} />
-        : tab === "local" ? <LocalProviders trusted={snapshot.trusted} choose={value => {
-          setSettings(value); setPreset(false); setError("");
-        }} /> : <>
-      <p>{t("The provider receives the messages in this chat. Project files and commands are unavailable. API usage may be billed separately.")}</p>
-      <button type="button" className="secondary-btn" onClick={() => { reset(); setPreset(false); setSettings(custom); }}>{t("Custom API")}</button>
+    {reconnect?.oauth && <button className="primary-btn" type="button"
+      onClick={() => signIn(reconnect.oauth!, undefined, reconnect.id)}>{t("Sign in again")} · {reconnect.name}</button>}
+    {choosing && !reconnect && <>
+      {(tab === "account" || tab === "cloud") &&
+        <AccountProviders {...{ snapshot, accounts, run, start, close }} cloud={tab === "cloud"} login={signIn} />}
+      {tab === "local" && <LocalProviders trusted={snapshot.trusted} choose={value => {
+        setSettings(value); setPreset(false); setError("");
+      }} />}
+      {tab === "cloud" && <>
       <label>{t("API providers ({0})", providerCatalog.length)}
         <input type="search" value={query} placeholder={t("Search by provider or domain")} onChange={e => setQuery(e.target.value)} />
       </label>
@@ -134,14 +119,14 @@ export function ModelConnections({ snapshot, close, accounts }: { snapshot: Work
         : <p>{t("No models listed. Enter the model ID manually.")}</p>}
     </>}
     {settings && <>
-      <label>{t("Connection name")}<input type="text" maxLength={100} value={settings.name} onChange={e => patch({ name: e.target.value })} /></label>
+      <label>{t("Connection name")}<input type="text" maxLength={80} readOnly={!!replaceApi} value={settings.name} onChange={e => patch({ name: e.target.value })} /></label>
       <label>{t("API base URL")}<input type="url" readOnly={preset} value={settings.endpoint} placeholder="https://example.com/v1"
         onChange={e => { patch({ endpoint: e.target.value, key: "" }); setSuggestions([]); }} /></label>
       <label>{t("API format")}<select value={settings.protocol} onChange={e => patch({ protocol: e.target.value as ModelApi })}>
         <option value="openai">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option><option value="anthropic">Anthropic Messages</option>
       </select></label>
       {tab !== "local" ? <><label>{t("API key")}<input type="password" value={settings.key} autoComplete="off" onChange={e => patch({ key: e.target.value })} /></label>
-      <p>{t("Check the domain before entering a key. Only use a key issued for this service. VS Code stores it in SecretStorage. Leave blank for servers without authentication.")}</p></> : <details className="provider-advanced">
+      <p>{(replaceApi || needsAgent(access)) ? t("Check the domain before entering a key.") : t("Check the domain before entering a key. Only use a key issued for this service. VS Code stores it in SecretStorage. Leave blank for servers without authentication.")}</p></> : <details className="provider-advanced">
         <summary>{t("API key")}</summary><input type="password" aria-label={t("API key")} value={settings.key}
           autoComplete="off" onChange={e => patch({key:e.target.value})} />
       </details>}
@@ -155,10 +140,12 @@ export function ModelConnections({ snapshot, close, accounts }: { snapshot: Work
           {suggestions.map(model => <option key={model} value={model}>{model}</option>)}
         </select>}
       </div>
+      {snapshot.limitPolicy && <ConnectionAccess value={access} onChange={setAccess} />}
+      <p>{(replaceApi || needsAgent(access)) ? t("Agent credentials are stored in the system vault.") : t("Text chat only. No project files or commands.")} {t("Your provider may charge for usage.")}</p>
     </>}
     {!choosing && <>
       <div className="model-buttons">
-        <button type="button" className="secondary-btn" onClick={reset}>{t("Cancel")}</button>
+        <button type="button" className="secondary-btn" onClick={tab === "api" ? done : reset}>{t("Cancel")}</button>
         <button type="button" className="secondary-btn" disabled={!valid} onClick={() => save(false)}>{t("Save connection")}</button>
         <button type="button" className="primary-btn" disabled={!valid} onClick={() => save(true)}>{t("Save and start chat")}</button>
       </div>
@@ -205,8 +192,9 @@ export function ModelComposer({ thread, drafts, open, snapshot }: { snapshot: Wo
   const [busy, setBusy] = useState(false);
   const text = useSyncExternalStore(drafts.subscribe, () => drafts.get(thread.id).text);
   const running = thread.status === "running";
+  const paused = snapshot.providerAccounts.some(a => a.id === linkedAccountId(info.connection) && !a.enabled);
   async function send() {
-    if (busy || running || !text.trim()) return;
+    if (busy || running || paused || !text.trim()) return;
     setBusy(true); setError("");
     try {
       await request({ type: "sendModelChat", threadId: thread.id, text });
@@ -220,7 +208,10 @@ export function ModelComposer({ thread, drafts, open, snapshot }: { snapshot: Wo
       <AgentRequest key={prompt.id} prompt={prompt} threadId={thread.id} />)}</div>}
     {info.activity && <div className="agent-activity" role="status">{info.activity}</div>}
     {(error || info.error) && <p className="inline-error" role="alert">{error || info.error}</p>}
-    {info.disconnected ? <p>{t("Connection removed. This chat is read-only.")}</p> : info.cloudSession ? <div className="model-buttons">
+    {info.disconnected || (paused && !running) ? <div className="model-buttons">
+      <p>{paused ? t("Paused") : t("Connection removed. This chat is read-only.")}</p>
+      <button type="button" className="secondary-btn" onClick={open}>{t("Choose connection")}</button>
+    </div> : info.cloudSession ? <div className="model-buttons">
       <span>{info.loading ? t("Loading cloud chat…") : t("Cloud history is read-only.")}</span>
       <button className="secondary-btn" disabled={info.loading} onClick={() => void request({ type: "readClaudeCloud", threadId: thread.id })
         .catch(e => setError(e.message))}>{t("Refresh chat")}</button>
@@ -236,12 +227,12 @@ export function ModelComposer({ thread, drafts, open, snapshot }: { snapshot: Wo
       {!info.coding && <small>{t("Text chat only. No project files or commands.")}</small>}
     </>}
     {info.coding ? <>
-      <button type="button" className="agent-folder" title={t("Providers")} onClick={open}>{info.name} · {info.cwd}</button>
+      <button type="button" className="agent-folder" title={t("Connections")} onClick={open}>{info.name} · {info.cwd}</button>
       <AutopilotBar thread={thread} busy={busy} snapshot={{...snapshot, autopilotAvailable:true, canKeepAwake:false}}
         onStop={stop} onNotice={setError} onDraft={() => {}} />
     </> : <div className="model-composer-controls">
       <ExtensionMenu trusted />
-      <button type="button" title={t("Providers")} onClick={open}>{info.name} · {info.cloudSession ? t("Cloud") : thread.model}</button>
+      <button type="button" title={t("Connections")} onClick={open}>{info.name} · {info.cloudSession ? t("Cloud") : thread.model}</button>
       <LanguageSwitch />
     </div>}
   </footer>;

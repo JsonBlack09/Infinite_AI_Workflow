@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.21
+
+- Choose **☰ → Support the author** in chat to open the author's Tribute
+  page in your browser. The menu icon loads locally.
+- Keep account names, quota percentages and reset times readable in the expanded
+  list of accounts at their limit. Selection stays disabled until reset.
+- Pick a saved connection in chat. Paused profiles stay in Connections.
+  The model menu shows the selected provider's models and lets you star favorites.
+- Review the estimated next account and choose a rotation strategy for new
+  chats. When a limit interrupts file or command work, automatic rotation
+  skips API profiles that lack the tools already used by the task.
+- Add an existing CLI sign-in explicitly. Saved accounts and chat history
+  remain available after the update.
+- Open Settings → Connections to see accounts and saved models together.
+  Add an installed agent, choose a cloud provider, find a local model or
+  enter a custom API. Existing connections retain their credentials and chats.
+- Select automatic rotation, project files and command execution separately
+  for compatible API connections. New connections start in manual text mode.
+  API commands require confirmation, including in Full access mode.
+
 ## 0.9.18
 
 - Add Model API profiles to Settings → Accounts. When a profile reports a

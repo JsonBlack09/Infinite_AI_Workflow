@@ -543,7 +543,9 @@ test("settings stay legible and compact at narrow panel widths", () => {
     path.resolve(__dirname, "../../webview/src/settings.css"), "utf8",
   );
   // Inactive categories must stay hidden even when a layout rule sets display.
-  for (const section of ["accounts", "agents", "switching", "local", "sandbox"]) {
+  assert.doesNotMatch(app, /settings-panel-agents|setSettingsStart\("agents"\)/);
+  assert.match(app, /\["accounts", "Connections"/);
+  for (const section of ["general", "accounts", "switching", "local", "sandbox"]) {
     assert.ok(app.includes(`hidden={section !== "${section}"}`));
     assert.ok(app.includes(`id="settings-panel-${section}"`));
   }

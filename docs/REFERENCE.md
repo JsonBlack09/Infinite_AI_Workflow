@@ -35,7 +35,7 @@ These are defaults for a new profile. Individual chats, workspace overrides and 
 | `octoaiInfinite.codex.reasoning` | `""` | string | Default reasoning effort for Codex. |
 | `octoaiInfinite.autoSwitchOnLimit` | `true` | boolean | Automatically switch accounts when a usage limit is reached in new chats. |
 | `octoaiInfinite.switchBackOnRecovery` | `true` | boolean | Return to the preferred provider when available again. |
-| `octoaiInfinite.fallbackPriority` | `["claude_code","codex"]` | `claude_code`, `codex` | Provider order for automatic switching. |
+| `octoaiInfinite.fallbackPriority` | `["claude_code","codex"]` | `claude_code`, `codex`, `model_api` | Provider order for automatic switching. |
 | `octoaiInfinite.autoResumeOnLimitReset` | `true` | boolean | Resume paused tasks when the usage limit resets. |
 | `octoaiInfinite.unknownLimitRetrySeconds` | `600` | number ≥ 0 | Retry interval in seconds when the reset time is unknown. Set 0 to wait indefinitely. |
 | `octoaiInfinite.daemonPath` | `""` | string | Optional custom daemon executable. Leave empty to use the bundled version. |
@@ -52,7 +52,9 @@ Install the local program and sign in before opening a coding chat.
 
 ## API presets
 
-The [catalog](../src/providerCatalog.ts) contains **306 presets**. Search by name or domain in **Settings → Providers → API**. Verify the destination before entering a key.
+The [catalog](../src/providerCatalog.ts) contains **306 presets**. Search by name or domain and verify the destination before entering a key.
+
+- Open **Settings → Connections → Add connection → Cloud provider**.
 
 The count is the number of bundled model suggestions for that endpoint. Zero means you may need to enter an ID manually. Availability, billing and live model lists depend on the provider and your account. Custom API connections can also use the Responses protocol.
 
