@@ -98,6 +98,9 @@ starts the bundled host and daemon, opens an isolated project, checks cancellati
 and confirmation of the license dialog, exchanges a message with a loopback
 model, switches language and closes the chat. The test substitutes an in-memory
 credential store for Password Safe. It requires no provider account.
+On macOS, run it with the default Keychain available. The host inherits
+`HOME` to let macOS locate the Keychain. The test project, plugin data
+and CLI profiles use temporary directories.
 
 Add `--api-rotation` to test two disposable Model API profiles. The test
 uses the operating system credential vault, edits a disposable file and returns

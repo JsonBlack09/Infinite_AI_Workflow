@@ -104,7 +104,9 @@ try {
     stdio: ["pipe", "pipe", "inherit"],
     env: {
       ...process.env,
-      HOME: temp,
+      // macOS resolves the default Keychain through HOME. The real IDE inherits
+      // it. Keep the project, host storage and CLI profiles in the fixture.
+      HOME: process.platform === "darwin" ? process.env.HOME : temp,
       USERPROFILE: temp,
       CODEX_HOME: join(temp, "codex"),
       CLAUDE_CONFIG_DIR: join(temp, "claude"),

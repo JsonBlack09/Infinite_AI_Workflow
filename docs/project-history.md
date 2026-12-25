@@ -4,6 +4,12 @@
 
 ## 25 декабря 2026 года
 
+- [Visual Studio Marketplace принял 0.9.18](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51758419383).
+  Шесть VSIX скачаны с серверов Microsoft. Имена и содержимое каждого файла
+  в архивах совпали с выпуском GitHub. Сразу после публикации поиск ещё
+  возвращал 0.9.17. На всех шести платформах служба из VSIX прошла проверку
+  профилей после перезапуска, правки и очереди. Исправления проверок
+  ZIP для Windows и macOS описаны в [№16 и №17](issues/jetbrains.md).
 - [На GitHub опубликован выпуск 0.9.18](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.18).
   После проверки всех 13 SHA-256 черновик с шестью VSIX, шестью ZIP
   для ручной установки и JetBrains-SHA256SUMS стал последним выпуском.
