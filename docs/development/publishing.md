@@ -52,7 +52,10 @@ After attaching the six manual JetBrains ZIPs, run **Actions → Check published
 packages** on the matching ref. The [workflow](../../.github/workflows/native-packages.yml)
 checks the runner architecture, extracts the service from the published VSIX and
 runs the packaged JetBrains host on each OS and CPU. Both checks use disposable
-accounts and loopback responses. The IDE windows themselves are tested separately.
+accounts and loopback responses. The VSIX check covers a restart and an edit
+interrupted by HTTP 429. A queued follow-up must wait until the second account
+has finished the edit and then read the updated file once. The JetBrains check
+also verifies command approval. The IDE windows themselves are tested separately.
 
 ## Retry Marketplace publication
 
