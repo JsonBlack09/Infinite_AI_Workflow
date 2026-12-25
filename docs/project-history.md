@@ -4,6 +4,85 @@
 
 ## 25 декабря 2026 года
 
+- **Итог 0.9.23.** GitHub, Microsoft и JetBrains выдают пакеты для всех
+  шести платформ. [Основной запуск после публикации](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51819770252/attempts/1)
+  подтвердил пять платформ. Для macOS 15 ARM64 GitHub дважды не выделил
+  машину за 15 минут. [Вторая отмена](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51819770252/job/160209887150)
+  тоже произошла до первого шага. Общий статус этого запуска остался красным.
+  В [отдельном задании macOS 26 ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51823612870/job/160216042406)
+  из того же тега скачаны и проверены оба пакета. В `053b532` относительно
+  тега изменена только матрица проверки. Образ выбран по [списку GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+  Повторных публикаций не было.
+  Журналы всех шести машин подтверждают запуск службы, работу хоста JetBrains,
+  продолжение правки после HTTP 429 и подтверждение команды.
+
+- **JetBrains Marketplace 0.9.23.** У всех шести обновлений значения
+  `approve` и `listed` стали `true`. Сразу после одобрения на Linux и macOS
+  x64 ещё выдавалась 0.9.22. При повторном запросе для IU-261.27258.209
+  без новой отправки получена 0.9.23 на всех платформах. В каждом ZIP
+  50 файлов совпали с загрузкой. Пять проверок опубликованных пакетов прошли.
+  [macOS ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51819770252/job/160203755140)
+  отменена после 15 минут очереди без запуска шагов. Запрошен повтор этого задания.
+
+- **JetBrains Marketplace, Windows x64.** Одобрено обновление 1242085.
+  Из каталога получен архив 0.9.23, сверены 50 файлов. В [панели IDEA 2026.1.5.3](development/verification.md)
+  при продолжении чата с помощью Codex CLI оба счётчика изменились с 49 на 98.
+
+- **Установка из каталога VS Code.** В Windows x64 в новом профиле
+  VS Code 1.151.0 команда `--install-extension Darklight.octoai-infinite`
+  без номера версии установила 0.9.23. Все 95 файлов совпали с выпуском
+  после исключения служебного поля `__metadata`. В Chrome проверены
+  пояснения о расходе на странице Microsoft, в Description и Changelog
+  JetBrains и в заметках GitHub. Все четыре снимка Microsoft и семь
+  JetBrains загрузились. Сверены ссылки на лицензии, исходники описания,
+  политика конфиденциальности и GitHub Funding.
+
+- **Каталоги 0.9.23.** API Microsoft вернул все шесть вариантов. В Details
+  и Changelog проверены описание и журнал изменений. JetBrains принял
+  [1242085](https://plugins.jetbrains.com/api/updates/1242085),
+  [1242086](https://plugins.jetbrains.com/api/updates/1242086),
+  [1242087](https://plugins.jetbrains.com/api/updates/1242087),
+  [1242089](https://plugins.jetbrains.com/api/updates/1242089),
+  [1242090](https://plugins.jetbrains.com/api/updates/1242090) и
+  [1242091](https://plugins.jetbrains.com/api/updates/1242091) на модерацию.
+  Сохранены Description и Changelog. Публичные поля и пять вкладок совпали
+  с исходниками. На этом этапе загрузка для IDEA возвращала 0.9.22.
+
+- **GitHub 0.9.23.** В [выпуске](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.23)
+  сверены шесть VSIX, шесть ZIP и JetBrains-SHA256SUMS. Сохранены
+  пояснение о старых чатах, инструкция, ссылки на лицензию, проверку
+  и Tribute. Запущена [проверка опубликованных файлов](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51819770252).
+  У Microsoft все файлы 0.9.23 по прямым ссылкам совпали с GitHub,
+  пока обычная установка по идентификатору ещё выбирала 0.9.22.
+
+- **Выпуск VSIX 0.9.23.** Во всех шести журналах [Release](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51816733076)
+  подтверждены Codex CLI 0.180.0-alpha.5.1 и итоги 49 → 98. У всех шести
+  скачанных с GitHub VSIX контрольные суммы совпали с проверенными пакетами.
+  [Microsoft принял шесть публикаций](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51816733076/job/160202036702).
+  Для Open VSX подготовлены шесть проверенных файлов и SHA256SUMS.
+  Сверены двенадцать архивов JetBrains, включая лицензии, значок, переводы
+  и службу из соответствующего VSIX. Содержимое Windows x64, включая файлы
+  в JAR, совпало с проверенным в IDEA. Оба ZIP для Windows x64 прошли
+  проверку хоста с HTTP 429 и подтверждением команды.
+
+- **Повторная проверка 0.9.23 по тегу, Windows x64.** [Старые и новые чаты](development/verification.md)
+  в VS Code и IDEA проверены с одной службой. У VSIX из задания `160194142874`
+  SHA-256 `c7d943d41fbd89ed0c9a5f9679b6649a403627dc129b066848279fe74316de47`.
+  Две установки VS Code в отдельных профилях совпали с 95 файлами пакета.
+  Основной профиль не изменялся.
+
+- **Сайт 0.9.23.** В Chrome на Windows x64 для ширины 390 и 1440 пикселей
+  загружен новый файл `index-DS5QTLt-.js`. Сверены пояснение об отчётах,
+  примеры сумм по чату и цепочке, выбор следующего аккаунта, переходы
+  к трём разделам, все изображения, видео и переход на Tribute. Ошибок
+  загрузки нет. [CI коммита с тегом](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51816730069)
+  прошёл. В отдельном VS Code с 0.9.22 повторно зафиксированы пустой журнал
+  для двух запросов и отчёты CLI с итогами 49 и 98.
+
+- **Отправка тега 0.9.23.** Тег на `d8dae86` запустил [Release](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51816733076).
+  Проверка протокола пройдена. [Обновление сайта](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51816754029)
+  отправлено в gh-pages на `f46487d`. До отправки 16 файлов совпали со сборкой.
+
 - **Проверка 0.9.23 перед тегом.** [Служба из шести VSIX](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51805603718)
   и установленный CLI подтвердили 49 → 98. В [панели IDEA](development/verification.md)
   на Windows x64 тот же результат. Для полного выпуска добавлено обязательное

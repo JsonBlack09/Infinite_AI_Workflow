@@ -1,6 +1,6 @@
 # Infinite AI Workflow. Руководство пользователя и разработчика
 
-Для версии 0.9.22 · [Исходный код](https://github.com/JsonBlack09/Infinite_AI_Workflow) · [Выпуски](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases) · [Сообщить об ошибке](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues) · [Изменения](../../CHANGELOG.md)
+Для версии 0.9.23 · [Исходный код](https://github.com/JsonBlack09/Infinite_AI_Workflow) · [Выпуски](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases) · [Сообщить об ошибке](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues) · [Изменения](../../CHANGELOG.md)
 
 **Аккаунты меняются автоматически. Задача продолжается.**
 
@@ -106,11 +106,11 @@
 Пример для PowerShell, если файл лежит в текущей папке и нужная команда `code` доступна в PATH:
 
 ```powershell
-code --install-extension .\Infinite-AI-Workflow-win32-x64-0.9.22.vsix
+code --install-extension .\Infinite-AI-Workflow-win32-x64-0.9.23.vsix
 code --list-extensions --show-versions | Select-String 'darklight.octoai-infinite'
 ```
 
-Ожидаемая строка для этого выпуска — `darklight.octoai-infinite@0.9.22`. Если редакторов несколько, запускайте `code` именно из нужной установки. Проверяйте профиль, локальное или удалённое окно и версию в карточке.
+Ожидаемая строка для этого выпуска — `darklight.octoai-infinite@0.9.23`. Если редакторов несколько, запускайте `code` именно из нужной установки. Проверяйте профиль, локальное или удалённое окно и версию в карточке.
 
 **Почему встречается старое имя.** Отображаемое название — **Infinite AI Workflow**. Идентификатор `Darklight.octoai-infinite`, пространство настроек `octoaiInfinite` и часть внутренних путей сохранены для совместимости. Это правильные значения. Если старым осталось именно название на карточке, проверьте установленный VSIX. Сборка файла на диске, установка в профиль разработки и установка в основной профиль — три отдельных действия. Не переименовывайте каталоги хранилища и не удаляйте базу ради обновления подписи.
 

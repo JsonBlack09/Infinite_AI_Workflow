@@ -70,6 +70,11 @@ on a collapsed chain and individual counts when expanded.
 Try the [interactive example](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics)
 to compare three chats from one task.
 
+Since 0.9.23, older Codex chats can recover counts from a matching local
+session report. Open **Statistics** without sending another message.
+A dash means no count is available. The **≥** symbol marks a partial total.
+See the [IDEA verification screenshots](../docs/development/verification.md).
+
 ## Requirements and compatibility
 
 Each ZIP includes Node.js and the Rust service. Choose `win32` for Windows,
@@ -79,7 +84,8 @@ Runtime with JCEF and the Terminal plugin enabled.
 
 The tool window and chat were tested on Windows x64 with IntelliJ IDEA
 Community 2024.3.7.1, PyCharm 2024.3 and IntelliJ IDEA 2026.1.
-The [0.9.22 package checks](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51795343417)
+The 0.9.23 package checks on [five platforms](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51819770252/attempts/1)
+and [macOS ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51823612870)
 ran the bundled host and daemon on Windows, Linux and macOS on x64 and ARM64.
 They used a local model simulator to test edits across an account switch and
 command approval. They also checked reported input and output tokens and the

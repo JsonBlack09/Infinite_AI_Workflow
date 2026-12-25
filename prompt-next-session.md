@@ -13,23 +13,27 @@ VSIX, сверены 95 файлов. Владелец перезагружае�
 установленного Codex CLI. В старой цепочке доступны 16 из 18 отчётов.
 
 Действует [П17](docs/rules/testing.md#проверка-фактического-исполнения).
-[Протокол 0.9.23](docs/development/verification.md) заполнен. Перед выпуском
-сверь наличие тега и состояние процесса Release. Проверка по тегу
-повторяет запуск службы из каждого окончательного VSIX с Codex CLI.
+[Протокол 0.9.23](docs/development/verification.md) заполнен.
+[Release](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51816733076)
+перед публикацией проверил с Codex CLI службу из каждого VSIX. На всех шести
+платформах подтверждены 49 и затем 98 в журнале и обоих ответах статистики.
+На Windows x64 в отдельных профилях VS Code и IDEA после обновления 0.9.22
+история показала 98 с отчётом и прочерк без него. Новых запросов не было.
 
-**Опубликованная 0.9.22.** Проверялись интерфейс и профили Model API.
-Прошли 443 теста Rust, 263 теста TypeScript, Clippy, сборка интерфейса,
-проверки Chrome и хоста JetBrains. В Chrome подтверждены 53 280 токенов
-в выбранном чате, 128 460 по цепочке, два переключения, совпадение имён,
-отсутствие отчёта, ширина 282 пикселя и клавиатура. В ZIP JetBrains
-проверены ответ API с 26 входными и 7 выходными токенами, настройка списка,
-продолжение правки и подтверждение команды после HTTP 429.
+**Выпуск 0.9.23.** Тег `v0.9.23` указывает на `d8dae86`.
+[Все 12 пакетов GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.23)
+и [шесть VSIX Microsoft](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite)
+доступны. [Шесть обновлений JetBrains](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/versions)
+одобрены и доступны для IDEA 2026.1. Запуск на Windows x64 проверен
+в IDEA 2026.1.5.3. [Номера обновлений](docs/project-history.md).
+Не повторяй загрузку. После публикации проверены служба и хост на всех
+шести платформах. [Пять заданий](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51819770252/attempts/1)
+прошли сразу. Из-за нехватки машин в очереди GitHub [macOS ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51823612870)
+проверена отдельно на macOS 26. Сайт опубликован из `f46487d`.
 
-[Проверка всех шести платформ](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51795343417)
-завершена успешно, включая [повтор на macOS ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51795343417/job/160132227217).
 При работе с Open VSX сначала сверь регистрацию [Darklight](https://open-vsx.org/api/Darklight)
 и доступ к публикации. На 25 декабря реестр вернул 404, токен для проекта
-не предоставлен. В `dist/open-vsx/0.9.22` уже подготовлены шесть проверенных VSIX.
+не предоставлен. В `dist/open-vsx/0.9.23` уже подготовлены шесть проверенных VSIX.
 
 Пакет VS Code 0.9.22 для Windows x64 заменён локальной 0.9.23.
 [Результаты и SHA-256](docs/project-history.md).
@@ -42,13 +46,6 @@ VSIX, сверены 95 файлов. Владелец перезагружае�
 Тег `v0.9.21` указывает на `e87f9f6`, [сборка по тегу](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51786319399)
 отменена. GitHub Release 0.9.21 нет. Не перезапускай эту сборку.
 
-Выпуск 0.9.22 завершён. [Все 12 пакетов GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.22),
-[шесть VSIX Microsoft](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite)
-и [шесть обновлений JetBrains](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/versions)
-доступны. У [1242032–1242037](docs/project-history.md) подтверждены одобрение
-и выдача для IDEA IU-261.27258.209. Тег `v0.9.22` указывает на `bd47f16`. SHA-256 выпуска, лицензии
-и переводы сверены. Не повторяй публикацию. Для следующего выпуска см.
-[проверку выдачи](docs/development/publishing.md#checking-the-live-catalogs).
 Для проверки интерфейса на остальных платформах запусти редактор
 в чистом профиле, открой чат и проверь форму Model API. На Windows x64
 это уже проверено.
