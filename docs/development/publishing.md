@@ -45,8 +45,14 @@ git tag "$tag" && git push origin "$tag"
    and checks the record is complete for publication under [П17](../rules/testing.md#проверка-фактического-исполнения),
 2. builds all six daemons from `crates/` on hosts that can target them,
 3. packages one VSIX per target (`check-daemon` blocks a stale or foreign binary),
-4. attaches the VSIXes to a GitHub release, and
-5. downloads the release, checks all six package identities and platforms,
+4. runs each packaged daemon on its own OS and architecture before publishing.
+   The [native check](../../.github/workflows/release.yml) runs
+   `node scripts/smoke-daemon.mjs --api-rotation --codex-usage` with the pinned
+   Codex CLI and local responses. It checks both statistics views and the ledger
+   after each turn. A full manual build runs this check too. Single-target
+   rebuilds only produce the requested artifact.
+5. attaches the six verified VSIXes to a GitHub release, and
+6. downloads the release, checks all six package identities and platforms,
    and publishes them with `vsce publish --oidc`.
 
 ## Rebuilding one target

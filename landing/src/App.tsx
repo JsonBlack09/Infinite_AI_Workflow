@@ -323,8 +323,8 @@ function StatisticsSection() {
             The ≥ symbol marks a partial total.
           </p>
           <p>
-            For older Codex chats, the extension can recover token counts from a matching
-            local session report without sending a new request.
+            Some older chats can show token counts again when a matching local session
+            report is available. You don’t need to send another message.
           </p>
         </div>
         <div className="usage-example">
