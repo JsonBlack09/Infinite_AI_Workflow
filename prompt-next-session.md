@@ -5,11 +5,10 @@
 25 декабря 2026 года. Прочитай [AGENTS.md](AGENTS.md), затем проверь
 [текущий контекст](CONTEXT.md) и последние указания пользователя.
 
-Версия в манифесте 0.9.18. Проверь тег, [сборку](.github/workflows/release.yml),
-выдачу VS Code и JetBrains и [проверку пакетов](.github/workflows/native-packages.yml)
-перед повтором внешних действий. Профили API с инструментами и продолжение
-правок проверены на Windows x64. См. [историю](docs/project-history.md).
-Не используй тестовые архивы 0.9.17 для публикации.
+Тег v0.9.18 и [все файлы выпуска](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.18)
+уже опубликованы, SHA-256 сверены. Не меняй тег. Проверь
+[запуск на шести платформах](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51757953723),
+выдачу VS Code и JetBrains перед повтором внешних действий. См. [историю](docs/project-history.md).
 
 У [доната Tribute](docs/listing/tribute.md) уже проверены название, описание,
 превью и публичная форма по прежнему адресу. Для сверки зачисления нужна

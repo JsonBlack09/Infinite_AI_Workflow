@@ -18,7 +18,11 @@
   Для каждого аккаунта можно включить инструменты проекта. На Windows x64
   проверены правки через два профиля, HTTP 429, продолжение в том же рабочем
   каталоге, очередь и подтверждение команды. См. [№14](docs/issues/accounts.md).
-  Публикацию и выдачу каталогов проверяй отдельно для каждой платформы.
+  После [исправления проверки macOS x64](docs/issues/marketplaces.md)
+  на GitHub опубликованы [все 12 пакетов](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.18).
+  Запущена [проверка на шести платформах](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51757953723).
+  На Windows x64 и Linux x64 проверена отдельная доставка из очереди
+  после завершения прерванной правки.
 
 - **JetBrains Marketplace**. Карточка [37714](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow)
   содержит описание, инструкцию, семь изображений и ссылку на Tribute.
