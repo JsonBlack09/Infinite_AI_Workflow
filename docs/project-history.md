@@ -4,6 +4,99 @@
 
 ## 25 декабря 2026 года
 
+- **Документация 0.9.22.** В README и руководствах на обоих языках добавлены
+  ссылки на каталоги и [пример расхода](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics).
+  Описаны установка из редактора и ручной выбор пакета. Проверки из корня —
+  `python scripts/check_docs.py` и `node scripts/docs-reference.mjs --check`.
+
+- **Проверка сайта и каталогов 0.9.22.** После [исправления №23](issues/landing.md)
+  и [публикации](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51797389477)
+  в Chrome на Windows x64 при ширине 1440 и 390 пикселей проверены прямые
+  ссылки на статистику, подключение и видео, сумма и отдельный чат, обе
+  стратегии ротации, загрузка всех картинок и перемотка на 19, 37 и 53 секунды.
+  Ошибок страницы и HTTP нет. Оба значка совпадают с исходниками. Страница
+  Tribute открылась без входа. На страницах Microsoft и JetBrains видны
+  Statistics и Connections. Сверены три обновлённые вкладки JetBrains.
+
+- **Проверка пакетов 0.9.22 на GitHub.** В [первом запуске](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51795343417/attempts/1)
+  прошли Windows и Linux на x64 и ARM64, macOS x64. Для [macOS ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51795343417/job/160125955470)
+  GitHub не выделил машину, шаги не запускались. Отправлено на повтор
+  [только это задание](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51795343417/job/160132227217).
+  Загрузка пакетов и публикация в каталоги не повторялись.
+
+- **JetBrains Marketplace 0.9.22.** У всех шести обновлений подтверждены
+  `approve=true` и `listed=true`. По запросу IDEA IU-261.27258.209 получены
+  нужные архивы. Все 50 файлов каждого совпали с отправленным пакетом.
+  Проверены заметки версии, семь снимков, цветной значок и обе иллюстрации
+  Account Rotation. Лицензия из карточки, тега и main совпала с исходником,
+  в 18 пакетах сверены LICENSE.txt и оба уведомления из licenses.
+
+  | Платформа | x64 | ARM64 |
+  | --- | --- | --- |
+  | Windows | [1242032](https://plugins.jetbrains.com/api/updates/1242032) | [1242037](https://plugins.jetbrains.com/api/updates/1242037) |
+  | macOS | [1242034](https://plugins.jetbrains.com/api/updates/1242034) | [1242033](https://plugins.jetbrains.com/api/updates/1242033) |
+  | Linux | [1242035](https://plugins.jetbrains.com/api/updates/1242035) | [1242036](https://plugins.jetbrains.com/api/updates/1242036) |
+
+- **Сайт 0.9.22 и About.** В GitHub About добавлено сравнение расхода
+  токенов по чату и задаче. Адрес сайта сохранён. В ветку `gh-pages`
+  отправлена [сборка 2e732ed](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51796602552).
+  На Windows x64 `npm --prefix landing run smoke:visual` прошёл в Chrome на пяти
+  ширинах от 320 до 1440 пикселей и с ограничением движения. Сверены примеры
+  выбора чата и переключения аккаунтов, сумма 106 980 + 21 480 токенов,
+  путь добавления подключения, осьминог и ссылка Tribute.
+
+- **Visual Studio Marketplace 0.9.22.** На шести платформах сверены
+  все 97 записей VSIX с файлами GitHub, тексты Details и Changelog.
+  На Windows x64 VS Code 1.151.0 в отдельном профиле выбрал 0.9.22 при
+  установке по ID без номера версии. Совпали все 95 файлов расширения.
+  Для проверки через CLI сначала выполни `code --version`. На этой машине
+  системная команда запускает 1.94.0, ниже требуемой 1.99, а активный редактор
+  использует отдельный `bin/code.cmd` от 1.151.0.
+
+- **Сверка выпуска 0.9.22.** [Release](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51793260292)
+  завершён. В [выпуске](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.22)
+  совпали SHA-256 шести VSIX, шести ZIP для ручной установки и JetBrains-SHA256SUMS.
+  Проверены заметки выпуска, ссылка Tribute и About. JetBrains принял обновления
+  1242032–1242037, в первой проверке до одобрения все шесть запросов от IDEA
+  и каталог VS Code возвращали 0.9.18. В JetBrains публичные Description
+  и Getting Started совпали с файлами 0.9.22. Первый запрос обновления
+  вкладки Account Rotation вернул HTTP 400. После сверки и передачи
+  идентификаторов страницы, плагина и исходного Markdown сохранены
+  Account Rotation, Supported Models и Changelog. Без входа сверены оба поля,
+  исходный текст всех пяти вкладок и ссылка Tribute.
+
+- **Пакеты 0.9.22.** Службы взяты из шести VSIX GitHub после сверки SHA-256.
+  У пар ZIP для ручной установки и каталога совпали все файлы, кроме
+  дескрипторов в JAR. Проверены лицензии, переводы, значок, ресурсы,
+  двоичные файлы и заметки. Оба ZIP для Windows x64 прошли
+  `node jetbrains/smoke.mjs --api-rotation` с соответствующим режимом.
+  Microsoft подтвердил приём шести VSIX, JetBrains принял
+  [1242032](https://plugins.jetbrains.com/api/updates/1242032) на модерацию.
+  Open VSX по-прежнему возвращает 404 для издателя и расширения.
+  В `dist/open-vsx/0.9.22` сохранены шесть VSIX GitHub и SHA256SUMS,
+  пройдена проверка `python scripts/check-release.py dist/open-vsx/0.9.22`.
+
+- **GitHub и установка 0.9.22.** В [выпуске](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.22)
+  опубликованы шесть VSIX. Сверены SHA-256, платформы, лицензии, переводы
+  и наличие статистики. Установленный в основной профиль VS Code 1.151.0
+  пакет Windows x64 совпал с версией из GitHub по всем 95 файлам.
+  SHA-256 `3cec431b23d4095392e50eaf534b3976623d795af8f4c27e4ce3b8ddcafd8f17`.
+  Окно оставили открытым для перезагрузки владельцем.
+
+- **Проверка обновления VS Code 1.151.0, Windows x64.** В тестовом
+  профиле прошли пять проверок расширения с `OCTOAI_TEST_PROFILE=1`.
+  Во временном каталоге установили 0.9.21 и обновили до 0.9.22
+  из сборки GitHub Actions. В установке 95 файлов. Служба из установленного
+  пакета прошла `node scripts/smoke-daemon.mjs --api-rotation`. В Chrome
+  на файлах этого пакета проверены меню открытого чата, частичная сумма
+  цепочки и текстовый чат с отчётом 26 + 7 токенов.
+
+- **Публикация 0.9.22.** Тег `v0.9.22` и основная ветка отправлены
+  на `bd47f16`. [CI](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51793260212)
+  прошёл, [процесс выпуска](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51793260292)
+  начал сборку всех шести VSIX. Перед отправкой GitHub и оба каталога
+  выдавали 0.9.18. Open VSX вернул 404 для пространства имён и расширения.
+
 Статистика 0.9.22 реализована и проверена на Windows x64.
 Прошли 443 теста Rust, 263 теста TypeScript, Clippy, сборка интерфейса,
 проверки Chrome и хоста JetBrains. В Chrome подтверждены 53 280 токенов

@@ -20,7 +20,10 @@ export default defineConfig({
   clearScreen: false,
   server: {
     fs: {
-      allow: [".", icon, "../media/marketplace-chat-tree.png", "../media/marketplace-account-quota.png"],
+      allow: [
+        ".", icon, "../media/marketplace-chat-tree.png", "../media/marketplace-account-quota.png",
+        "../webview/src/support-octopus.webp",
+      ],
     },
   },
 });

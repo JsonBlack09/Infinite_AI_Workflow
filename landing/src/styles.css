@@ -514,7 +514,8 @@ h3 {
   width: min(var(--max), calc(100% - 48px));
   margin: 0 auto;
   padding: clamp(84px, 10vw, 130px) 0 0;
-  scroll-margin-top: 90px;
+  /* The section padding already clears the fixed header. */
+  scroll-margin-top: 12px;
 }
 
 .section-head {
@@ -656,13 +657,23 @@ h3 {
 }
 
 .extension-copy,
-.rotation-example {
+.rotation-example,
+.usage-example {
   position: relative;
 }
 
 .extension-panel p {
   max-width: 38em;
   margin-bottom: 26px;
+}
+
+.extension-panel .extension-copy p:last-child {
+  margin-bottom: 0;
+}
+
+.extension-copy strong {
+  color: var(--text);
+  font-weight: 540;
 }
 
 .extension-panel ul {
@@ -692,22 +703,85 @@ h3 {
   background: var(--accent);
 }
 
-.rotation-example {
+.rotation-example,
+.usage-example {
   padding: clamp(14px, 2.2vw, 28px);
   border: 1px solid var(--line-strong);
   border-radius: 16px;
   background: var(--bg);
 }
 
-.rotation-example h3 {
+.rotation-example h3,
+.usage-example h3 {
   font-size: 1.16rem;
   font-weight: 580;
   margin: 0 0 6px;
 }
 
-.rotation-example p {
+.rotation-example p,
+.usage-example p {
   margin: 0 0 16px;
   font-size: 0.88rem;
+}
+
+.usage-example button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px 12px;
+  min-height: 46px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.usage-example button:hover {
+  background: var(--panel-strong);
+}
+
+.usage-example button[aria-pressed="true"] {
+  border-color: var(--accent-line);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.usage-example b {
+  font: 500 0.86rem var(--mono);
+}
+
+.usage-example i {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--green);
+}
+
+.usage-example [role="status"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line-strong);
+  padding: 16px 12px 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.usage-example [role="status"] strong {
+  width: 100%;
+  color: var(--text);
+  font-weight: 540;
+}
+
+.usage-example [role="status"] b {
+  color: var(--text);
+  margin-left: 4px;
 }
 
 .rotation-example [role="group"] {
@@ -921,7 +995,8 @@ h3 {
     margin-bottom: 22px;
   }
 
-  .rotation-example {
+  .rotation-example,
+  .usage-example {
     margin-inline: -8px;
   }
 

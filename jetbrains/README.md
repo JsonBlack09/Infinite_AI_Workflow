@@ -67,6 +67,8 @@ agent time, your messages, tool calls and changed files where available.
 Pick a chat by name or select **Entire chat chain** to compare usage across
 account switches. Turn on **Show tokens in the chat list** to see a total
 on a collapsed chain and individual counts when expanded.
+Try the [interactive example](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics)
+to compare three chats from one task.
 
 ## Requirements and compatibility
 

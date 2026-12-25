@@ -3,6 +3,7 @@ import { DONATION_URL, PROJECT_URL } from "./content";
 
 const navItems = [
   { href: "#continuity", label: "Continuity" },
+  { href: "#statistics", label: "Chat statistics" },
   { href: "#extension", label: "Extension" },
 ];
 
@@ -14,6 +15,7 @@ const toolLogos = [
 ];
 
 const brandIcon = new URL("../../media/icon.png", import.meta.url).href;
+const supportIcon = new URL("../../webview/src/support-octopus.webp", import.meta.url).href;
 const taskTree = new URL("../../media/marketplace-chat-tree.png", import.meta.url).href;
 const accountQuota = new URL("../../media/marketplace-account-quota.png", import.meta.url).href;
 
@@ -35,12 +37,10 @@ const continuityCards = [
   },
 ];
 
-const developerBullets = [
-  "Free for individuals, including independent commercial work",
-  "Search project history and group chats in Session Manager",
-  "OpenRouter and Hugging Face browser sign-in",
-  "Autopilot for agent chats",
-  "Local-first state and reviewable diffs",
+const connectionTips = [
+  "Star favorite models and preview which account can take over next.",
+  "Pause a connection and keep its credentials and chat history.",
+  "For compatible APIs, allow rotation, project files and commands separately. You confirm each command before it runs.",
 ];
 
 const sessionLog = [
@@ -55,10 +55,30 @@ export function App() {
   useScrollReveal();
   useEffect(() => {
     // On a direct link the browser can seek the anchor before React mounts.
-    const section = document.getElementById(window.location.hash.slice(1));
+    const hash = window.location.hash;
+    const section = document.getElementById(hash.slice(1));
     if (!section) return;
-    const frame = requestAnimationFrame(() => section.scrollIntoView({ behavior: "instant" }));
-    return () => cancelAnimationFrame(frame);
+    // Font loading can also change scrollY through browser scroll anchoring.
+    // Stop aligning the section as soon as the reader takes control.
+    const pending = new AbortController();
+    const cancel = () => pending.abort();
+    for (const event of ["wheel", "touchstart", "pointerdown", "keydown", "hashchange"]) {
+      window.addEventListener(event, cancel, { signal: pending.signal, passive: true });
+    }
+    const frame = requestAnimationFrame(() => {
+      if (pending.signal.aborted) return;
+      section.scrollIntoView({ behavior: "instant" });
+      void document.fonts.ready.then(() => {
+        if (!pending.signal.aborted && window.location.hash === hash) {
+          section.scrollIntoView({ behavior: "instant" });
+        }
+        cancel();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancel();
+    };
   }, []);
 
   return (
@@ -68,12 +88,13 @@ export function App() {
         <Hero />
         <LogoBand />
         <ContinuitySection />
-        <section id="jetbrains" className="section" data-reveal>
-          <div className="section-head">
+        <StatisticsSection />
+        <section id="jetbrains" className="section">
+          <div className="section-head" data-reveal>
             <p className="kicker">JetBrains preview</p>
             <h2>Follow one task across four chats.</h2>
           </div>
-          <figure className="rotation-demo">
+          <figure className="rotation-demo" data-reveal>
             <video controls playsInline preload="none" poster="./rotation.jpg"
               src="./rotation.mp4" aria-label="Automatic account rotation in the JetBrains plugin">
               <a href="./rotation.mp4">Download the demo</a>
@@ -267,23 +288,81 @@ function ContinuitySection() {
   );
 }
 
+const exampleChats = [
+  { title: "Test CSV export", input: 26260, output: 7160 },
+  { title: "Fix export errors", input: 34600, output: 7160 },
+  { title: "Export orders to CSV", input: 46120, output: 7160 },
+];
+const chain = {
+  title: "Entire chat chain",
+  input: exampleChats.reduce((sum, chat) => sum + chat.input, 0),
+  output: exampleChats.reduce((sum, chat) => sum + chat.output, 0),
+};
+const maxTokens = Math.max(...exampleChats.map(chat => chat.input + chat.output));
+const formatTokens = new Intl.NumberFormat("en-US").format;
+
+function StatisticsSection() {
+  const [selected, setSelected] = useState(chain);
+  return (
+    <section id="statistics" className="section">
+      <div className="section-head" data-reveal>
+        <p className="kicker">Chat statistics</p>
+        <h2>How many tokens did the whole task use?</h2>
+      </div>
+      <div className="extension-panel" data-reveal>
+        <div className="extension-copy">
+          <p>
+            In VS Code or a JetBrains IDE, open <strong>⋯ → Statistics</strong> on a chat.
+            See input and output tokens, agent time, your messages, tool calls and changed files
+            when available. Choose <strong>Entire chat chain</strong> to include earlier chats
+            after account switches.
+          </p>
+          <p>
+            Turn on <strong>Show tokens in the chat list</strong> for a total beside the task.
+            Expand it to see each chat’s count. A dash means the provider reported no usage data.
+            The ≥ symbol marks a partial total.
+          </p>
+        </div>
+        <div className="usage-example">
+          <h3>One task, two account switches</h3>
+          <p>Choose a chat to explore these sample token counts.</p>
+          <div role="group" aria-label="Example chats">
+            {[chain, ...exampleChats].map(chat => (
+              <button key={chat.title} aria-pressed={selected === chat} onClick={() => setSelected(chat)}>
+                <span>{chat.title}</span>
+                <b>{formatTokens(chat.input + chat.output)}</b>
+                {chat !== chain && <i aria-hidden="true" style={{ width: (chat.input + chat.output) / maxTokens * 100 + "%" }} />}
+              </button>
+            ))}
+          </div>
+          <div role="status" aria-atomic="true">
+            <strong>{selected.title}</strong>
+            <span>Input <b>{formatTokens(selected.input)}</b></span>
+            <span>Output <b>{formatTokens(selected.output)}</b></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ExtensionSection() {
   return (
     <section id="extension" className="section">
       <div className="section-head" data-reveal>
-        <p className="kicker">The extension</p>
+        <p className="kicker">Connections</p>
         <h2>Choose a model or a coding agent.</h2>
       </div>
       <div className="extension-panel" data-reveal>
         <div className="extension-copy">
           <p>
-            For text chats, connect Ollama, LM Studio, a VS Code model or an API.
-            Choose from 300+ API presets or connect your own endpoint.
-            For project work, connect a coding agent, choose a working folder
-            and decide which file changes and commands to allow.
+            Open <strong>Settings → Connections → Add connection</strong> to sign in with an
+            installed coding agent, choose a cloud provider, find a local model or connect
+            a custom API. Start with one of 300+ API presets or enter your own endpoint.
+            In VS Code you can also use models provided by the editor.
           </p>
           <ul>
-            {developerBullets.map((bullet) => (
+            {connectionTips.map((bullet) => (
               <li key={bullet}>{bullet}</li>
             ))}
           </ul>
@@ -325,14 +404,12 @@ function FinalCta() {
       <div className="final-aurora" aria-hidden="true" />
       <h2>Try Infinite AI Workflow in your workspace</h2>
       <div className="cta-row">
-        <a className="button primary" href={PROJECT_URL + "#development"}>
-          <span>Build the extension</span>
+        <a className="button primary" href={PROJECT_URL + "/releases/latest"}>
+          <span>Download for your IDE</span>
           <ArrowIcon />
         </a>
         <a className="button secondary" href={DONATION_URL}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 21 3.5 12.5a5.6 5.6 0 0 1 8-8l.5.5.5-.5a5.6 5.6 0 0 1 8 8Z" />
-          </svg>
+          <img src={supportIcon} width="32" height="32" alt="" />
           <span>Donate via Tribute</span>
         </a>
       </div>
@@ -344,6 +421,7 @@ function Footer() {
   return (
     <footer className="footer">
       <span>Infinite AI Workflow by JsonBlack Oleg Y.</span>
+      <a href={PROJECT_URL + "#development"}>Build the extension</a>
       <a href={PROJECT_URL + "/issues"}>Report a bug on GitHub</a>
       <a href={PROJECT_URL + "/blob/main/LICENSE"}>License</a>
     </footer>

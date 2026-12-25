@@ -84,6 +84,8 @@ on a collapsed chain and individual counts when expanded.
 A dash means no report was received. **≥** marks a partial token total.
 **≈** marks estimated time, including turns recorded before 0.9.22.
 The toggle is off by default and saved per workspace.
+Try the [interactive example](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics)
+to compare token counts across three chats.
 
 ## What Infinite AI Workflow provides
 
@@ -488,7 +490,11 @@ runtime requirement for users installing a published extension.
 
 ## Install
 
-Download the [latest Infinite AI Workflow release](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest)
+In VS Code, open **Extensions**, search for `Darklight.octoai-infinite` and
+choose **Install** on the [Visual Studio Marketplace listing](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite).
+For JetBrains IDEs, use the [plugin installation guide](../jetbrains/README.md#install-the-preview).
+
+For manual installation, download the VSIX from the [latest Infinite AI Workflow release](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest)
 for your platform. In VS Code, choose **Extensions → … → Install from VSIX…**
 and select the downloaded file. Reload the window if prompted.
 VS Code keeps the extension ID `Darklight.octoai-infinite`.

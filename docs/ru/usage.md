@@ -45,7 +45,8 @@
 подключения. Используйте ☆ для избранных моделей и **Модели и лимиты**
 для выбора стратегии новых чатов. См. [установку, снимки экрана и настройку прав](../product/connections.md).
 
-1. Установите VS Code 1.99 или новее. Скачайте [последний выпуск для своей платформы](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) и выберите файл через **Extensions → … → Install from VSIX…**.
+1. В VS Code 1.99 или новее откройте **Extensions**, найдите [Infinite AI Workflow](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite) от **Darklight** и нажмите **Install**.
+   Для ручной установки скачайте [последний выпуск для своей платформы](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) и выберите файл через **Extensions → … → Install from VSIX…**.
    Для самостоятельной сборки есть [инструкция](../../README.md#development).
 2. Откройте доверенную папку, нажмите на значок Infinite AI Workflow в боковой панели
    и выберите **☰ → Открыть настройки → Подключения → Добавить подключение**.

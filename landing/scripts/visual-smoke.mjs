@@ -10,6 +10,7 @@ const port = Number(process.env.LANDING_PORT ?? "4173");
 const url = `http://127.0.0.1:${port}/`;
 const artifactDir = resolve(root, "artifacts", "visual-smoke");
 const extensionIcon = await readFile(resolve(root, "../media/icon.png"));
+const supportIcon = await readFile(resolve(root, "../webview/src/support-octopus.webp"));
 
 const server = await preview({ root, preview: { host: "127.0.0.1", port, strictPort: true } });
 let browser;
@@ -80,7 +81,7 @@ try {
         const rect = node.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0;
       }).length;
-      const extensionPanel = document.querySelector(".extension-panel")?.getBoundingClientRect();
+      const extensionPanel = document.querySelector("#extension .extension-panel")?.getBoundingClientRect();
 
       const buttons = Array.from(document.querySelectorAll(".button")).map((button) => {
         const rect = button.getBoundingClientRect();
@@ -116,6 +117,38 @@ try {
     assert(screenshots === 2, `${target.name}: expected two full-size rotation screenshots`);
     await examples.screenshot({ path: resolve(artifactDir, `${target.name}-rotation.png`), animations: "disabled" });
 
+    const stats = page.locator("#statistics");
+    await stats.locator("h2").scrollIntoViewIfNeeded();
+    await stats.locator(".section-head.is-visible").waitFor();
+    const scope = stats.getByRole("group", { name: "Example chats" });
+    const result = stats.getByRole("status");
+    for (const [title, total, input, output] of [
+      ["Test CSV export", "33,420", "26,260", "7,160"],
+      ["Fix export errors", "41,760", "34,600", "7,160"],
+      ["Export orders to CSV", "53,280", "46,120", "7,160"],
+      ["Entire chat chain", "128,460", "106,980", "21,480"],
+    ]) {
+      const chat = scope.getByRole("button", { name: title + " " + total, exact: true });
+      await chat.click();
+      assert(await chat.getAttribute("aria-pressed") === "true", title + " should be selected");
+      assert(await scope.getByRole("button", { pressed: true }).count() === 1, "Select a single chat or the chain");
+      assert(await result.locator("strong").innerText() === title, "Incorrect chat name");
+      assert((await result.locator("b").allTextContents()).join("/") === input + "/" + output, "Incorrect token counts");
+      assert(await stats.locator("button, [role=status]").evaluateAll(nodes =>
+        nodes.every(node => node.scrollWidth <= node.clientWidth && node.clientHeight >= 44)
+      ), "Chat statistics should fit the panel");
+    }
+    await page.mouse.move(0, 0);
+    await stats.screenshot({
+      path: resolve(artifactDir, `${target.name}-statistics.png`), animations: "disabled",
+      style: ".topbar { visibility: hidden }",
+    });
+    assert(main.includes("Settings → Connections → Add connection"), "Missing connection setup instructions");
+    const support = page.getByRole("link", { name: "Donate via Tribute" });
+    assert(await support.getAttribute("href") === "https://web.tribute.tg/d/Xmp", "Check donation link");
+    const src = await support.locator("img").evaluate(img => img.naturalWidth && img.currentSrc);
+    assert(src && supportIcon.equals(await (await page.request.get(src)).body()), "Use the chat menu octopus");
+
     const demo = page.locator("#jetbrains video");
     await demo.scrollIntoViewIfNeeded();
     const video = await demo.evaluate(async player => {
@@ -138,7 +171,12 @@ try {
       assert((await example.getByRole("status").innerText()).includes(selected), "Wrong strategy explanation");
     }
     await page.locator("#extension").screenshot({
-      path: resolve(artifactDir, `${target.name}-selection.png`), animations: "disabled"
+      path: resolve(artifactDir, `${target.name}-selection.png`), animations: "disabled",
+      style: ".topbar { visibility: hidden }",
+    });
+    await support.scrollIntoViewIfNeeded();
+    await page.locator(".final-cta.is-visible").screenshot({
+      path: resolve(artifactDir, `${target.name}-support.png`), animations: "disabled"
     });
 
     assert(messages.length === 0, `${target.name}: console/page errors:\n${messages.join("\n")}`);
@@ -165,9 +203,19 @@ try {
     await page.close();
     if (["desktop", "mobile"].includes(target.name)) {
       const direct = await browser.newPage({ viewport: { width: target.width, height: target.height } });
-      await direct.goto(url + "#jetbrains", { waitUntil: "networkidle" });
-      const section = await direct.locator("#jetbrains").boundingBox();
-      assert(section && Math.abs(section.y) < 160, `${target.name}: direct link missed the video`);
+      if (target.name === "mobile") {
+        await direct.route("https://fonts.gstatic.com/**", async route => {
+          await new Promise(resolve => setTimeout(resolve, 450));
+          await route.continue();
+        });
+      }
+      for (const anchor of ["#statistics", "#jetbrains", "#extension"]) {
+        await direct.goto("about:blank");
+        await direct.goto(url + anchor, { waitUntil: "networkidle" });
+        await direct.evaluate(() => document.fonts.ready);
+        const label = await direct.locator(anchor + " .kicker").boundingBox();
+        assert(label && label.y >= 72 && label.y <= 160, `${target.name}: direct link missed ${anchor} (${label?.y})`);
+      }
       await direct.close();
     }
   }

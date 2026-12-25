@@ -22,7 +22,9 @@ Found a bug? Tell us how to reproduce it.
 [<img src="media/support/report-bug.png" width="136" alt="Report a bug">][bug]
 [<img src="media/support/suggest-feature.png" width="170" alt="Suggest a feature">][feature]
 
-[Download the latest VSIX](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) ·
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite) ·
+[JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow) ·
+[Download VSIX and ZIP packages](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) ·
 [Website and demo](https://jsonblack09.github.io/Infinite_AI_Workflow/) ·
 [JetBrains preview](jetbrains/README.md) ·
 [JetBrains privacy policy](jetbrains/PRIVACY.md) ·
@@ -39,11 +41,14 @@ and review its changes in VS Code.
 ## Install
 
 For IntelliJ IDEA, PyCharm and other compatible JetBrains IDEs, follow the
-[JetBrains ZIP installation guide](jetbrains/README.md).
+[JetBrains installation guide](jetbrains/README.md#install-the-preview).
 
-1. Download the [VSIX](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) for Windows, Linux or macOS and your processor (x64 or ARM64).
-2. In VS Code 1.99 or later, choose **Extensions → … → Install from VSIX…**. Select the file and reload the window if prompted.
-3. Open **Infinite AI Workflow: Open Chat** in the Command Palette, then **☰ → Open Settings → Connections → Add connection**. Select a connection and start a chat.
+1. In VS Code 1.99 or later, open **Extensions**, search for `Darklight.octoai-infinite` and choose **Install**.
+2. Open **Infinite AI Workflow: Open Chat** in the Command Palette, then **☰ → Open Settings → Connections → Add connection**. Select a connection and start a chat.
+
+For manual installation, download the [VSIX](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest)
+for Windows, Linux or macOS and your processor (x64 or ARM64). Choose
+**Extensions → … → Install from VSIX…** and reload the window if prompted.
 
 The extension ID remains `Darklight.octoai-infinite` so your existing settings and history remain available.
 
@@ -111,6 +116,8 @@ agent time, your messages, tool calls and changed files where available.
 Pick a chat by name or select **Entire chat chain** to compare usage across
 account switches. Turn on **Show tokens in the chat list** to see a total
 on a collapsed chain and individual counts when expanded.
+Try the [interactive example](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics)
+to compare three chats from one task.
 
 ## Development
 

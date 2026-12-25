@@ -16,8 +16,8 @@
 - **JetBrains Marketplace**. FREE и non-trader оставлены без изменений.
   См. [вопрос о лицензии](docs/backlog/owner-questions.md).
   Видео доступно в описании и Account Rotation. Для Preview Video нужен YouTube.
-- **Open VSX**. Для 0.9.17 подготовлены шесть локальных VSIX. На момент проверки
-  реестр не нашёл пространство имён `Darklight`. Регистрация и публикация остаются отдельными действиями.
+- **Open VSX**. Для 0.9.22 подготовлены шесть проверенных VSIX и SHA256SUMS. На момент проверки
+  реестр не нашёл пространство имён `Darklight`. Токена для регистрации и публикации в проекте нет.
 
 ## 3. Действующие решения
 
@@ -28,10 +28,9 @@
 
 ## 4. Что проверено
 
-**Локальная сборка VS Code 0.9.21, Windows x64.** Пакет
-`Infinite-AI-Workflow-win32-x64-0.9.21.vsix` из корня проекта установлен
-в основной профиль поверх 0.9.20. Проверены версия и 95 файлов.
-Владелец сам перезагружает окно.
+**VS Code 0.9.22, Windows x64.** Пакет из GitHub установлен в основной
+профиль поверх 0.9.21. Сверены версия и 95 файлов. Окно перезагружает владелец.
+Проверены [статистика](docs/product/chat-statistics.md), меню и настройки.
 
 В чате с агентом и в текстовом чате [☰ → Поддержать автора](docs/product/vscode-support-menu.png)
 открывает [Tribute](docs/listing/tribute.md). Осьминог обнимает сердце,
@@ -44,22 +43,24 @@
 выбор стратегии и прогноз переключения. Служба проверяет совместимость
 инструментов. Исправлен [№20](docs/issues/interface.md). Обновление, пауза,
 возврат профиля и сохранение прав проверены в отдельном профиле.
-[Результаты и SHA-256](docs/project-history.md). [Публикация 0.9.21 отложена](docs/product/decisions.md).
-Пакет JetBrains Marketplace для Windows x64 прошёл локальную проверку хоста.
-Перед отправкой тега прошли 442 теста Rust, 261 тест TypeScript и проверки меню.
+[Результаты и SHA-256](docs/project-history.md). На Windows x64 хост JetBrains
+проверен с ZIP для ручной установки и для каталога. Перед выпуском 0.9.22
+прошли 443 теста Rust, 263 теста TypeScript, Clippy и проверки интерфейса.
 
-[Сайт и демонстрация](https://jsonblack09.github.io/Infinite_AI_Workflow/#jetbrains)
-опубликованы из ветки `gh-pages`. Прямая ссылка, картинки и перемотка работают в Chrome.
-Для шапки и вкладки браузера используется [оригинал расширения](media/icon.png).
-Байты на сервере сверены с файлом проекта. См. [№11](docs/issues/landing.md).
+[Сайт](https://jsonblack09.github.io/Infinite_AI_Workflow/) публикуется из
+ветки `gh-pages`. Добавлены [пример статистики чатов](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics),
+[настройки подключений](https://jsonblack09.github.io/Infinite_AI_Workflow/#extension)
+и [осьминог с сердцем](webview/src/support-octopus.webp) у кнопки Tribute.
+Для шапки и вкладки браузера используется [значок расширения](media/icon.png).
+См. [проверки прямых ссылок и значка](docs/issues/landing.md).
 Процедура обновления сайта описана в [руководстве](landing/README.md#publishing).
 
-[Выпуск 0.9.18](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.18)
+[Выпуск 0.9.22](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.22)
 содержит шесть VSIX и шесть ZIP JetBrains для ручной установки.
 [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite)
 и [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/versions)
-выдают 0.9.18 на всех шести платформах. У JetBrains одобрены все обновления
-[1241954–1241959](docs/project-history.md). Проверены загрузка для IDEA 2026.1,
+выдают 0.9.22 на всех шести платформах. У JetBrains одобрены все обновления
+[1242032–1242037](docs/project-history.md). Проверены загрузка для IDEA 2026.1,
 содержимое архивов, установка из каталога VS Code на Windows x64, лицензии,
 переводы, описание и ссылки. В [карточке JetBrains](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow)
 сверены цветной логотип, семь снимков, пять вкладок, What's New, Tribute
@@ -67,27 +68,24 @@
 
 [Профили API](docs/ru/usage.md#как-подключить-аккаунт-через-api) по умолчанию
 работают в текстовом режиме. Доступ к инструментам проекта включается для
-каждого аккаунта отдельно. [На Windows, Linux и macOS, x64 и ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51758760147)
-служба из VSIX и хост из ZIP прошли проверку продолжения правки после HTTP 429.
+каждого аккаунта отдельно. [На Windows и Linux обеих архитектур и macOS x64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51795343417)
+служба из VSIX и хост из ZIP 0.9.22 прошли проверку продолжения правки после HTTP 429.
 У службы также проверена очередь, у хоста — подтверждение команды.
 Окна редакторов открывали на Windows x64. Условия и результаты проверок
 есть в [истории](docs/project-history.md).
 
-## 5. Открытые вопросы
-
-Одобрены [макеты статистики чата](docs/product/chat-statistics.md) и выпуск 0.9.22.
-Остальные [вопросы владельцу](docs/backlog/owner-questions.md) собраны отдельно.
-
-## 6. Что дальше
+## 5. Статистика и решения
 
 В [интерфейсе 0.9.22](docs/product/chat-statistics.md) меню **⋯ → Статистика**
 открывает выбранный чат. В списке и на диаграмме используются названия из
 боковой панели. При совпадении добавлены номер части и аккаунт.
-Счётчик в строке включается по желанию. Локальные проверки пройдены. Готовится публикация 0.9.22.
+Счётчик в строке включается по желанию. [Решение Р13](docs/product/decisions.md)
+выполнено. [Вопросы владельцу](docs/backlog/owner-questions.md) собраны отдельно.
 
-[Сборка 0.9.21 отменена](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51786319399).
-Тег `v0.9.21` сохранён. На GitHub и в каталогах доступна 0.9.18.
-Для нового выпуска используется отдельный тег.
+## 6. Что дальше
+
+Проверить [повторное задание macOS ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51795343417/job/160132227217).
+В первой попытке GitHub не выделил машину. Пакеты уже опубликованы.
 
 При следующей задаче по публикации начни со [сверки состояния](prompt-next-session.md#точка-продолжения).
 Остальные задачи собраны в [списке отложенного](docs/backlog/later.md).

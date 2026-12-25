@@ -7,7 +7,7 @@
 | Visual Studio Marketplace и Open VSX | [Публичное описание](marketplace.md), [локальный вариант](local.md) |
 | Короткие описания | [Английское](../../package.nls.json) и [переводы](../../locales/manifest/). Проверка в [language.test.ts](../../src/test/language.test.ts) |
 | JetBrains | [Дескриптор](../../jetbrains/plugin.xml), [руководство](../../jetbrains/README.md), [Privacy Policy](../../jetbrains/PRIVACY.md) и поля Description, Getting Started, Plugin Screenshots в [кабинете](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/edit) |
-| Сайт | [Заголовок и метаданные](../../landing/index.html), [содержимое](../../landing/src/App.tsx) |
+| Сайт | [Заголовок и метаданные](../../landing/index.html), [содержимое и примеры](../../landing/src/App.tsx), [публикация](../../landing/README.md#publishing) |
 | Справка на русском | [Обзор](../ru/README.md), [работа с интерфейсом](../ru/usage.md) |
 
 В начале опиши, как при каждом достижении лимита расширение автоматически
@@ -53,7 +53,9 @@ Marketplace. При обновлении ZIP сверь поля с этими �
 Перед правкой сверь [список вкладок](https://plugins.jetbrains.com/api/plugins/37714/content-pages)
 и текст в кабинете. Обновляй существующие страницы по адресу. Проверь предпросмотр,
 затем сравни опубликованные страницы с исходным Markdown и убедись, что оба
-изображения открываются без входа. У [вкладок](https://plugins.jetbrains.com/docs/marketplace/how-to-add-custom-pages.html)
+изображения открываются без входа. При обновлении через API сохрани `id`,
+`pluginId` и настройки вкладки. Сравни `originalContent` с Markdown, а
+`content` с результатом отображения. У [вкладок](https://plugins.jetbrains.com/docs/marketplace/how-to-add-custom-pages.html)
 отдельный статус публикации. Сверяй [список версий](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/versions)
 с [выдачей для конкретной IDE](https://plugins.jetbrains.com/docs/marketplace/plugin-update-download.html).
 Используй `id=com.darklight.infiniteAIWorkflow`, номер сборки IDE, `os`

@@ -66,11 +66,16 @@
 <a id="install"></a>
 ## 2. Установка и обновление
 
-### Локальные сборки для других редакторов
+### Другие редакторы
 
 В Cursor и VSCodium откройте **Extensions → … → Install from VSIX…** и выберите пакет под свою ОС и архитектуру. Для Windsurf (Devin Desktop) пока проверены установка через CLI и соответствие API. Проверка интерфейса остаётся открытой.
 
-Для JetBrains есть [предварительные сборки и инструкция](../../jetbrains/README.md). Выберите ZIP под свою ОС и архитектуру через **Settings → Plugins → ⚙ → Install Plugin from Disk…**. Для работы нужны JCEF и включённый плагин Terminal. В доверенном локальном проекте откройте **View → Tool Windows → Infinite AI Workflow**. У каждого проекта свои настройки и история чатов.
+В JetBrains IDE 2026.1 и новее откройте **Settings → Plugins → Marketplace**
+и установите [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow).
+Для версий с 2024.3 доступна [ручная установка ZIP](../../jetbrains/README.md#install-the-preview)
+через **Settings → Plugins → ⚙ → Install Plugin from Disk…**. Для работы нужны JCEF
+и включённый плагин Terminal. В доверенном локальном проекте откройте
+**View → Tool Windows → Infinite AI Workflow**. У каждого проекта свои настройки и история чатов.
 
 При ротации исходный запрос, вложения и сводка работы могут попасть к другому
 провайдеру. В [политике конфиденциальности для JetBrains](../../jetbrains/PRIVACY.md)
@@ -81,6 +86,10 @@
 ### VS Code
 
 Требуется VS Code версии 1.99 или новее в поддерживаемой ветке 1.x. Для готового VSIX не требуется устанавливать Node.js или Rust. Отдельно установите программу, с которой хотите работать, если выбранный режим предполагает локальный сервер или агент.
+
+Откройте **Extensions**, найдите `Darklight.octoai-infinite` и нажмите **Install**
+в [карточке расширения](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite).
+Для установки вручную определите по таблице обозначение платформы в имени VSIX.
 
 | Система хоста расширения | Intel / AMD 64 бита | ARM 64 бита |
 | --- | --- | --- |
@@ -248,7 +257,8 @@ ACP (Agent Client Protocol) связывает интерфейс чата с у
 переключений аккаунта. Внизу можно включить **Показывать токены в списке чатов**.
 У свёрнутой цепочки видна сумма, у раскрытой — расход каждого чата.
 Настройка сохраняется для рабочей области. По умолчанию счётчики скрыты.
-[Примеры и правила подсчёта](../product/chat-statistics.md).
+[Примеры и правила подсчёта](../product/chat-statistics.md) ·
+[Интерактивный пример на сайте](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics).
 
 ### Организация работы
 

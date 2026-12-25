@@ -13,33 +13,31 @@
 проверены ответ API с 26 входными и 7 выходными токенами, настройка списка,
 продолжение правки и подтверждение команды после HTTP 429.
 
-Следующий шаг — сверить тег и публикацию 0.9.22 на GitHub и в каталогах.
+Следующий шаг — сверить результат [повторной проверки macOS ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51795343417/job/160132227217).
+В первой попытке GitHub не выделил машину. Пять других платформ прошли
+проверку службы и хоста. Загрузки, тег и карточки повторять не нужно.
 
-Локальная 0.9.21 для VS Code на Windows x64 установлена поверх 0.9.20
-в основной профиль. В корне готов `Infinite-AI-Workflow-win32-x64-0.9.21.vsix`.
-[Результаты и SHA-256](docs/project-history.md) сверены с пакетом и установленной
-копией. Повторять установку не нужно. Владелец сам перезагружает окно.
+Пакет VS Code 0.9.22 для Windows x64 установлен поверх 0.9.21
+в основной профиль. [Результаты и SHA-256](docs/project-history.md)
+сверены с пакетом и установленной копией. Повторять установку не нужно.
+Владелец сам перезагружает окно.
 
 Владелец утвердил [макет](docs/product/support-menu.png). Проверены отдельный
 нижний пункт [☰ → Поддержать автора](docs/product/vscode-support-menu.png),
 [адрес Tribute](docs/listing/tribute.md), а также [№20 и №21](docs/issues/interface.md).
 Проверка собранного интерфейса — `node scripts/check-connections.mjs`.
-По [решению Р13](docs/product/decisions.md) готовится 0.9.22.
+По [решению Р13](docs/product/decisions.md) выпущена 0.9.22.
 Тег `v0.9.21` указывает на `e87f9f6`, [сборка по тегу](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51786319399)
-отменена. GitHub Release 0.9.21 нет, оба каталога выдают 0.9.18.
-На Windows x64 локальный хост JetBrains проверен с ZIP Marketplace.
-Не перезапускай 0.9.21. Для 0.9.22 сверь тег,
-состав будущей версии, артефакты GitHub и статусы в обоих каталогах.
+отменена. GitHub Release 0.9.21 нет. Не перезапускай эту сборку.
 
-Выпуск 0.9.18 завершён. [Все 12 пакетов GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.18),
+Выпуск 0.9.22 завершён. [Все 12 пакетов GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.22),
 [шесть VSIX Microsoft](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite)
 и [шесть обновлений JetBrains](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/versions)
-доступны. У [1241954–1241959](docs/project-history.md) подтверждены одобрение
-и выдача для IDEA IU-261.27258.209. Тег сохранён. SHA-256 выпуска, лицензии
+доступны. У [1242032–1242037](docs/project-history.md) подтверждены одобрение
+и выдача для IDEA IU-261.27258.209. Тег `v0.9.22` указывает на `bd47f16`. SHA-256 выпуска, лицензии
 и переводы сверены. Не повторяй публикацию. Для следующего выпуска см.
 [проверку выдачи](docs/development/publishing.md#checking-the-live-catalogs).
-[Проверка службы и хоста на шести платформах](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51758760147)
-прошла. Для проверки интерфейса на остальных платформах запусти редактор
+Для проверки интерфейса на остальных платформах запусти редактор
 в чистом профиле, открой чат и проверь форму Model API. На Windows x64
 это уже проверено.
 
@@ -47,7 +45,10 @@
 превью и публичная форма по прежнему адресу. Для сверки зачисления нужна
 завершённая выплата в кабинете и подтверждение владельца по банку.
 
-Осьминог уже опубликован на сайте, см. [№11](docs/issues/landing.md).
+На [сайте](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics)
+опубликован пример статистики с тремя чатами и двумя переключениями.
+Проверка ссылок, осьминога и расчётов — `npm --prefix landing run smoke:visual`.
+См. [№11 и №23](docs/issues/landing.md).
 Ссылки на лицензию в JetBrains и выпусках GitHub уже обновлены.
 Перед правкой сверь [поле License](docs/listing/README.md#jetbrains-custom-pages)
 и текст по ссылке. Теги и опубликованные файлы сохранены.

@@ -27,16 +27,22 @@ asset paths and the two strategies in the [interactive example](https://jsonblac
 The example shows three fictional accounts. When the first reaches its limit,
 **In order** selects the second and **Balance limits** selects the third.
 Keep the explanation independent of provider names.
+The [chat statistics example](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics)
+uses the three fictional chats from the [sidebar test](../scripts/check-chat-statistics.mjs).
+The smoke test checks each chat by name, the combined input and output counts,
+the direct link, the Connections menu path and the Tribute link.
 Set `CHROME_PATH` to use an installed Chrome executable with Playwright.
 
 ## Links
 
-The links to the repository, installation guide, build instructions and license
-use `PROJECT_URL` in `src/content.ts`.
+The links to the repository, installation guide, latest release, build instructions
+and license use `PROJECT_URL` in `src/content.ts`. The support button uses
+`DONATION_URL` from the same file.
 
 ## Assets
 
 The header and browser tab share [the extension icon](../media/icon.png).
+The Tribute button uses [the chat menu octopus](../webview/src/support-octopus.webp).
 Vite emits one hashed PNG for both. In development the favicon uses Vite's
 file URL because the shared image lives outside the site root.
 
