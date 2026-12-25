@@ -79,10 +79,11 @@ Runtime with JCEF and the Terminal plugin enabled.
 
 The tool window and chat were tested on Windows x64 with IntelliJ IDEA
 Community 2024.3.7.1, PyCharm 2024.3 and IntelliJ IDEA 2026.1.
-The [0.9.18 package checks](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51758760147)
+The [0.9.22 package checks](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51795343417)
 ran the bundled host and daemon on Windows, Linux and macOS on x64 and ARM64.
 They used a local model simulator to test edits across an account switch and
-command approval. These checks cover the host without opening an IDE window.
+command approval. They also checked reported input and output tokens and the
+chat list setting. These checks cover the host without opening an IDE window.
 The IDE interface on other targets, remote development and provider sign-in
 flows still need testing. The chat includes its own model selector.
 Providers that require the VS Code language model API are unavailable in this host.
