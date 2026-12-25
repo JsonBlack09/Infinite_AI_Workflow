@@ -132,6 +132,11 @@ try {
         observed.add([packet.kind, packet.op, packet.message?.type, packet.message?.snapshot?.loadState].filter(Boolean).join("/"));
         if (packet.kind === "error") throw Error(packet.text);
         if (packet.message?.type === "error") throw Error(packet.message.message);
+        const snapshot = packet.message?.snapshot;
+        if (snapshot?.loadState === "error") {
+          const reason = String(snapshot.error || "Unknown error").replaceAll(temp, "<test>").slice(0, 400);
+          throw Error("Failed to load the isolated project: " + reason);
+        }
         if (packet.message?.type === "ping") ui(packet.id, { type: "pong" });
         if (match(packet)) return packet;
         if (packet.kind === "native") {
