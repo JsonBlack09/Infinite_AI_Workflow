@@ -2,6 +2,13 @@
 
 These entries describe the project's releases. Availability in Marketplace depends on review and the IDE platform. Check **Versions** for packages offered through Marketplace.
 
+### 0.9.23
+
+**⋯ → Statistics** now counts Codex follow-ups once, even when the agent
+repeats a running total. Older chats can show token counts again when the
+matching local session report is available. You can check them without
+sending a new message.
+
 ### 0.9.22
 
 Choose **⋯ → Statistics** on a chat to see input and output tokens,

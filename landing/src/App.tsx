@@ -319,8 +319,12 @@ function StatisticsSection() {
           </p>
           <p>
             Turn on <strong>Show tokens in the chat list</strong> for a total beside the task.
-            Expand it to see each chat’s count. A dash means the provider reported no usage data.
+            Expand it to see each chat’s count. A dash means the count is unknown.
             The ≥ symbol marks a partial total.
+          </p>
+          <p>
+            For older Codex chats, the extension can recover token counts from a matching
+            local session report without sending a new request.
           </p>
         </div>
         <div className="usage-example">

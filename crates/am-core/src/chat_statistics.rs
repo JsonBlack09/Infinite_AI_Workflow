@@ -3,6 +3,8 @@ use crate::{AppCore, CoreError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+mod codex;
+
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct ChatStatistics {
     pub id: String,
@@ -22,10 +24,57 @@ struct Run {
     thread_id: String,
     id: String,
     model: Option<String>,
+    codex_session: Option<String>,
     input: Option<i64>,
     output: Option<i64>,
     active_ms: Option<i64>,
     elapsed: i64,
+}
+
+#[derive(Default)]
+struct Usage {
+    tokens: Option<(i64, i64)>,
+    missing: bool,
+}
+
+// Several app turns may share one native session. Its cumulative report
+// replaces the incomplete ledger for just that session, never the budget.
+async fn add_usage(core: &AppCore, rows: &mut BTreeMap<String, ChatStatistics>, runs: &[Run]) {
+    let mut groups = BTreeMap::new();
+    for run in runs {
+        let key = (run.thread_id.as_str(), run.codex_session.as_deref());
+        let usage = groups.entry(key).or_insert_with(Usage::default);
+        if let Some((input, output)) = run.input.zip(run.output) {
+            let total = usage.tokens.get_or_insert((0, 0));
+            total.0 += input;
+            total.1 += output;
+        } else {
+            usage.missing = true;
+        }
+    }
+    let missing: Vec<_> = groups
+        .iter()
+        .filter_map(|((_, session), usage)| session.filter(|_| usage.missing))
+        .collect();
+    let recovered = codex::read_totals(core, &missing).await;
+    for ((id, session), mut usage) in groups {
+        let Some(row) = rows.get_mut(id) else {
+            continue;
+        };
+        if let Some(&(input, output)) = session.and_then(|key| recovered.get(key)) {
+            let known = usage.tokens.unwrap_or_default();
+            // A stale local file must never lower a known count.
+            if input >= known.0 && output >= known.1 {
+                usage.tokens = Some((input, output));
+                usage.missing = false;
+            }
+        }
+        if let Some((input, output)) = usage.tokens {
+            *row.input.get_or_insert(0) += input;
+            *row.output.get_or_insert(0) += output;
+        }
+        row.partial |= usage.missing;
+    }
 }
 
 impl AppCore {
@@ -57,6 +106,7 @@ impl AppCore {
         }
         let runs = sqlx::query_as::<_,Run>(
             "SELECT t.thread_id,t.id,t.model,SUM(u.input_tokens) AS input,SUM(u.output_tokens) AS output,
+             CASE WHEN t.agent_kind='codex' THEN t.agent_session_id END AS codex_session,
              CASE WHEN NOT ?1 THEN
                (SELECT json_extract(m.content_json,'$.data.active_ms') FROM agent_thread_messages m
                 WHERE m.turn_id=t.id AND m.type='session_ended' AND json_valid(m.content_json) LIMIT 1)
@@ -66,19 +116,14 @@ impl AppCore {
              WHERE t.thread_id IN (SELECT value FROM json_each(?2))
              GROUP BY t.id ORDER BY t.started_at,t.rowid")
             .bind(tokens_only).bind(&ids).fetch_all(pool).await.map_err(am_db::DbError::from)?;
+        add_usage(self, &mut rows, &runs).await;
+        if tokens_only {
+            return Ok(rows.into_values().collect());
+        }
         for run in runs {
             let Some(row) = rows.get_mut(&run.thread_id) else {
                 continue;
             };
-            if let (Some(input), Some(output)) = (run.input, run.output) {
-                *row.input.get_or_insert(0) += input;
-                *row.output.get_or_insert(0) += output;
-            } else {
-                row.partial = true;
-            }
-            if tokens_only {
-                continue;
-            }
             row.model = run.model;
             // Old turns have timestamps but no measurement of approval waits.
             let active = run
@@ -87,7 +132,7 @@ impl AppCore {
             row.estimated_time |= active.is_none();
             row.active_ms += active.unwrap_or(run.elapsed).max(0);
         }
-        if !tokens_only {
+        {
             let counts: Vec<(String, i64, i64, i64)> = sqlx::query_as(
                 "WITH relevant AS (
                     SELECT m.thread_id,m.type,CASE WHEN m.type='file_changed' AND json_valid(content_json)
@@ -127,6 +172,82 @@ impl AppCore {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn missing_turns_use_one_matching_native_total_without_changing_the_ledger() {
+        let mut core = crate::test_core().await;
+        core.data_dir = core.data_dir.join(am_proto::new_id());
+        let dir = core
+            .data_dir
+            .join("provider-accounts/codex-test/codex-home/sessions/2026/01/02");
+        std::fs::create_dir_all(&dir).unwrap();
+        let session = "01234567-89ab-7abc-8000-0123456789ab";
+        let file = dir.join(format!("rollout-2026-01-02T00-01-00-{session}.jsonl"));
+        let line = |input: i64, output: i64| {
+            serde_json::json!({
+                "type":"event_msg","payload":{"type":"token_count","info":{
+                    "total_token_usage":{"input_tokens":input,"output_tokens":output,"total_tokens":input+output,
+                        "cached_input_tokens":11,"reasoning_output_tokens":2},
+                    "last_token_usage":{"input_tokens":5,"output_tokens":2}
+                }}
+            })
+        };
+        std::fs::write(
+            &file,
+            format!(
+                "{}\n{}\n{}\n{}\n{{",
+                line(42, 7),
+                line(84, 14),
+                line(84, 14),
+                "x".repeat(20000)
+            ),
+        )
+        .unwrap();
+        let pool = &core.db.pool;
+        sqlx::raw_sql(r#"
+          INSERT INTO agent_threads(id,title,status,created_at,updated_at,provider_account_id) VALUES
+          ('a','Same','done','1','1','codex-test'),('b','Same','done','1','1','codex-other');
+          INSERT INTO agent_turns(id,thread_id,agent_kind,status,permission,started_at,ended_at,agent_session_id) VALUES
+          ('t1','a','codex','completed','read_only','2026-01-01T23:01:00Z','2026-01-01T23:02:00Z','01234567-89ab-7abc-8000-0123456789ab'),
+          ('t2','a','codex','completed','read_only','2026-01-02T08:03:00Z','2026-01-02T08:04:00Z','01234567-89ab-7abc-8000-0123456789ab'),
+          ('t3','b','codex','completed','read_only','2026-01-01T23:01:00Z','2026-01-01T23:02:00Z','11234567-89ab-7abc-8000-0123456789ab');
+          INSERT INTO usage_ledger(id,ts,session_id,run_id,input_tokens,output_tokens) VALUES
+          ('u1','1','a','t2',42,7);
+        "#).execute(pool).await.unwrap();
+        let ids = ["a".to_owned(), "b".to_owned()];
+        for compact in [true, false] {
+            let rows = core.chat_statistics(&ids, compact).await.unwrap();
+            assert_eq!(
+                (rows[0].input, rows[0].output, rows[0].partial),
+                (Some(84), Some(14), false)
+            );
+            assert_eq!(
+                (rows[1].input, rows[1].output, rows[1].partial),
+                (None, None, true)
+            );
+            if !compact {
+                assert_eq!(rows[0].active_ms, 120000);
+            }
+        }
+        assert_eq!(
+            am_db::repos::usage_ledger::total_for_session(pool, "a")
+                .await
+                .unwrap(),
+            49
+        );
+        // A shared native session cannot be attributed to just the selected chat.
+        sqlx::query("UPDATE agent_turns SET agent_session_id=? WHERE id='t3'")
+            .bind(session)
+            .execute(pool)
+            .await
+            .unwrap();
+        let rows = core.chat_statistics(&ids[..1], true).await.unwrap();
+        assert_eq!(
+            (rows[0].input, rows[0].output, rows[0].partial),
+            (Some(42), Some(7), true)
+        );
+        std::fs::remove_dir_all(&core.data_dir).unwrap();
+    }
+
     #[tokio::test]
     async fn usage_is_per_turn_even_when_chats_share_a_budget() {
         let core = crate::test_core().await;

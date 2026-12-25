@@ -6,6 +6,10 @@ repositories and agent instructions you trust. Review a workspace's trust
 status before starting a session, and do not give an agent access to a
 repository that contains credentials or other data it should not read.
 
+When a Codex chat has gaps in recorded token counts, Statistics can read the
+end of the matching local session log, which may contain private messages.
+It extracts usage counters locally and leaves the log and task budget unchanged.
+
 ## Reporting a vulnerability
 
 Please do not open a public issue for a suspected security vulnerability. Use

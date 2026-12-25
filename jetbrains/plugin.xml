@@ -31,10 +31,8 @@
     <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow">GitHub</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/README.md">Documentation</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/PRIVACY.md">Privacy policy</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/issues">Report an issue</a></p>
   ]]></description>
   <change-notes><![CDATA[
-    <p>Choose ⋯ → Statistics on a chat to see reported tokens, agent time and activity. Select a chat by name or compare the entire chain. Turn on token counts in the chat list from the same panel.</p>
-    <p>Accounts and Providers are now under Settings → Connections. Existing credentials, permissions and chats are preserved. Add a CLI sign-in explicitly or choose a cloud provider, local model or custom API.</p>
-    <p>Chat menus show enabled connections. Star models and preview the next account. When a limit interrupts a task, rotation skips API profiles that lack the tools the task has used.</p>
-    <p>Choose rotation, file access and commands separately. API commands require confirmation. Account quotas and reset times stay readable even when selection is disabled.</p>
+    <p>Open ⋯ → Statistics to see token counts for Codex chats. Follow-up requests now count once even when the agent repeats a running total.</p>
+    <p>Older chats can recover counts from matching local session reports without a new request. A dash marks an unknown count. The ≥ symbol marks a partial total.</p>
     <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/CHANGELOG.md">Full changelog</a></p>
   ]]></change-notes>
   <idea-version since-build="243"/>

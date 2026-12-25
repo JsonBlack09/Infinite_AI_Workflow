@@ -665,6 +665,7 @@ async fn reader(
 ) {
     let mut terminal_tx = Some(terminal_tx);
     let mut questions = QuestionTasks::default();
+    let mut usage = TurnUsage::default();
     let mut lines = BufReader::new(stdout).lines();
     while let Ok(Some(line)) = lines.next_line().await {
         let trimmed = line.trim();
@@ -724,7 +725,9 @@ async fn reader(
                         questions.cancel(&id.to_string());
                     }
                 }
-                if let Some(status) = handle_notification(method, &value, &events_tx).await {
+                if let Some(status) =
+                    handle_notification(method, &value, &events_tx, &mut usage).await
+                {
                     if let Some(tx) = terminal_tx.take() {
                         let _ = tx.send(status);
                     }
@@ -1039,13 +1042,28 @@ async fn handle_notification(
     method: &str,
     value: &Value,
     events_tx: &mpsc::Sender<NormalizedEvent>,
+    usage: &mut TurnUsage,
 ) -> Option<SessionStatus> {
     let params = value.get("params").unwrap_or(value);
     match method {
-        "turn/completed" => {
-            if let Some(usage) = parse_usage(params.pointer("/turn/usage")) {
-                let _ = events_tx.send(usage).await;
+        "turn/started" => {
+            usage.start(params);
+            None
+        }
+        "thread/tokenUsage/updated" => {
+            if let Some(delta) = usage.update(params) {
+                let _ = events_tx.send(delta).await;
             }
+            None
+        }
+        "turn/completed" => {
+            // Older transports can supply a final turn summary instead.
+            if !usage.reported {
+                if let Some(event) = parse_usage(params.pointer("/turn/usage")) {
+                    let _ = events_tx.send(event).await;
+                }
+            }
+            usage.active = None;
             if let Some(report) = account::limit_report(params) {
                 let _ = events_tx.send(report).await;
             }
@@ -1457,22 +1475,66 @@ fn summarize_value(value: &Value) -> String {
     truncate(&text, 800)
 }
 
-fn parse_usage(usage: Option<&Value>) -> Option<NormalizedEvent> {
+// One app-server process runs one turn. On resume the server first replays
+// the previous turn's usage, then announces the new turn. Totals span both.
+#[derive(Default)]
+struct TurnUsage {
+    active: Option<(String, String)>,
+    previous: Option<(u64, u64)>,
+    reported: bool,
+}
+
+impl TurnUsage {
+    fn start(&mut self, params: &Value) {
+        if self.active.is_none() {
+            self.active = params["threadId"]
+                .as_str()
+                .zip(params["turn"]["id"].as_str())
+                .map(|(thread, turn)| (thread.to_owned(), turn.to_owned()));
+        }
+    }
+
+    fn update(&mut self, params: &Value) -> Option<NormalizedEvent> {
+        let (thread, turn) = self.active.as_ref()?;
+        if params["threadId"].as_str()? != thread || params["turnId"].as_str()? != turn {
+            return None;
+        }
+        let usage = &params["tokenUsage"];
+        let total = counts(usage.get("total"))?;
+        let (input, output) = match self.previous {
+            // The first total can include a long history from earlier turns.
+            None => counts(usage.get("last"))?,
+            Some((input, output)) => (total.0.checked_sub(input)?, total.1.checked_sub(output)?),
+        };
+        if input > total.0 || output > total.1 {
+            return None;
+        }
+        self.previous = Some(total);
+        if input == 0 && output == 0 {
+            return None;
+        }
+        self.reported = true;
+        Some(NormalizedEvent::TokenUsage { input, output })
+    }
+}
+
+fn counts(usage: Option<&Value>) -> Option<(u64, u64)> {
     let usage = usage?;
     let input = usage
         .get("input_tokens")
         .or_else(|| usage.get("inputTokens"))
-        .and_then(Value::as_i64)
-        .unwrap_or(0)
-        .max(0) as u64;
+        .and_then(Value::as_u64)?;
     let output = usage
         .get("output_tokens")
         .or_else(|| usage.get("outputTokens"))
-        .and_then(Value::as_i64)
-        .unwrap_or(0)
-        .max(0) as u64;
+        .and_then(Value::as_u64)?;
     // Codex inputTokens already includes cachedInputTokens.
-    (input + output > 0).then_some(NormalizedEvent::TokenUsage { input, output })
+    Some((input, output))
+}
+
+fn parse_usage(usage: Option<&Value>) -> Option<NormalizedEvent> {
+    let (input, output) = counts(usage)?;
+    (input != 0 || output != 0).then_some(NormalizedEvent::TokenUsage { input, output })
 }
 
 fn truncate(s: &str, max: usize) -> String {
@@ -1858,7 +1920,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(1);
         handle_notification("turn/plan/updated", &json!({
             "params": { "plan": [{"step":"Run tests", "status":"inProgress", "extra":"discard"}] }
-        }), &tx).await;
+        }), &tx, &mut TurnUsage::default()).await;
         let event = rx.try_recv().unwrap();
         assert!(
             matches!(&event, NormalizedEvent::PlanUpdated { steps } if steps[0].step == "Run tests")
@@ -2130,6 +2192,7 @@ mod tests {
                 }
             }),
             &tx,
+            &mut TurnUsage::default(),
         )
         .await;
         assert!(status.is_none());
@@ -2209,6 +2272,65 @@ mod tests {
             Some(NormalizedEvent::TokenUsage {
                 input: 100,
                 output: 40,
+            })
+        ));
+    }
+
+    #[tokio::test]
+    async fn resumed_turn_counts_only_new_usage_once() {
+        let report = |thread, turn, input, output| {
+            json!({
+                "threadId":thread,"turnId":turn,"tokenUsage":{
+                    "total":{"inputTokens":input,"outputTokens":output},
+                    "last":{"inputTokens":42,"cachedInputTokens":12,"outputTokens":7,"reasoningOutputTokens":2}
+                }
+            })
+        };
+        let (tx, mut rx) = mpsc::channel(16);
+        let mut usage = TurnUsage::default();
+        let update = "thread/tokenUsage/updated";
+        for (method, params) in [
+            (update, report("chat", "old", 42, 7)),
+            (
+                "turn/started",
+                json!({"threadId":"chat","turn":{"id":"new"}}),
+            ),
+            (update, report("chat", "old", 42, 7)),
+            (update, report("other", "new", 120, 15)),
+            (update, report("chat", "new", 84, 14)),
+            (update, report("chat", "new", 84, 14)),
+            (update, report("chat", "new", 42, 7)),
+            (update, report("chat", "new", 126, 21)),
+            (
+                "turn/completed",
+                json!({"turn":{"status":"completed","usage":{"inputTokens":84,"outputTokens":14}}}),
+            ),
+            (update, report("chat", "new", 168, 28)),
+        ] {
+            handle_notification(method, &json!({"params":params}), &tx, &mut usage).await;
+        }
+        for _ in 0..2 {
+            assert!(matches!(
+                rx.try_recv(),
+                Ok(NormalizedEvent::TokenUsage {
+                    input: 42,
+                    output: 7
+                })
+            ));
+        }
+        assert!(rx.try_recv().is_err());
+        handle_notification(
+            "turn/completed",
+            &json!({"turn":{"usage":{"input_tokens":11,"output_tokens":5}}}),
+            &tx,
+            &mut TurnUsage::default(),
+        )
+        .await;
+        assert!(matches!(
+            rx.try_recv(),
+            Ok(NormalizedEvent::TokenUsage {
+                input: 11,
+                output: 5
             })
         ));
     }

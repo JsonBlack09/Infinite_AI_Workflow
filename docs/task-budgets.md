@@ -14,6 +14,12 @@ a dash and partial totals carry **≥**. A chat with no budget can still
 show usage when the provider reports it. Text chats read counts stored
 on replies since 0.9.22. Statistics never estimate tokens from text length.
 
+Starting with 0.9.23, live Codex app-server usage updates feed the ledger.
+For chats with missing entries, Statistics can use a matching local Codex
+session total once if the session belongs to one chat. This read-only
+fallback leaves the ledger, budget and quota history unchanged. Cached input
+is included in input tokens. Reasoning is included in output tokens.
+
 ## Available modes
 
 | Execution path | Token target | Percentage windows |

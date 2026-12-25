@@ -116,6 +116,11 @@ agent time, your messages, tool calls and changed files where available.
 Pick a chat by name or select **Entire chat chain** to compare usage across
 account switches. Turn on **Show tokens in the chat list** to see a total
 on a collapsed chain and individual counts when expanded.
+
+For older Codex chats, the extension can recover token counts from a
+matching local session report without sending another request. A dash
+means the count is unknown. The ≥ symbol marks a partial total.
+
 Try the [interactive example](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics)
 to compare three chats from one task.
 

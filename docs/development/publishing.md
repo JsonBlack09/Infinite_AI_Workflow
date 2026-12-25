@@ -29,9 +29,11 @@ GitHub Actions publishes the same six files to GitHub Releases and the Marketpla
 ## Cutting a release
 
 ```sh
-# 1. Bump the version and land it on main.
+# 1. Bump the version locally.
 npm version patch --no-git-tag-version
-# 2. Update CHANGELOG.md, commit, and push.
+# 2. Update CHANGELOG.md, test the packaged change and record the results.
+python scripts/check_docs.py --release || exit 1
+# Commit and push only after verifying the results.
 # 3. Tag. The tag must match package.json or CI fails the release.
 tag="v$(node -p "require('./package.json').version")"
 git tag "$tag" && git push origin "$tag"
@@ -39,7 +41,8 @@ git tag "$tag" && git push origin "$tag"
 
 `.github/workflows/release.yml` then:
 
-1. verifies the tag matches `package.json`,
+1. verifies the tag and the [execution record](verification.md) match `package.json`
+   and checks the record is complete for publication under [П17](../rules/testing.md#проверка-фактического-исполнения),
 2. builds all six daemons from `crates/` on hosts that can target them,
 3. packages one VSIX per target (`check-daemon` blocks a stale or foreign binary),
 4. attaches the VSIXes to a GitHub release, and

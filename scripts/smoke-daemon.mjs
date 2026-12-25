@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -16,8 +16,9 @@ const { DaemonClient } = require("../out/node/daemonClient.js");
 const dataDir = await mkdtemp(path.join(os.tmpdir(), "octoai-infinite-daemon-smoke-"));
 const binary = process.env.AM_DAEMON_BINARY || path.resolve("bin", currentTarget(), process.platform === "win32" ? "am-daemon.exe" : "am-daemon");
 let child, client;
+const daemonEnv = { ...process.env, OCTOAI_INFINITE_DATA_DIR: dataDir, OCTOAI_INFINITE_DAEMON_PORT: "0" };
 async function connect() {
-  child = spawn(binary, [], { windowsHide: true, stdio: "ignore", env: { ...process.env, OCTOAI_INFINITE_DATA_DIR: dataDir, OCTOAI_INFINITE_DAEMON_PORT: "0" } });
+  child = spawn(binary, [], { windowsHide: true, stdio: "ignore", env: daemonEnv });
   const deadline = Date.now() + 30_000;
   let endpoint;
   while (Date.now() < deadline) {
@@ -197,6 +198,80 @@ async function checkQueuedEdit() {
   });
 }
 
+// Run a real Codex CLI against a local Responses endpoint. An RPC total alone
+// could come from the history fallback even when the live adapter is broken.
+async function checkCodexUsage() {
+  const { DatabaseSync } = await import("node:sqlite");
+  let requests = 0;
+  const server = createServer((req, res) => {
+    req.resume();
+    if (req.method !== "POST" || req.url !== "/v1/responses") {
+      res.writeHead(404).end();
+      return;
+    }
+    const id = "msg_" + ++requests;
+    const item = { type: "message", id, role: "assistant", status: "completed",
+      content: [{ type: "output_text", text: "Done", annotations: [] }] };
+    const usage = { input_tokens: 42, output_tokens: 7, total_tokens: 49,
+      input_tokens_details: { cached_tokens: 12 }, output_tokens_details: { reasoning_tokens: 2 } };
+    const event = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    event("response.created", { response: { id, status: "in_progress" } });
+    event("response.output_item.added", { output_index: 0, item: { ...item, content: [] } });
+    event("response.output_text.delta", { item_id: id, output_index: 0, content_index: 0, delta: "Done" });
+    event("response.output_item.done", { output_index: 0, item });
+    event("response.completed", { response: { id, status: "completed", output: [item], usage } });
+    res.end();
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const url = "http://127.0.0.1:" + server.address().port;
+    const home = path.join(dataDir, "codex");
+    await mkdir(home);
+    await writeFile(path.join(home, "config.toml"), `model_provider = "demo"
+check_for_update_on_startup = false
+[model_providers.demo]
+name = "demo"
+wire_api = "responses"
+base_url = "${url}/v1"
+requires_openai_auth = false
+`);
+    for (const key of Object.keys(daemonEnv)) {
+      if (/^(OPENAI|ANTHROPIC|CODEX)_/i.test(key)) delete daemonEnv[key];
+    }
+    Object.assign(daemonEnv, { CODEX_HOME: home, HOME: dataDir, USERPROFILE: dataDir,
+      HTTP_PROXY: "http://127.0.0.1:1", HTTPS_PROXY: "http://127.0.0.1:1", NO_PROXY: "127.0.0.1,localhost" });
+    await connect();
+    const { id } = await client.createAgentThread({ title: "Usage test", preferred_agent: "codex",
+      permission: "read_only", model: "gpt-5", local_provider: "ollama", local_base_url: url, rotate_accounts: false });
+    const db = new DatabaseSync(path.join(dataDir, "octoai-infinite.db"), { readOnly: true });
+    try {
+      const actual = db.prepare(`SELECT count(DISTINCT t.agent_session_id) AS sessions,
+        sum(l.input_tokens) AS input, sum(l.output_tokens) AS output
+        FROM agent_turns t LEFT JOIN usage_ledger l ON l.run_id=t.id WHERE t.thread_id=?`);
+      for (const n of [1, 2]) {
+        await client.sendThreadMessage(id, "codex", "read_only", "Reply briefly " + n);
+        const deadline = Date.now() + 30_000;
+        while (true) {
+          const turns = await client.listThreadTurns(id);
+          if (turns.length === n && turns.every(turn => turn.state === "completed")) break;
+          assert.ok(!turns.some(turn => ["failed", "interrupted"].includes(turn.state)), "Codex turn failed");
+          assert.ok(Date.now() < deadline, "Codex turn timed out");
+          await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        assert.equal(requests, n);
+        assert.deepEqual({ ...actual.get(id) }, { sessions: 1, input: n * 42, output: n * 7 });
+        for (const compact of [true, false]) {
+          const [row] = await client.chatStatistics([id], compact);
+          assert.deepEqual([row.input, row.output, row.partial], [n * 42, n * 7, false]);
+        }
+      }
+      console.log("Codex CLI: two turns, one session, ledger and both statistics responses matched 49 then 98.");
+    } finally { db.close(); }
+  } finally { server.close(); }
+}
+
 try {
   await connect();
   const first = await client.createAgentThread({ title: "Smoke one", preferred_agent: "codex", pinned_account_id: "one", rotate_accounts: true });
@@ -238,6 +313,10 @@ try {
   if (process.argv.includes("--api-rotation")) {
     await checkApiRotation();
     await checkQueuedEdit();
+  }
+  if (process.argv.includes("--codex-usage")) {
+    await stop();
+    await checkCodexUsage();
   }
 } finally {
   await stop();

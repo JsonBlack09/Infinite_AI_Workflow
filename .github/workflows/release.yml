@@ -22,12 +22,16 @@ permissions:
 
 jobs:
   verify:
-    name: Verify tag matches package version
+    name: Verify package version and execution record
     runs-on: ubuntu-latest
     outputs:
       targets: ${{ steps.platforms.outputs.targets }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Require execution evidence for this version before publishing
+        if: github.event_name == 'push' || inputs.publish_existing
+        run: python3 scripts/check_docs.py --release
 
       - name: Select build targets
         id: platforms

@@ -659,6 +659,17 @@ impl AppCore {
         ))
     }
 
+    /// Locate an existing history without creating a profile or requesting credentials.
+    pub(crate) fn codex_history_home(&self, id: Option<&str>) -> Option<PathBuf> {
+        let mut account = system_account(AgentKind::Codex);
+        if let Some(id) = id.filter(|id| *id != account.id) {
+            account.id = id.to_owned();
+            account.auth_mode = ProviderAccountAuthMode::IsolatedCli;
+        }
+        let home = self.account_home(&account).ok()?;
+        profile_dir(&account, home.as_deref())
+    }
+
     fn ensure_account_home(&self, account: &ProviderAccount) -> Result<Option<PathBuf>, CoreError> {
         let path = self.account_home(account)?;
         if let Some(path) = &path {

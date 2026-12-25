@@ -81,7 +81,9 @@ Pick a chat by name or select **Entire chat chain** to compare usage across
 account switches. Turn on **Show tokens in the chat list** to see a total
 on a collapsed chain and individual counts when expanded.
 
-A dash means no report was received. **≥** marks a partial token total.
+Starting with 0.9.23, older Codex chats can use the last reported counters
+in a matching local session. Cached input is already part of the input count.
+A dash means no report is available. **≥** marks a partial token total.
 **≈** marks estimated time, including turns recorded before 0.9.22.
 The toggle is off by default and saved per workspace.
 Try the [interactive example](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics)

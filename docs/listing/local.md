@@ -124,6 +124,11 @@ also copy the full path, show the file in its folder or open HTML in the browser
 
 ## Find and organize sessions
 
+Choose **⋯ → Statistics** to see a chat's reported tokens or the total for
+its chain. Enable **Show tokens in the chat list** there. For older Codex
+chats the extension can read the last reported count from a matching local
+session. A dash means no report is available. **≥** marks a partial total.
+
 **Account & usage** shows the selected chat's account. Below the account name, the
 bars show the remaining five-hour and weekly quotas and their reset times
 when reported. Choose **Connections** to compare and manage accounts.

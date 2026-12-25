@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.23
+
+- Count token usage reported during Codex app-server turns, including
+  follow-ups in an existing chat. Ignore repeated cumulative reports.
+- Recover missing chat statistics from the matching local Codex session
+  when its usage report is available. The chat list and Statistics use
+  the same counts. Missing chats remain marked in chain totals.
+
 ## 0.9.22
 
 - Choose **⋯ → Statistics** in the chat list or open chat. See reported input

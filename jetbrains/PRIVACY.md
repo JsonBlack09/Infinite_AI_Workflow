@@ -22,6 +22,11 @@ sign-in identifiers such as email, plan, model, quota and reset information.
 It keeps up to 14 days of usage samples for forecasts. That limit applies
 only to forecast history. Saved conversations persist until removed.
 
+Starting with 0.9.23, Statistics can read the end of the matching local
+Codex session log to fill gaps in token counts. The log may contain private
+messages. The service extracts the counters locally without importing the
+transcript or sending it to the publisher.
+
 The plugin uses JetBrains Password Safe for saved API keys and provider
 login tokens for text chats. The IDE's Password Safe settings determine
 how those credentials persist. Agent CLIs can use an existing system

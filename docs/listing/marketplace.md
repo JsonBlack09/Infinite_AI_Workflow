@@ -115,6 +115,10 @@ Pick a chat by name or select **Entire chat chain** to compare usage across
 account switches. Turn on **Show tokens in the chat list** to see a total
 on a collapsed chain and individual counts when expanded.
 
+For older Codex chats, the extension can recover token counts from a
+matching local session report without sending another request. A dash
+means the count is unknown. The ≥ symbol marks a partial total.
+
 Each task keeps its conversation, files, and follow-up requests together.
 The transcript shows where switches happened. When the work is ready, you can
 review the changes in the same workbench.
