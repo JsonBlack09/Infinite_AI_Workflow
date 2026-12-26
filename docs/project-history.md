@@ -4,6 +4,26 @@
 
 ## 26 декабря 2026 года
 
+- **[Выпуск 0.9.24](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.24).**
+  Тег `v0.9.24` указывает на `21f7eac`. Прошли
+  [CI](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/52007773225)
+  и [15 заданий выпуска](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/52007773120).
+  На GitHub опубликованы шесть VSIX, шесть ZIP и контрольные суммы JetBrains.
+  [Служба и хост](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/52011113164)
+  из опубликованных пакетов прошли проверку на всех шести платформах.
+  В [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite)
+  проверены все шесть платформ и установка по идентификатору на Windows x64.
+  В [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/versions)
+  одобрены и доступны для установки Windows [x64](https://plugins.jetbrains.com/api/updates/1242423)
+  и [ARM64](https://plugins.jetbrains.com/api/updates/1242428),
+  Linux [x64](https://plugins.jetbrains.com/api/updates/1242426)
+  и [ARM64](https://plugins.jetbrains.com/api/updates/1242427),
+  macOS [x64](https://plugins.jetbrains.com/api/updates/1242424)
+  и [ARM64](https://plugins.jetbrains.com/api/updates/1242425).
+  [Проверки после публикации](development/verification.md#проверка-после-публикации-26-декабря)
+  включают установку в отдельные профили и сверку файлов по каналам доставки.
+  Для Open VSX подготовлены пакеты. Токен публикации отсутствует.
+
 - **Подготовка выпуска 0.9.24.** В [прогнозе](product/connections/vscode-rotation.png)
   обе строки после текущего аккаунта подписаны «Следующий». В описаниях
   обновлены выбор папки, работа после сброса квоты, перенос контекста и
