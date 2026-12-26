@@ -14,6 +14,7 @@
       <li>Rotation continues as long as another account is available. Choose your own order or let the plugin pick the account with the highest percentage of weekly quota left.</li>
       <li>The next agent works on the same files with a summary of your progress. Your queued requests stay in place.</li>
       <li>If all accounts reach their limits, the plugin can wait and resume your task automatically when a quota resets.</li>
+      <li>Send a follow-up even if the last reply used up the quota. Choose <b>New chat with context</b> to review an editable summary in a separate tab.</li>
     </ul>
 
     <h3>Connections and models</h3>
@@ -31,8 +32,8 @@
     <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow">GitHub</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/README.md">Documentation</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/PRIVACY.md">Privacy policy</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/issues">Report an issue</a></p>
   ]]></description>
   <change-notes><![CDATA[
-    <p>Open ⋯ → Statistics to see token counts for Codex chats. Follow-up requests now count once even when the agent repeats a running total.</p>
-    <p>Older chats can recover counts from matching local session reports without a new request. A dash marks an unknown count. The ≥ symbol marks a partial total.</p>
+    <p>Send your next request in the same chat after a quota limit. New chat with context opens a summary and your draft in another tab for review.</p>
+    <p>Choose automatic switching and its strategy in the chat’s account menu. Deleting the current chat now confirms how many earlier parts will be removed.</p>
     <p><a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/CHANGELOG.md">Full changelog</a></p>
   ]]></change-notes>
   <idea-version since-build="243"/>

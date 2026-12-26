@@ -48,7 +48,7 @@ import type {
 } from "./types";
 import { BrandMark, Icon, ProviderLogo as AgentMark } from "./icons";
 import { limitedUntil } from "./usageData";
-import { connectionList, chatRoute, fixedModel, type ChatRoute } from "./connections";
+import { accountState, connectionList, chatRoute, fixedModel, type ChatRoute } from "./connections";
 import { Accounts, AccountAlert, AccountSwitcher, DEFAULT_ROTATION_STRATEGY, activeAccount, currentUsage, accountName, providerName } from "./accounts";
 import { SessionSidebar, threadStatusLabel, WAITING_STATUSES } from "./navigation";
 import { ModelComposer } from "./ModelChats";
@@ -204,7 +204,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   const [taskBudget, setTaskBudget] = useState<TaskBudget>({
     mode: "unlimited",
   });
-  const [repoIds, setRepoIds] = useState<string[]>(persisted.repoIds ?? []);
+  const [repoIds, setRepoIds] = useState<string[]>(!persisted.threadId && (persisted.repoIds?.length ?? 0) > 1 ? [] : persisted.repoIds ?? []);
   const repoIdsRef = useRef(repoIds);
   repoIdsRef.current = repoIds;
   const notifications = useNotifications();
@@ -327,6 +327,12 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         if (el) earlierAnchorRef.current = { height: el.scrollHeight, top: el.scrollTop };
         const next = { ...current, details: { ...current.details, events, hasEarlierEvents: hasEarlier } };
         snapshotRef.current = next; setSnapshot(next);
+        return;
+      }
+      if (incoming.type === "contextDraft") {
+        if (!snapshotRef.current?.selectedThreadId && !drafts.threadIds().has(null)) {
+          drafts.setText(null, incoming.text);
+        }
         return;
       }
       if (incoming.type === "snapshot") {
@@ -474,8 +480,11 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   }, [reset]);
   const route = chatRoute(snapshot, connections, selectedThread, pickedAgent, pickedAccount);
   const initialPin = !selectedThread && pickedAccount === undefined ? snapshot?.initialAccountId : undefined;
-  const rotateAccounts = selectedThread?.rotate_accounts ?? rotationChoice ?? snapshot?.limitPolicy?.auto_switch ?? false;
-  const rotationStrategy = selectedThread?.rotation_strategy ?? strategyChoice ?? snapshot?.defaultRotationStrategy ?? DEFAULT_ROTATION_STRATEGY;
+  // Only legacy threads without a saved choice still use the daemon fallback.
+  const rotateAccounts = selectedThread
+    ? selectedThread.rotate_accounts ?? snapshot?.limitPolicy?.auto_switch ?? false
+    : rotationChoice ?? true;
+  const rotationStrategy = (selectedThread ? selectedThread.rotation_strategy : strategyChoice) ?? DEFAULT_ROTATION_STRATEGY;
   const archived = selectedThread?.handoff_state === "continued";
   const currentChat = useMemo(() => {
     if (!archived || !snapshot || !selectedThread) return;
@@ -509,15 +518,15 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   // Permission choices must survive unrelated model/provider/budget refreshes.
   useEffect(() => {
     if (!snapshot) return;
-    setPermission(selectedThread?.permission ?? snapshot.defaults.permission);
-  }, [effectiveSelectedId, selectedThread?.permission, snapshot?.defaults.permission]);
+    setPermission(selectedThread?.permission ?? snapshot.initialPermission ?? snapshot.defaults.permission);
+  }, [effectiveSelectedId, selectedThread?.permission, snapshot?.initialPermission, snapshot?.defaults.permission]);
 
   useEffect(() => {
     if (!snapshot) return;
     const nextAgent = route.agent;
     const defaults = runDefaults(snapshot, nextAgent);
     const nextPermission =
-      selectedThread?.permission ?? snapshot.defaults.permission;
+      selectedThread?.permission ?? snapshot.initialPermission ?? snapshot.defaults.permission;
     const nextBackend = sanitizeBackend(
       nextAgent,
       selectedThread?.execution_backend ?? snapshot.defaults.execution_backend,
@@ -800,6 +809,13 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       && turn.execution_backend === "host" && turn.state === "running" && !turn.ended_at && turn.permission === permission)
     : undefined;
 
+  const completed = selectedThread?.status === "review" || selectedThread?.status === "done";
+  const atLimit = !!route.account && accountState(route.account) === "limited";
+  // Keep the exhausted pin visible. Only the daemon can safely move the workspace
+  // and queue, or wait for a reset if there is no suitable account.
+  const canDefer = completed && atLimit && !archived && !executionDeviceId && !activeCollaborationAssignment
+    && backend === "host" && taskBudget.mode !== "weekly_percent" && !!snapshot?.queueAvailable
+    && !selectedThread?.needs_answer && !selectedThread?.needs_approval && !selectedThread?.autopilot_due;
   const send = (raw: string, attachments: Attachment[] = [], editingEventId: string | null = null, queue = false, interrupt = false): boolean => {
     const input = raw.trim();
     if ((!input && !attachments.length) || submissionLock.current) return false;
@@ -924,7 +940,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       void choosePermission(nextPermission);
       return true;
     }
-    if (!route.ready || route.agent !== agent) {
+    if ((!route.ready && (!canDefer || editingEventId)) || route.agent !== agent) {
       setNotice(t("Choose connection"), true);
       return false;
     }
@@ -1123,9 +1139,9 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
     vscode.postMessage({ type: "selectThread", threadId });
   };
 
-  const deleteThread = async (id: string, force: boolean) => {
-    await request({ type: "deleteThread", threadId: id, force });
-    drafts.forget(id);
+  const deleteThread = async (id: string, force: boolean, parts?: string[]) => {
+    await request({ type: "deleteThread", threadId: id, force, parts });
+    for (const part of parts ?? [id]) drafts.forget(part);
   };
   const reviewChanges = () => {
     if (!selectedThread) return;
@@ -1312,6 +1328,18 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         {details.questions.map(prompt => prompt.thread_id === effectiveSelectedId &&
           <UserQuestionCard key={prompt.id} prompt={prompt} />)}
       </section>}
+      {selectedThread && !selectedThread.modelChat && (completed || archived || atLimit) && snapshot?.trusted &&
+        <div className="context-actions">
+          {atLimit && !archived && <span role="status">{canDefer
+            ? rotateAccounts && connections.automatic.length
+              ? t("Limit reached. Send to continue on the next available account.")
+              : t("Limit reached. Send to wait for a reset, or choose another account.")
+            : t("Usage limit reached")}</span>}
+          <button type="button" className="continuation-link" disabled={submitting}
+            title={t("Review the summary before sending. Attachments are not copied.")}
+            onClick={() => vscode.postMessage({ type: "newSessionWithContext", threadId: selectedThread.id,
+              draft: drafts.get(selectedThread.id).text })}>{t("New chat with context")}</button>
+        </div>}
       {snapshot && selectedThread?.modelChat ? <ModelComposer key={selectedThread.id} thread={selectedThread} snapshot={snapshot} drafts={drafts}
         open={() => { setSettingsStart("accounts"); setSettingsOpen(true); }} />
       : archived ? <footer className="archived-chat">
@@ -1336,6 +1364,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         agent={agent}
         setAgent={pickAgent}
         route={route}
+        canDefer={canDefer}
         rotateAccounts={rotateAccounts}
         rotationStrategy={rotationStrategy}
         setRotation={setRotation}
@@ -1471,9 +1500,6 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           }
           onSandboxLogin={(codex) =>
             vscode.postMessage({ type: "sandboxLogin", codex })
-          }
-          onRefreshReadiness={() =>
-            vscode.postMessage({ type: "refreshReadiness" })
           }
         />
       )}
@@ -2397,6 +2423,7 @@ function ApprovalCard(props: {
 }
 
 type ComposerProps = {
+  canDefer: boolean;
   queueDraft: boolean;
   setQueueDraft(value: boolean): void;
   turn: string | null;
@@ -2536,12 +2563,13 @@ function Composer(props: ComposerProps) {
   const queueContext = {threadId, queue, disabled: props.submitting || !props.snapshot?.trusted, onNotice: props.onNotice};
   const queueCommand = useQueueCommand(queueContext);
   const queueProps = {...queueContext, ...queueCommand};
+  const canSubmit = props.route.ready || (props.canDefer && !edit);
   const canSend =
     !props.submitting &&
     !queueCommand.saving &&
     !reading && (!!draft.trim() || !!attachments.length) &&
     (isAppOnlyCommand ||
-      (props.route.ready && props.agent === props.route.agent && !!props.snapshot?.trusted && props.snapshot.selectedThreadId === threadId &&
+      (canSubmit && props.agent === props.route.agent && !!props.snapshot?.trusted && props.snapshot.selectedThreadId === threadId &&
         resourceState(props.snapshot, "threads") === "ready" && props.snapshot.loadState !== "error" &&
         !noRepoSelected &&
         (!localOn || !!props.model.trim())));
@@ -2549,7 +2577,7 @@ function Composer(props: ComposerProps) {
     ? t("Connecting to Infinite AI Workflow")
     : !props.snapshot.trusted
       ? t("Trust this workspace in VS Code to send messages")
-      : !props.route.ready ? t("Choose connection")
+      : !canSubmit ? t("Choose connection")
       : noRepoSelected
         ? t("Choose a working folder before sending")
         : localOn && !props.model.trim()
@@ -2735,9 +2763,10 @@ function Composer(props: ComposerProps) {
         <div className="toolbar">
           <div className="toolbar-chips">
             {props.route.ready && props.agent !== "model_api" && <button type="button" className="chip-btn attach-trigger" aria-label={t("Attach files")} title={t("Attach images, PDFs, or files")} disabled={reading || props.submitting} onClick={() => picker.current?.click()}><Icon name="plus" /></button>}
-            <button type="button" className="chip-btn repository-trigger" title={reposTitle} aria-label={t("Choose working folders")} aria-haspopup="dialog" aria-expanded={reposOpen} onClick={() => setReposOpen(true)}><Icon name="folder" /><span className="repository-name">{reposLabel}</span><span className="repository-short">{t("Folder")}</span><Icon name="caret" /></button>
+            <button type="button" className="chip-btn repository-trigger" title={reposTitle} aria-label={selectedRepos.length > 1 ? t("Choose working folders") : t("Select Working Folder")} aria-haspopup="dialog" aria-expanded={reposOpen} onClick={() => setReposOpen(true)}><Icon name="folder" /><span className="repository-name">{reposLabel}</span><span className="repository-short">{t("Folder")}</span><Icon name="caret" /></button>
             {reposOpen && <RepositoryPicker key={threadId ?? "draft"} repos={repos} selected={props.repoIds}
-              hidden={props.snapshot?.hiddenRepoIds ?? []} state={reposState} locked={props.reposLocked}
+              hidden={props.snapshot?.hiddenRepoIds ?? []} pinned={props.snapshot?.pinnedRepoIds ?? []}
+              state={reposState} locked={props.reposLocked}
               shared={sharedRepoMember} onSelect={props.setRepoIds} onClose={() => setReposOpen(false)} />}
 
             <AccountSwitcher snapshot={props.snapshot} route={props.route} onNotice={props.onNotice}
@@ -4562,11 +4591,24 @@ function SettingsSheet(props: {
   onDeleteProviderAccount(accountId: string): void;
   onSaveLimitPolicy(policy: LimitPolicy): void;
   onSandboxLogin(codex: boolean): void;
-  onRefreshReadiness(): void;
 }) {
-  const [limit, setLimit] = useState<LimitPolicy>(
-    () => props.snapshot.limitPolicy ?? defaultLimitPolicy(),
-  );
+  // Imports and account updates can arrive while the sheet is open.
+  // Overlay only fields the user has edited on the latest saved policy.
+  const [resumeEdit, setResumeEdit] = useState<boolean>();
+  type ProfileEdit = { model?: string | null; reasoning?: string | null };
+  const [profileEdits, setProfileEdits] = useState<Partial<Record<AgentKind, ProfileEdit>>>({});
+  const limitChanged = resumeEdit !== undefined || Object.keys(profileEdits).length > 0;
+  const limit = { ...(props.snapshot.limitPolicy ?? defaultLimitPolicy()) };
+  if (resumeEdit !== undefined) limit.resume_with_earliest = resumeEdit;
+  if (Object.keys(profileEdits).length) {
+    const profiles = [...(limit.agent_profiles ?? [])];
+    for (const agent of Object.keys(profileEdits) as AgentKind[]) {
+      const index = profiles.findIndex(profile => profile.agent === agent);
+      const current = profiles[index] ?? { agent, model: null, reasoning: null };
+      profiles[index < 0 ? profiles.length : index] = { ...current, ...profileEdits[agent] };
+    }
+    limit.agent_profiles = profiles;
+  }
   const [sandbox, setSandbox] = useState<SandboxPolicy>(
     () => props.snapshot.sandboxPolicy ?? defaultSandboxPolicy(),
   );
@@ -4577,46 +4619,24 @@ function SettingsSheet(props: {
     () => props.snapshot.localModelPolicy ?? defaultLocalModelPolicy(),
   );
   const policy = props.snapshot.limitPolicy;
-  const initialPolicy = useRef(policy);
   const available = !!policy && props.snapshot.trusted;
   const start = available || props.start === "accounts" ? props.start : "general";
   const [section, setSection] = useState<SettingsSection>(start);
-  useEffect(() => {
-    if (policy && !initialPolicy.current) {
-      initialPolicy.current = policy;
-      setLimit(policy);
-    }
-  }, [policy]);
   useEffect(() => setSection(start), [start]);
   const defaults = props.snapshot.defaults;
-  const [defaultAgent, setDefaultAgent] = useState(defaults.agent);
-  const [strategy, setStrategy] = useState<RotationStrategy>();
+  // Follow imported defaults until the user explicitly edits this field.
+  const [editedAgent, setDefaultAgent] = useState<AgentKind>();
+  const defaultAgent = editedAgent ?? defaults.agent;
   const connections = connectionList(props.snapshot);
   const automatic = [...new Set(connections.rotating.map(a => a.agent))];
-  const order = [...new Set([...(limit.agent_priority ?? []), ...automatic])];
-  const visibleOrder = order.filter(agent => automatic.includes(agent));
-  const moveProvider = (index: number, delta: number) => {
-    const next = moveItem(visibleOrder, index, index + delta);
-    let cursor = 0;
-    setLimit({ ...limit, agent_priority: order.map(agent => automatic.includes(agent) ? next[cursor++] : agent) });
-  };
   const configurable = connections.providers.filter(agent => agent !== "model_api");
   const accountLoad = resourceState(props.snapshot, "accounts");
   const [permission, setPermission] = useState(defaults.permission);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const savingRef = useRef(false);
-  const updateAgentProfile = (
-    agent: AgentKind,
-    patch: { model?: string | null; reasoning?: string | null },
-  ) => {
-    const profiles = [...(limit.agent_profiles ?? [])];
-    const index = profiles.findIndex((profile) => profile.agent === agent);
-    const current = index >= 0 ? profiles[index] : { agent, model: null, reasoning: null };
-    const next = { ...current, ...patch };
-    if (index >= 0) profiles[index] = next;
-    else profiles.push(next);
-    setLimit({ ...limit, agent_profiles: profiles });
+  const updateAgentProfile = (agent: AgentKind, patch: ProfileEdit) => {
+    setProfileEdits(edits => ({ ...edits, [agent]: { ...edits[agent], ...patch } }));
   };
   const cloudClaudeFirst =
     (cloud.provider_priority?.[0] ?? "claude_code") !== "codex";
@@ -4650,6 +4670,18 @@ function SettingsSheet(props: {
                 <span className="settings-nav-copy">{t(label)}</span>
               </button>
             ))}
+            <div className="settings-transfer">
+              <button type="button" disabled={saving || !props.snapshot.trusted}
+                title={props.snapshot.trusted ? t("Export accounts and settings") : t("Trust the workspace to transfer settings.")}
+                onClick={() => vscode.postMessage({ type: "paletteCommand", command: "octoaiInfinite.exportAccountSettings" })}>
+                <Icon name="download" />{t("Export")}
+              </button>
+              <button type="button" disabled={saving || !props.snapshot.trusted}
+                title={props.snapshot.trusted ? t("Import accounts and settings") : t("Trust the workspace to transfer settings.")}
+                onClick={() => vscode.postMessage({ type: "paletteCommand", command: "octoaiInfinite.importAccountSettings" })}>
+                <Icon name="upload" />{t("Import")}
+              </button>
+            </div>
           </nav>
           <div className="settings-content" key={section}>
           <div className="settings-group" data-settings-section="general" id="settings-panel-general" role="region" aria-labelledby="settings-nav-general" hidden={section !== "general"}>
@@ -4667,12 +4699,6 @@ function SettingsSheet(props: {
                 <option value="autonomous">{t("Full access")}</option>
               </select>
             </label>
-            <details className="service-settings"><summary>{t("Background service")}</summary>
-              <p>{defaults.daemonPath || t("Bundled service")}</p>
-              <button type="button" className="secondary-btn" disabled={!props.snapshot.trusted} onClick={() => vscode.postMessage({ type: "chooseDaemon", bundled: false })}>{t("Browse…")}</button>
-              {defaults.daemonPath && <button type="button" className="secondary-btn" disabled={!props.snapshot.trusted} onClick={() => vscode.postMessage({ type: "chooseDaemon", bundled: true })}>{t("Use bundled service")}</button>}
-              <p>{t("Changes to the service take effect after reloading VS Code.")}</p>
-            </details>
           </div>
           <div className="settings-group" data-settings-section="accounts" id="settings-panel-accounts" role="region" aria-labelledby="settings-nav-accounts" hidden={section !== "accounts"}>
             {section === "accounts" && <Accounts snapshot={props.snapshot} close={props.onClose} />}
@@ -4741,14 +4767,6 @@ function SettingsSheet(props: {
                 </div>
               )}
             </div>
-            <button
-              type="button"
-              className="secondary-btn settings-refresh"
-              onClick={props.onRefreshReadiness}
-            >
-              <Icon name="refresh" />
-              <span>{t("Refresh readiness")}</span>
-            </button>
             </details>}
           </div>
 
@@ -4797,79 +4815,14 @@ function SettingsSheet(props: {
               {connections.text.map(profile =>
                 <div className="fixed-connection" key={profile.id}><strong>{profile.name}</strong><span>{profile.model} · {t("Text only")}</span></div>)}
             </div>
-            {connections.rotating.length > 1 && <>
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={limit.auto_switch}
-                onChange={(event) =>
-                  setLimit({ ...limit, auto_switch: event.target.checked })
-                }
-              />
-              <span>
-                {t("Auto-switch accounts in new chats")}
-              </span>
-            </label>
-            {limit.auto_switch && <label className="field"><span>{t("Rotation strategy")}</span>
-              <ChoiceSelect label={t("Rotation strategy")} value={strategy ?? props.snapshot.defaultRotationStrategy ?? DEFAULT_ROTATION_STRATEGY}
-                options={[{ value: "weekly_balance", label: t("Balance limits") }, { value: "in_order", label: t("In order") }]}
-                onChange={value => setStrategy(value as RotationStrategy)} />
-            </label>}
-            </>}
-            {connections.rotating.length > 0 && <>
-            <label className="toggle">
+            {connections.rotating.length > 0 && <label className="toggle">
               <input
                 type="checkbox"
                 checked={limit.resume_with_earliest}
-                onChange={(event) =>
-                  setLimit({
-                    ...limit,
-                    resume_with_earliest: event.target.checked,
-                  })
-                }
+                onChange={event => setResumeEdit(event.target.checked)}
               />
               <span>{t("Resume after reset")}</span>
-            </label>
-            <details className="service-settings"><summary>{t("Advanced")}</summary>
-            {visibleOrder.length > 1 && <label className="toggle">
-              <input
-                type="checkbox"
-                checked={limit.switch_back}
-                disabled={!limit.auto_switch}
-                onChange={(event) =>
-                  setLimit({ ...limit, switch_back: event.target.checked })
-                }
-              />
-              <span>{t("Return to preferred provider")}</span>
             </label>}
-            <label className="field">
-              <span>{t("Retry interval (seconds)")}</span>
-              <input
-                type="number"
-                min={0}
-                value={limit.unknown_reset_retry_secs}
-                onChange={(event) =>
-                  setLimit({
-                    ...limit,
-                    unknown_reset_retry_secs: Number(event.target.value),
-                  })
-                }
-              />
-            </label>
-            {visibleOrder.length > 1 && <div className="field">
-              <span>{t("Provider order")}</span>
-              <div className="fallback-order" aria-label={t("Provider order")}>
-                {visibleOrder.map((agent, index) => (
-                  <div key={agent} className="fallback-order-row agent-order">
-                    <span>{labelAgent(agent)}</span>
-                    <button type="button" title={t("Move up")} disabled={index === 0} onClick={() => moveProvider(index, -1)}><Icon name="up" /></button>
-                    <button type="button" title={t("Move down")} disabled={index === visibleOrder.length - 1} onClick={() => moveProvider(index, 1)}><Icon name="down" /></button>
-                  </div>
-                ))}
-              </div>
-            </div>}
-            </details>
-            </>}
           </div>
 
           <div className="settings-group" data-settings-section="continuity" id="settings-panel-continuity" role="region" aria-labelledby="settings-nav-continuity" hidden={section !== "continuity"}>
@@ -5289,7 +5242,7 @@ function SettingsSheet(props: {
         </div>
 
         {saveError && <p className="inline-error" role="alert">{saveError}</p>}
-        {(section !== "accounts" || strategy || limit !== initialPolicy.current || defaultAgent !== defaults.agent || permission !== defaults.permission) && <footer>
+        {(section !== "accounts" || limitChanged || defaultAgent !== defaults.agent || permission !== defaults.permission) && <footer>
           <button type="button" className="secondary-btn" disabled={saving} onClick={props.onClose}>{t("Cancel")}</button>
           <button
             type="button"
@@ -5299,11 +5252,10 @@ function SettingsSheet(props: {
               if (savingRef.current) return;
               savingRef.current = true; setSaving(true); setSaveError(null);
               try {
-                if (available && strategy) await request({ type: "setDefaultRotationStrategy", strategy });
                 if (props.snapshot.trusted && (defaultAgent !== defaults.agent || permission !== defaults.permission)) {
                   await request({ type: "setDefaults", agent: defaultAgent, permission });
                 }
-                if (available && (limit !== initialPolicy.current || DOCKER_SANDBOX_ENABLED || CLOUD_CONTINUITY_ENABLED || LOCAL_MODELS_ENABLED)) {
+                if (available && (limitChanged || DOCKER_SANDBOX_ENABLED || CLOUD_CONTINUITY_ENABLED || LOCAL_MODELS_ENABLED)) {
                   await props.onApply(limit, sandbox, cloud, localPolicy);
                 } else {
                   props.onClose();
@@ -5927,7 +5879,7 @@ function messageClass(role: string): string {
 function defaultLimitPolicy(): LimitPolicy {
   return {
     auto_switch: true,
-    switch_back: true,
+    switch_back: false,
     agent_priority: ["claude_code", "codex"],
     agent_profiles: [],
     accounts: [],

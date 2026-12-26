@@ -19,12 +19,7 @@
   "setting.claude.reasoning": "Výchozí úsilí při uvažování pro Claude Code.",
   "setting.codex.model": "Výchozí Codex model. Nechte prázdné, pokud chcete použít výchozí model poskytovatele.",
   "setting.codex.reasoning": "Výchozí úsilí při uvažování pro Codex.",
-  "setting.autoSwitchOnLimit": "Automaticky přepínat účty, když je dosaženo limitu použití v nových chatech.",
-  "setting.switchBackOnRecovery": "Vraťte se k preferovanému poskytovateli, až bude opět k dispozici.",
-  "setting.fallbackPriority": "Objednávka poskytovatele pro automatické přepínání.",
   "setting.autoResumeOnLimitReset": "Obnovit pozastavené úlohy, když se resetuje limit využití.",
-  "setting.unknownLimitRetrySeconds": "Interval opakování v sekundách, pokud není znám čas resetování. Nastavte 0 pro nekonečné čekání.",
-  "setting.daemonPath": "Volitelný vlastní spustitelný démon. Nechte prázdné pro použití dodávané verze.",
   "trust": "Infinite AI Workflow Přístup k úložišti a spuštění místního agenta vyžadují důvěryhodný pracovní prostor.Přístup k repozitáři a spuštěné lokální agenty vyžadují ověřený pracovní prostor.",
   "description": "Při každém dosažení limitu se programovací agent automaticky přepne na další dostupný účet a pokračuje ve stejné úloze. Místní i cloudové modely a přes 300 předvoleb API."
 }

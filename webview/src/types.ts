@@ -23,7 +23,6 @@ export type TaskBudget =
   | { mode: "weekly_percent"; limit_percent: number };
 
 export interface WorkbenchDefaults {
-  daemonPath?: string;
   agent: AgentKind;
   permission: PermissionPolicy;
   execution_backend: ExecutionBackend;
@@ -552,10 +551,10 @@ export interface SessionGroup {
 export interface WorkbenchSnapshot {
   showChatTokens?: boolean;
   favoriteModels?: Partial<Record<AgentKind, string[]>>;
-  defaultRotationStrategy?: RotationStrategy;
   modelConnections?: import("../../src/modelChat").ModelConnection[];
   claudeCloudAvailable?: boolean;
   hiddenRepoIds?: string[];
+  pinnedRepoIds?: string[];
   autopilotAvailable?: boolean;
   queueAvailable?: boolean;
   canKeepAwake?: boolean;
@@ -581,6 +580,7 @@ export interface WorkbenchSnapshot {
   explicitFolderChoice?: boolean;
   initialAgent?: AgentKind;
   initialAccountId?: string;
+  initialPermission?: PermissionPolicy;
   limitPolicy: LimitPolicy | null;
   providerAccounts: ProviderAccountStatus[];
   authPendingAccountIds?: string[];
@@ -594,6 +594,7 @@ export interface WorkbenchSnapshot {
 }
 
 export type ExtensionMessage =
+  | { type: "contextDraft"; text: string }
   | ({ type: "language" } & import("../../src/i18n").Locale)
   | { type: "showSettings" }
   | { type: "dialog"; id: string; request: import("../../src/dialogs").DialogRequest }

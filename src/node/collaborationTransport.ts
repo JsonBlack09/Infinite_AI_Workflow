@@ -378,6 +378,8 @@ const COLLABORATION_RPC_ALLOWLIST = new Set([
   "create_agent_thread",
   "update_agent_thread",
   "delete_agent_thread",
+  "delete_chat_branch",
+  "chat_context",
   "assign_thread_repos",
   "list_thread_repos",
   "thread_diff",

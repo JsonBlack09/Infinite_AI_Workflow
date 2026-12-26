@@ -88,7 +88,7 @@ test("the picker completes only the leading command token", () => {
 });
 
 test("the empty repository picker remains neutral", () => {
-  assert.match(appSource, /aria-label=\{t\("Choose working folders"\)\}/);
+  assert.match(appSource, /aria-label=\{selectedRepos.length > 1 \? t\("Choose working folders"\) : t\("Select Working Folder"\)\}/);
   assert.match(appSource, /<Icon name="folder" \/><span className="repository-name">/);
   assert.doesNotMatch(stylesSource, /\.composer-icon-btn\.warning/);
 });

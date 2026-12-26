@@ -89,8 +89,7 @@ Workflow tracks each account separately and skips accounts at their limit.
   the highest percentage of weekly quota left. Ties follow your account order.
 - **Wait for a reset.** Enable automatic resume to wait for the earliest
   known reset and continue when access returns.
-- **Return to your preferred provider.** Choose whether to switch back when
-  it becomes available again.
+  If the reset time is unknown, the extension retries every 10 minutes.
 
 Choose a strategy for each chat under **Auto-switch accounts** in the agent menu.
 Choose **Auto** to apply that strategy from the first message, or pick a
@@ -106,6 +105,17 @@ alone and 14 h 48 min before a pause with rotation. The forecast changes with us
 
 *Example accounts in the extension’s VS Code settings panel. Each account has its own
 sign-in, usage state, and place in the rotation.*
+
+### Continue after the last reply
+
+If the last reply used up the quota, send your next request in the same chat.
+With **Auto-switch accounts** enabled, the next available account takes over.
+If all eligible accounts are at their limits, **Waiting for quota** shows the
+pending request. Choose **New chat with context** to review and edit a summary
+and your draft in a separate tab before sending.
+
+To remove a task and all its earlier chats, choose **⋯ → Delete** on the
+current chat and confirm the number of parts. Save any worktree changes first.
 
 ## Organize and review tasks
 
@@ -179,8 +189,8 @@ review the changes in the same workbench.
 - **Task budgets.** Set a token target, or a percentage of weekly usage for
   Codex, to have a task wrap up near your target and pause. A weekly
   percentage budget keeps the task on one account.
-- **Multiple repositories.** Select several Git folders with commits to work
-  in separate worktrees. Review task changes before applying them.
+- **Working folders.** Pick one folder per new chat and pin frequently used
+  projects. Existing chats with multiple repositories keep their worktrees.
 - **Slash commands.** Type `/` to find commands such as `/diff`, `/review`,
   `/model` and `/permissions`.
 
@@ -205,12 +215,12 @@ Choose **Follow VS Code** to match the editor. Changes apply immediately
 to open chats and the sidebar. The Command Palette and VS Code settings
 always use the editor’s language.
 
-In a trusted workspace, **Export Accounts and Settings…** lets you
-select accounts, model defaults, switching rules and Autopilot profiles.
+In a trusted workspace, **☰ → Open Settings → Export** lets you
+select accounts, model defaults, the resume setting and Autopilot profiles.
 Choose a password-protected `.octoai` file or readable JSON. Labels and saved
-prompts may contain private information. **Import Accounts and Settings…**
-previews changes. Sign in through **Manage Accounts** on the new device.
-Credentials and chats are excluded. To save one conversation as Markdown
+prompts may contain private information. **☰ → Open Settings → Import**
+previews changes. Sign in through **Settings → Connections** on the new device.
+Chats, access tokens and API keys are excluded. To save one conversation as Markdown
 or JSON, use **⋯ → Export Chat…** on its row.
 
 Infinite AI Workflow uses your existing provider access. Accounts you add have separate

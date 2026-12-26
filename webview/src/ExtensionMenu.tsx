@@ -14,13 +14,9 @@ const icons: Record<string, ComponentProps<typeof Icon>["name"]> = {
   "octoaiInfinite.refresh": "refresh",
   "octoaiInfinite.connectLocalRepo": "folder",
   "octoaiInfinite.openSettings": "settings",
-  "octoaiInfinite.openAccounts": "accounts",
-  "octoaiInfinite.exportAccountSettings": "download",
-  "octoaiInfinite.importAccountSettings": "upload",
 };
-const commands = paletteCommands(contributes);
-const accountCommands = commands.filter(item => item.command.includes("Account"));
-const generalCommands = commands.filter(item => !accountCommands.includes(item));
+// Account management and transfers live in Settings and remain in the command palette.
+const commands = paletteCommands(contributes).filter(item => !item.command.includes("Account"));
 
 export function ExtensionMenu({ trusted }: { trusted: boolean }) {
   useLanguage();
@@ -37,10 +33,7 @@ export function ExtensionMenu({ trusted }: { trusted: boolean }) {
       <Icon name="menu" />
     </button>}>
     <MenuLabel>{displayName}</MenuLabel>
-    {generalCommands.map(renderItem)}
-    <MenuSeparator />
-    {accountCommands.map(renderItem)}
-    <MenuLabel>{trusted ? t("Sign-ins stay on this device.") : t("Trust the workspace to transfer settings.")}</MenuLabel>
+    {commands.map(renderItem)}
     <MenuSeparator />
     <MenuItem className="support-author" title={sponsor.url}
       onSelect={() => post({ type: "openExternal", url: sponsor.url })}>

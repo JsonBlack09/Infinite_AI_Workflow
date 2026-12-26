@@ -976,6 +976,8 @@ fn thread_resume_account<'a>(
             && s.account.enabled
             && s.authenticated
             && s.availability != AvailabilityState::Limited
+            && (thread.rotate_accounts.is_none()
+                || crate::chat_rotation::exhausted_window(s).is_none())
             && match thread.pinned_account_id.as_deref() {
                 Some(id) => s.account.id == id,
                 None if !s.in_rotation() => false,

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { before } from "node:test";
 import { pathToFileURL } from "node:url";
-import { markdownImage, resolveMarkdownFile } from "../node/markdownFiles";
+import { inspectMarkdownLink, markdownImage, resolveMarkdownFile } from "../node/markdownFiles";
 import { bundle } from "./support";
 
 let render: (text: string, streaming?: boolean) => string;
@@ -121,7 +121,17 @@ test("local link actions use trusted, resolved files and restrict browser openin
     const calls = [];
     module.exports = {
       calls, workspace: { isTrusted: true }, Uri: { file: f => f },
-      window: { showWarningMessage: () => calls.push("warning") },
+      window: {
+        showWarningMessage: (message, options, action) => {
+          if (!options?.modal) { calls.push("warning"); return; }
+          calls.push([message, options.detail, action]);
+          return calls.confirm ? action : undefined;
+        },
+        showInformationMessage: (_, options, editor, browser) => {
+          calls.push(["html", options.detail]);
+          return calls.choice === "editor" ? editor : calls.choice === "browser" ? browser : undefined;
+        },
+      },
       env: {
         openExternal: async f => { calls.push(["browser", f]); return true; },
         clipboard: { writeText: async f => calls.push(["clipboard", f]) },
@@ -140,15 +150,42 @@ test("local link actions use trusted, resolved files and restrict browser openin
   const view = { editor: { details: { repos: [{ worktree_path: root }] } } };
   const run = (action: string, href = encodeURIComponent(path.basename(file)) + "#example") =>
     provider.markdownFile(view, { type: "openMarkdownFile", action, path: href });
-  for (const action of ["open", "browser", "reveal", "copyPath"]) await run(action);
+  for (const action of ["editor", "browser", "reveal", "copyPath"]) await run(action);
   assert.deepEqual(vscodeCalls.splice(0), [
     ["vscode.open", target], ["browser", target], ["revealFileInOS", target], ["clipboard", target],
   ]);
+  await run("open");
+  vscodeCalls.choice = "editor";
+  await run("open");
+  vscodeCalls.choice = "browser";
+  await run("open");
+  assert.deepEqual(vscodeCalls.splice(0), [
+    ["html", target], ["html", target], ["vscode.open", target], ["html", target], ["browser", target],
+  ]);
+  await run("open", ".");
+  assert.deepEqual(vscodeCalls.splice(0), [["browser", await realpath(root)]]);
+  const outside = await mkdtemp(path.join(tmpdir(), "external-"));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  const external = path.join(outside, "notes.txt");
+  await writeFile(external, "demo");
+  const actual = await realpath(external);
+  const warning = ["Outside the chat folder", actual, "Open once"];
+  await run("open", external);
+  vscodeCalls.confirm = true;
+  await run("open", external);
+  vscodeCalls.confirm = false;
+  await run("open", external);
+  assert.deepEqual(vscodeCalls.splice(0), [warning, warning, ["vscode.open", actual], warning]);
+  assert.equal(await resolveMarkdownFile(external, [root], false), undefined);
+  assert.deepEqual(view.editor.details.repos, [{ worktree_path: root }]);
   await run("browser", "script.js#pretend.html");
   await run("browser", "../other.html");
   provider.controller.currentSnapshot.trusted = false;
   for (const action of ["open", "browser", "reveal", "copyPath"]) await run(action);
-  assert.deepEqual(vscodeCalls, Array(6).fill("warning"));
+  assert.deepEqual(vscodeCalls.splice(0), Array(6).fill("warning"));
+  const absent = path.join(outside, "missing file.txt");
+  await run("copyPath", pathToFileURL(absent).href + "#L4");
+  assert.deepEqual(vscodeCalls.splice(0), [["clipboard", absent]]);
 });
 
 test("local files resolve against the selected chat folder, including positions and encoded spaces", async t => {
@@ -161,6 +198,10 @@ test("local files resolve against the selected chat folder, including positions 
     assert.deepEqual(await resolveMarkdownFile(link, [root], false), expected);
   }
   assert.equal(await resolveMarkdownFile(file, [], false), undefined);
+  assert.deepEqual(await inspectMarkdownLink("missing.ts", [root]), { error: "missing", path: path.join(root, "missing.ts") });
+  for (const link of ["//server/file", "file://host/a", "command:test", "bad%ZZ", "%00"]) {
+    assert.deepEqual(await inspectMarkdownLink(link, [root]), { error: "invalid", path: link });
+  }
   for (const link of ["//server/file", "file://host/a", "command:test", "bad%ZZ", "%00", "."]) {
     assert.equal(await resolveMarkdownFile(link, [root], false), undefined);
   }
@@ -180,6 +221,8 @@ test("preview checks real roots, format and size before returning local image da
   await writeFile(path.join(project, "large.png"), Buffer.concat([png, Buffer.alloc(5 * 1024 * 1024)]));
   await writeFile(path.join(outside, "other.png"), png);
   await symlink(outside, path.join(project, "redirect"), process.platform === "win32" ? "junction" : "dir");
+  const redirected = await inspectMarkdownLink("redirect/other.png", [project]);
+  assert.ok("external" in redirected && redirected.external && redirected.file === await realpath(path.join(outside, "other.png")));
   assert.equal(await markdownImage("valid.png", [project]), "data:image/png;base64," + png.toString("base64"));
   for (const file of ["fake.png", "large.png", "../outside/other.png", "redirect/other.png", "%2e%2e%2foutside/other.png"]) {
     assert.equal(await markdownImage(file, [project]), undefined);

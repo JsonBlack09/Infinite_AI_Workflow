@@ -326,13 +326,11 @@ body.vscode-high-contrast .action-menu, body.vscode-high-contrast .account-list 
 .repository-identity { display: grid; gap: 3px; min-width: 0; flex: 1; }
 .repository-identity strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; }
 .repository-identity small { color: var(--am-muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.repository-check { width: 17px; height: 17px; flex: 0 0 17px; border: 1px solid var(--am-border-soft); border-radius: 5px; }
-.repository-check.checked { background: var(--am-ok); color: #101712; border-color: transparent; display: grid; place-items: center; }
-.repository-check svg { width: 12px; }
+.repository-pin { color: var(--am-muted); }
+.repository-pin[aria-pressed="true"] { color: var(--vscode-textLink-foreground); }
+.repository-pin[aria-pressed="true"] svg { fill: currentColor; }
 .repository-empty { min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; color: var(--am-muted); font-size: 11px; }
 .repository-picker footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
-.repository-picker footer .text-btn { margin-left: auto; }
-.repository-picker footer .primary-btn { margin-left: auto; }
 /* Shared allowance presentation for the sidebar and session status. */
 .usage-panel { padding: 14px; border: 1px solid var(--am-border-soft); border-radius: 10px; background: var(--am-surface); }
 .usage-heading { display: flex; align-items: center; gap: 8px; font-size: 12px; }

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.24
+
+- Pick one working folder per new chat and pin frequent folders. Existing
+  chats with several repositories keep their worktrees.
+- In VS Code, open a linked file outside the project once with confirmation,
+  open folders in the file manager and choose where to view HTML files.
+- The rotation forecast lists up to two next accounts in order.
+- Manage **Auto-switch accounts** and the rotation strategy in the chat’s
+  account menu only. Existing chats keep their choices.
+- Account order and strategy determine the next
+  account. Work stays on the current account when another recovers. With automatic
+  resume enabled, an unknown reset time triggers a retry every 10 minutes.
+- Use **Refresh accounts** for connection status. VS Code starts the bundled
+  service automatically and ignores old custom executable paths.
+- Open **☰ → Open Settings** to export or import accounts and settings.
+  The export dialog explains which data stays on the device.
+- Deleting the current chat removes all its earlier parts after confirmation.
+  Deleting an earlier part still removes only that part.
+- Send a follow-up after the last reply used up the account quota. With
+  auto-switch enabled, the next available account continues in the same tab.
+  If no eligible account is ready, the message waits for a reset.
+- Choose **New chat with context** to review and edit a local summary
+  and the current draft in a separate tab before sending.
+
 ## 0.9.23
 
 - Count token usage reported during Codex app-server turns, including

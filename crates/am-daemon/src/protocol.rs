@@ -327,6 +327,9 @@ pub enum DaemonRequest {
     GetAgentThread {
         id: String,
     },
+    ChatContext {
+        id: String,
+    },
     UpdateAgentThread {
         id: String,
         patch: AgentThreadUpdate,
@@ -336,6 +339,11 @@ pub enum DaemonRequest {
     },
     DeleteAgentThread {
         id: String,
+        force: bool,
+    },
+    DeleteChatBranch {
+        head: String,
+        ids: Vec<String>,
         force: bool,
     },
     /// Arrange threads in this order (first = top).
@@ -538,6 +546,7 @@ pub enum DaemonResponse {
     ChatQueue(am_core::ChatQueue),
     AgentThread(AgentThread),
     AgentThreadOpt(Option<AgentThread>),
+    ChatContext(String),
     AgentThreads(Vec<AgentThread>),
     ChatStatistics(Vec<am_core::ChatStatistics>),
     AgentThreadRepos(Vec<AgentThreadRepo>),

@@ -19,12 +19,7 @@
   "setting.claude.reasoning": "Claude Code için varsayılan mantık çabası.",
   "setting.codex.model": "Varsayılan Codex modeli. Sağlayıcı varsayılanını kullanmak için boş bırakın.",
   "setting.codex.reasoning": "Codex için varsayılan mantık çabası.",
-  "setting.autoSwitchOnLimit": "Yeni sohbetlerde kullanım limitine ulaşıldığında otomatik olarak hesapları değiştir.",
-  "setting.switchBackOnRecovery": "Yeniden kullanılabilir hale geldiğinde tercih edilen sağlayıcıya dön.",
-  "setting.fallbackPriority": "Otomatik geçiş için servis emri.",
   "setting.autoResumeOnLimitReset": "Kullanım sınırı yeniden başlatıldığında durdurulmuş görevleri devam ettir.",
-  "setting.unknownLimitRetrySeconds": "Geri yükleme zamanı bilinmediği zaman saniyede tekrar deneme aralığı. Sonsuza kadar beklemek için 0'ı seçin.",
-  "setting.daemonPath": "Opsiyonel özel daemon yürütüleci. Paketlenmiş sürümü kullanmak için boş bırakın.",
   "trust": "Infinite AI Workflow Kısıtlı Modu'nda açılamaz. Depo erişimi ve yerel ajan yürütme güvenilir bir çalışma alanına ihtiyaç duyar.",
   "description": "Kullanım sınırına her ulaşıldığında kodlama ajanı otomatik olarak bir sonraki kullanılabilir hesaba geçer ve aynı görevi sürdürür. Yerel ve bulut modelleri, 300’den fazla API ön ayarı."
 }

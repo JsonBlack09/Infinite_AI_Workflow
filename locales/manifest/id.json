@@ -19,12 +19,7 @@
   "setting.claude.reasoning": "Upaya penalaran default untuk Claude Code.",
   "setting.codex.model": "Model Codex default. Tinggalkan kosong untuk menggunakan default provider.",
   "setting.codex.reasoning": "Upaya penalaran default untuk Codex.",
-  "setting.autoSwitchOnLimit": "Ganti akun secara otomatis ketika batas penggunaan dicapai dalam obrolan baru.",
-  "setting.switchBackOnRecovery": "Kembali ke penyedia yang disukai ketika tersedia lagi.",
-  "setting.fallbackPriority": "Provider perintah untuk switching otomatis.",
   "setting.autoResumeOnLimitReset": "Lanjutkan tugas yang dihentikan ketika batas penggunaan diset ulang.",
-  "setting.unknownLimitRetrySeconds": "Interval coba ulang dalam detik ketika waktu reset tidak diketahui. Tetapkan 0 untuk menunggu tanpa batas.",
-  "setting.daemonPath": "Daemon custom executable yang opsional. Biarkan kosong untuk menggunakan versi terbundel.",
   "trust": "Infinite AI Workflow dapat dibuka dalam Mode Terbatas. Akses repositori dan eksekusi agen lokal memerlukan ruang kerja yang dipercaya.",
   "description": "Setiap kali batas penggunaan tercapai, agen pemrograman otomatis beralih ke akun berikutnya yang tersedia dan melanjutkan tugas yang sama. Model lokal dan cloud, 300+ preset API."
 }

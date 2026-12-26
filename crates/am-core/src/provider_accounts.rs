@@ -489,7 +489,9 @@ impl AppCore {
         auto_strategy: Option<RotationStrategy>,
     ) -> Result<AccountSelection, CoreError> {
         // A pin can be a manual choice, a running chat or a scheduled continuation.
-        // Only a new automatic selection needs to compare quotas.
+        // A pin skips ranking, but the final usage report of a completed turn
+        // can already show 100% before the provider starts returning errors.
+        let check_windows = auto_strategy.is_some();
         let auto_strategy = auto_strategy.filter(|_| required_id.is_none());
         if auto_strategy == Some(RotationStrategy::WeeklyBalance) {
             self.refresh_for_balance(Some(agent), None).await;
@@ -509,7 +511,9 @@ impl AppCore {
         }
         let selected = match auto_strategy {
             Some(strategy) => pick_account(&statuses, None, strategy, |_| false),
-            None => statuses.iter().find(|status| is_ready(status)),
+            None => statuses.iter().find(|status| {
+                is_ready(status) && (!check_windows || exhausted_window(status).is_none())
+            }),
         };
         if let Some(status) = selected {
             return Ok(AccountSelection::Ready(self.account_runtime(status)?));
@@ -522,7 +526,11 @@ impl AppCore {
                     Some(s.reset_at)
                 } else {
                     // A quota report may arrive before the availability update.
-                    auto_strategy.and_then(|_| exhausted_window(s).map(|w| w.reset_at))
+                    if check_windows {
+                        exhausted_window(s).map(|w| w.reset_at)
+                    } else {
+                        None
+                    }
                 }
             })
             .collect();

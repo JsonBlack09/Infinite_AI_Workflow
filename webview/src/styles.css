@@ -2848,9 +2848,6 @@ textarea {
 .readiness-action:hover {
   background: var(--am-hover);
 }
-.settings-refresh {
-  width: fit-content;
-}
 .monitor-sheet {
   width: min(680px, 100%);
 }
@@ -2939,10 +2936,6 @@ textarea {
   border: 1px solid var(--am-border-soft);
   border-radius: var(--am-radius-sm);
   background: var(--am-surface);
-}
-
-.fallback-order-row.agent-order {
-  grid-template-columns: minmax(0, 1fr) repeat(2, 28px);
 }
 
 .fallback-order-row > span {

@@ -51,7 +51,7 @@ export function TransferDialog({ request, finish }: { request: DialogRequest; fi
                 {item.description && <small>{item.custom ? item.description : t(item.description)}</small>}</span></label>
             </Fragment>)}
           </div>
-          <p>{t("Chats and sign-ins are excluded. Saved profiles include prompts.")}</p>
+          <p>{t("Chats, access tokens and API keys are not exported. Autopilot profiles include saved prompts.")}</p>
           <div className="format-options">
             <label><input type="radio" name="format" checked={encrypt} onChange={() => setEncrypt(true)} />{t("Encrypted file")} (.octoai)</label>
             <label><input type="radio" name="format" checked={!encrypt} onChange={() => setEncrypt(false)} />{t("Readable JSON")}</label>

@@ -179,18 +179,19 @@ test("settings-only transfers leave accounts alone and permit retry after a sett
   calls.select = () => false;
   await exportAccountSettings(client);
   assert.equal(calls.data, undefined);
-  calls.select = (i: any) => i.label === "Switching and recovery";
-  calls.settings = { autoSwitchOnLimit: false, switchBackOnRecovery: true };
+  calls.select = (i: any) => i.label === "Resume after reset";
+  calls.settings = { autoSwitchOnLimit: false, autoResumeOnLimitReset: true, switchBackOnRecovery: true };
   await exportAccountSettings(client);
   assert.deepEqual(decodeBundle(calls.data).accounts, []);
-  calls.readonly = "autoSwitchOnLimit";
+  assert.deepEqual(decodeBundle(calls.data).preferences, { autoResumeOnLimitReset: true });
+  calls.readonly = "autoResumeOnLimitReset";
   calls.settings = {};
   assert.equal(await importAccountSettings(client), "settings");
-  assert.match(calls.warning, /Auto-switch accounts/);
-  assert.deepEqual(calls.settings, { switchBackOnRecovery: true });
+  assert.match(calls.warning, /Resume after reset/);
+  assert.deepEqual(calls.settings, {});
   delete calls.readonly;
   await importAccountSettings(client);
-  assert.deepEqual(calls.settings, { autoSwitchOnLimit: false, switchBackOnRecovery: true });
+  assert.deepEqual(calls.settings, { autoResumeOnLimitReset: true });
 });
 
 test("permission rules survive profile export without granting access on import", () => {
@@ -212,6 +213,16 @@ test("help settings and instructions round-trip without changing legacy profiles
   assert.throws(() => decodeBundle(Buffer.from(JSON.stringify({
     format: "octoai-infinite.account-settings", version: 2, ...bundle, profiles: [{ ...choice, on_blocked: "other" }],
   }))), /valid Infinite AI Workflow/);
+});
+
+test("older exports retain accounts and active settings without obsolete rotation overrides", () => {
+  const file = {
+    format: "octoai-infinite.account-settings", version: 2, accounts: [codex], profiles: [],
+    preferences: { autoSwitchOnLimit: false, switchBackOnRecovery: true, fallbackPriority: ["codex"], unknownLimitRetrySeconds: 30, autoResumeOnLimitReset: false },
+  };
+  const loaded = decodeBundle(Buffer.from(JSON.stringify(file)));
+  assert.deepEqual(loaded.accounts, [codex]);
+  assert.deepEqual(loaded.preferences, { autoResumeOnLimitReset: false });
 });
 
 test("unsupported settings, malformed Autopilot profiles and chat files cannot be imported", () => {

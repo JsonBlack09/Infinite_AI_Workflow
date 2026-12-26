@@ -2,7 +2,7 @@
   "name": "octoai-infinite",
   "displayName": "Infinite AI Workflow",
   "description": "%description%",
-  "version": "0.9.23",
+  "version": "0.9.24",
   "publisher": "Darklight",
   "license": "SEE LICENSE IN LICENSE",
   "author": {
@@ -58,8 +58,7 @@
       "description": "%trust%",
       "restrictedConfigurations": [
         "octoaiInfinite.defaultAgent",
-        "octoaiInfinite.defaultPermission",
-        "octoaiInfinite.daemonPath"
+        "octoaiInfinite.defaultPermission"
       ]
     }
   },
@@ -310,48 +309,10 @@
           "default": "",
           "description": "%setting.codex.reasoning%"
         },
-        "octoaiInfinite.autoSwitchOnLimit": {
-          "type": "boolean",
-          "default": true,
-          "description": "%setting.autoSwitchOnLimit%"
-        },
-        "octoaiInfinite.switchBackOnRecovery": {
-          "type": "boolean",
-          "default": true,
-          "description": "%setting.switchBackOnRecovery%"
-        },
-        "octoaiInfinite.fallbackPriority": {
-          "type": "array",
-          "default": [
-            "claude_code",
-            "codex"
-          ],
-          "items": {
-            "type": "string",
-            "enum": [
-              "claude_code",
-              "codex",
-              "model_api"
-            ]
-          },
-          "description": "%setting.fallbackPriority%"
-        },
         "octoaiInfinite.autoResumeOnLimitReset": {
           "type": "boolean",
           "default": true,
           "description": "%setting.autoResumeOnLimitReset%"
-        },
-        "octoaiInfinite.unknownLimitRetrySeconds": {
-          "type": "number",
-          "default": 600,
-          "minimum": 0,
-          "description": "%setting.unknownLimitRetrySeconds%"
-        },
-        "octoaiInfinite.daemonPath": {
-          "type": "string",
-          "default": "",
-          "description": "%setting.daemonPath%",
-          "scope": "machine"
         }
       }
     },

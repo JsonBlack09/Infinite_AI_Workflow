@@ -81,8 +81,8 @@ export function SessionSidebar(props: SessionListProps & {
             <RuntimeEstimate accounts={props.snapshot.providerAccounts} current={account}
               threads={props.snapshot.threads} selected={thread}
               rotate={thread?.task_budget?.mode !== "weekly_percent"
-                && (thread?.rotate_accounts ?? props.snapshot.limitPolicy?.auto_switch ?? false)}
-              strategy={thread?.rotation_strategy ?? props.snapshot.defaultRotationStrategy ?? DEFAULT_ROTATION_STRATEGY} />
+                && (thread ? thread.rotate_accounts ?? props.snapshot.limitPolicy?.auto_switch ?? false : true)}
+              strategy={thread?.rotation_strategy ?? DEFAULT_ROTATION_STRATEGY} />
           </>}
         </>}
       </div>

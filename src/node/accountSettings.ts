@@ -61,7 +61,6 @@ function parseSettings(data: Uint8Array, limit: number) {
 
 // Keep machine paths, service URLs, execution permissions and workspace
 // overrides out of the portable user preferences.
-const cliAgent = (v: unknown) => v === "codex" || v === "claude_code";
 const text = (v: unknown) => typeof v === "string" && v.length <= 512 && !/[\x00-\x1f\x7f]/.test(v);
 const flag = (v: unknown): v is boolean => typeof v === "boolean";
 const integer = (v: unknown, min: number, max: number): v is number =>
@@ -77,12 +76,10 @@ export const preferenceGroups = [
     },
   },
   {
-    label: "Switching and recovery",
-    description: "Priority, fallback, switch back and retry timing",
+    label: "Resume after reset",
+    description: undefined,
     fields: {
-      autoSwitchOnLimit: flag, switchBackOnRecovery: flag, resumeWithEarliestAgent: flag,
-      autoResumeOnLimitReset: flag, unknownLimitRetrySeconds: (v: unknown) => integer(v, 0, Number.MAX_SAFE_INTEGER),
-      fallbackPriority: (v: unknown) => Array.isArray(v) && v.every(cliAgent),
+      resumeWithEarliestAgent: flag, autoResumeOnLimitReset: flag,
     },
   },
 ] as const;
@@ -156,6 +153,13 @@ export function decodeBundle(data: Uint8Array): SettingsBundle {
     return { accounts: accountsFrom(file.accounts), preferences: {}, profiles: [] };
   }
   if (file.version !== 2) throw invalidFile();
+  // Older version 2 backups contain retired rotation controls. Keep the remaining choices.
+  if (isObject(file.preferences)) {
+    delete file.preferences.autoSwitchOnLimit;
+    delete file.preferences.switchBackOnRecovery;
+    delete file.preferences.unknownLimitRetrySeconds;
+    delete file.preferences.fallbackPriority;
+  }
   const bundle = validateBundle(file);
   // Version 2 files from 0.9.2 can contain both the shared defaults and per-provider overrides.
   const prefs = bundle.preferences;
@@ -171,6 +175,16 @@ export function decodeBundle(data: Uint8Array): SettingsBundle {
     delete prefs[legacy];
   }
   return bundle;
+}
+
+/** Compatibility fields required by the daemon, including for chats created before per-chat rotation. */
+export function rotationDefaults(accounts: readonly ProviderAccount[]) {
+  const priority = accounts.filter(account => account.enabled).map(account => account.agent);
+  return {
+    switch_back: false,
+    unknown_reset_retry_secs: 600,
+    agent_priority: [...new Set([...priority, "claude_code" as const, "codex" as const])],
+  };
 }
 
 /** Local identities and their order take precedence, even on another import. */

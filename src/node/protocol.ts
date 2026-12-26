@@ -151,10 +151,12 @@ export interface DaemonApi {
   workNodeDiff(nodeId: string): Promise<WorkNodeDiff>;
   listAgentThreads(projectId?: string): Promise<AgentThread[]>;
   getAgentThread(id: string): Promise<AgentThread | null>;
+  chatContext(id: string): Promise<string>;
   createAgentThread(input: NewAgentThread): Promise<AgentThread>;
   updateAgentThread(id: string, patch: AgentThreadUpdate): Promise<AgentThread>;
   regenerateChatTitle(id: string): Promise<void>;
   deleteAgentThread(id: string, force: boolean): Promise<void>;
+  deleteChatBranch(head: string, ids: string[], force: boolean): Promise<void>;
   assignThreadRepos(threadId: string, repoIds: string[]): Promise<AgentThreadRepo[]>;
   listThreadRepos(threadId: string): Promise<AgentThreadRepo[]>;
   threadDiff(threadId: string): Promise<AgentThreadDiff>;

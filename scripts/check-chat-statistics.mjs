@@ -61,6 +61,21 @@ await page.setContent('<script type="application/json" id="octoai-locale">{"lang
   const fold=page.locator(".chat-fold");
   if(await fold.getAttribute("aria-expanded")==="false") await fold.click();
   const chatRow=name=>page.locator(".session-row").filter({has:page.locator(".session-copy",{hasText:name})}).last();
+  for (const contextMenu of [false, true]) {
+    const row=chatRow(contextMenu ? titles[0] : titles[2]);
+    await row.hover();
+    if (contextMenu) await row.locator(".session-select").click({button:"right"});
+    else await row.locator(".session-remove").click();
+    const rename=page.getByRole("menuitem",{name:"Переименовать",exact:true});
+    await rename.waitFor();
+    assert.deepEqual({
+      renameIcon:await rename.locator("svg").isVisible(),
+      regenerateItems:await page.getByText("Обновить название",{exact:true}).count()
+    },{renameIcon:true,regenerateItems:0});
+    await rename.click();
+    await page.locator(".session-edit input").waitFor();
+    await page.locator(".session-edit .secondary-btn").click();
+  }
   const open = async name => {
     const row=chatRow(name);
     await row.hover();

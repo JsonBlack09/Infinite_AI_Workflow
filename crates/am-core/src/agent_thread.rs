@@ -286,6 +286,81 @@ impl AppCore {
     }
 
     pub async fn delete_agent_thread(&self, id: &str, force: bool) -> Result<(), CoreError> {
+        let (thread, active) = self.prepare_thread_deletion(id, force).await?;
+        self.cleanup_thread_files(&thread).await?;
+        am_db::repos::agent_thread::delete(&self.db.pool, id).await?;
+        am_db::repos::settings::delete(&self.db.pool, &format!("autopilot:{id}")).await?;
+        self.dismiss_message_questions(id);
+        self.activity(
+            thread.project_id,
+            None,
+            if active {
+                "thread.force_deleted"
+            } else {
+                "thread.deleted"
+            },
+            json!({ "thread_id": id, "was_running": active }),
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// Build the same bounded history as automatic rotation without starting a turn.
+    pub async fn chat_context(&self, id: &str) -> Result<String, CoreError> {
+        let thread = self
+            .get_agent_thread(id)
+            .await?
+            .ok_or(CoreError::NotFound)?;
+        let requests =
+            am_db::repos::agent_thread_message::recent_user_requests(&self.db.pool, id).await?;
+        Ok(continuation_context(&thread, &requests, Some(""), None))
+    }
+
+    pub async fn delete_chat_branch(
+        &self,
+        head: &str,
+        mut ids: Vec<String>,
+        force: bool,
+    ) -> Result<(), CoreError> {
+        use am_db::repos::agent_thread::{delete_branch, matches_branch};
+        let changed = || {
+            CoreError::NeedsUser("Chat history changed. Refresh and confirm deletion again.".into())
+        };
+        ids.sort_unstable();
+        if !matches_branch(&self.db.pool, head, &ids).await? {
+            return Err(changed());
+        }
+        let (thread, active) = self.prepare_thread_deletion(head, force).await?;
+        // Only the current part owns the workspace. A handoff may have won
+        // while cancelling, so recheck before touching managed files.
+        let _guard = self.sessions.lock_start(head).await;
+        if self.sessions.is_active(head).await || !matches_branch(&self.db.pool, head, &ids).await?
+        {
+            return Err(changed());
+        }
+        self.cleanup_thread_files(&thread).await?;
+        if !delete_branch(&self.db.pool, head, &ids).await? {
+            return Err(changed());
+        }
+        for id in &ids {
+            self.dismiss_message_questions(id);
+            self.retries.forget(id);
+        }
+        self.activity(
+            thread.project_id,
+            None,
+            "thread.deleted",
+            json!({ "thread_id": head, "parts": ids.len(), "was_running": active }),
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn prepare_thread_deletion(
+        &self,
+        id: &str,
+        force: bool,
+    ) -> Result<(AgentThread, bool), CoreError> {
         let active = self.sessions.is_active(id).await;
         if active && !force {
             return Err(CoreError::Other(
@@ -303,6 +378,11 @@ impl AppCore {
                 ));
             }
         }
+        Ok((thread, active))
+    }
+
+    async fn cleanup_thread_files(&self, thread: &AgentThread) -> Result<(), CoreError> {
+        let id = &thread.id;
         self.cleanup_thread_sandboxes(id).await;
         let links = am_db::repos::agent_thread_repo::list_for_thread(&self.db.pool, id).await?;
         for link in links {
@@ -351,20 +431,6 @@ impl AppCore {
             .await
             .map_err(|error| CoreError::Other(error.to_string()))??;
         }
-        am_db::repos::agent_thread::delete(&self.db.pool, id).await?;
-        am_db::repos::settings::delete(&self.db.pool, &format!("autopilot:{id}")).await?;
-        self.dismiss_message_questions(id);
-        self.activity(
-            thread.project_id,
-            None,
-            if active {
-                "thread.force_deleted"
-            } else {
-                "thread.deleted"
-            },
-            json!({ "thread_id": id, "was_running": active }),
-        )
-        .await?;
         Ok(())
     }
 

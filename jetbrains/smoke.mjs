@@ -175,7 +175,6 @@ try {
   send({ kind: "reply", id: external.id, value: true });
   await change({ type: "setFavoriteModel", agent: "codex", model: "demo", favorite: true });
   await change({ type: "setShowChatTokens", enabled: true });
-  await change({ type: "setDefaultRotationStrategy", strategy: "in_order" });
   ui(0, {
     type: "addModelConnection",
     requestId: "add",
@@ -234,7 +233,7 @@ try {
       const draft = await ready(tab);
       assert.equal(draft.initialAgent, "model_api");
       assert.deepEqual(draft.favoriteModels.codex, ["demo"]);
-      assert.equal(draft.defaultRotationStrategy, "in_order");
+      assert.ok(!("defaultRotationStrategy" in draft));
       assert.equal(draft.showChatTokens, true);
       ui(tab, { type: "submit", agent: "model_api", pinnedAccountId: accounts[0],
         rotateAccounts: true, rotationStrategy: "in_order", permission: "workspace_write",

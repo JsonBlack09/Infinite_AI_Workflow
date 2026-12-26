@@ -115,6 +115,11 @@ def main():
             or "П17" not in read(ROOT / "RULES.md")
             or "[П17]" not in read(ROOT / "docs/rules/publishing.md")):
         errors.append("Missing execution verification rule or required link to П17")
+    if ("**П18.**" not in read(ROOT / "docs/rules/safety.md")
+            or "[П18](docs/rules/safety.md#резервная-копия-перед-обновлением)" not in read(ROOT / "AGENTS.md")
+            or "П18" not in read(ROOT / "RULES.md")
+            or "[П18]" not in read(ROOT / "docs/rules/publishing.md")):
+        errors.append("Missing backup rule or required link to П18")
     for group, index, pattern in (
         ("rules", "RULES.md", r"^\*\*П(\d+)\.\*\*"),
         ("issues", "ISSUES.md", r"^## №(\d+)\."),

@@ -33,6 +33,7 @@ type IconName =
   | "bolt"
   | "sliders"
   | "send"
+  | "pin"
   | "edit"
   | "sendNow"
   | "queue"
@@ -90,6 +91,7 @@ const PATHS: Record<IconName, string> = {
   bolt: "M8.8 1.8 3.5 8.6h3.3l-.6 5.6 5.3-6.8H8.2z",
   sliders: "M3 4.5h6M11 4.5h2M3 11.5h2M7 11.5h6M9 2.8v3.4M5 9.8v3.4",
   send: "M8 13.2V3.4M3.9 7.5 8 3.2l4.1 4.3",
+  pin: "M9 1l6 6-2 1-3 3v3L2 6h3l3-3zM6 10l-5 5",
   edit: "M2 14l1-4L11 2a1.5 1.5 0 0 1 3 3l-8 8zM10 3l3 3",
   sendNow: "M2 2l12 6-12 6 2-6zM4 8h10",
   queue: "M2 3.5h12M2 8h6M2 12.5h5M12.5 8v5M10 10.5h5",

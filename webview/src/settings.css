@@ -36,6 +36,9 @@
 .settings-nav { display: flex; flex-direction: column; gap: 4px; padding: 20px 12px; background: transparent; overflow-y: auto; }
 .settings-nav button { display: flex; flex: 0 0 auto; width: 100%; min-height: 54px; padding: 10px 12px; border: 1px solid transparent; border-radius: 6px; }
 .settings-nav button.active { border: 1px solid var(--am-border-soft); background: var(--am-surface-2); box-shadow: none; }
+.settings-transfer { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--am-border-soft); }
+.settings-transfer button { overflow-wrap: anywhere; }
+.settings-transfer svg { flex: none; }
 .settings-nav-copy { gap: 4px; }
 .settings-nav-copy strong { font-size: 12px; font-weight: 550; }
 .settings-nav-copy small { font-size: 11px; }
@@ -191,6 +194,7 @@
   .settings-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .settings-nav { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 12px; border-right: 0; border-bottom: 1px solid var(--am-border-soft); }
   .settings-nav button { width: auto; min-height: 34px; padding: 7px 9px; }
+  .settings-transfer { flex-direction: row; flex-wrap: wrap; width: 100%; margin-top: 2px; padding-top: 4px; }
   .settings-nav-copy strong { font-size: 11px; }
   .settings-content { padding: 20px 16px; }
 }

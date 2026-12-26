@@ -34,6 +34,23 @@ async function loadTranscriptModule(): Promise<TranscriptModule> {
   };
 }
 
+test("a deferred follow-up stays visible exactly once while waiting for quota", async () => {
+  const { buildTranscriptItems } = await loadTranscriptModule();
+  const message = 'Add timezones\n\n<octoai-attachments>[{"name":"demo.txt","mime":"text/plain","data":"YWJj"}]</octoai-attachments>';
+  const input = {
+    thread: { id: "chat", status: "waiting_for_limit" }, events: [], activities: [], cloudRuns: [],
+    queued: [{ id: "q", message, client_message_id: "c", echo_user_message: true }],
+  };
+  const rows = buildTranscriptItems(input);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].text, "Waiting for quota");
+  assert.equal(rows[0].detail, "Add timezones\n📎 demo.txt");
+  assert.equal(buildTranscriptItems({ ...input, pending: [{ id: "c", text: message }] }).length, 1);
+  const event = { id: "e", kind: "user_message", role: "user", text: message, client_message_id: "c" };
+  assert.equal(buildTranscriptItems({ ...input, events: [event] }).length, 1);
+  assert.deepEqual(buildTranscriptItems({ ...input, queued: [] }), []);
+});
+
 test("the final task status stays hidden at every stream boundary and after completion", () => {
   for (const status of ["DONE", "CONTINUE", "BLOCKED"]) {
     const marker = `[[OCTOAI:${status}]]`;

@@ -19,12 +19,7 @@
   "setting.claude.reasoning": "Nỗ lực lý luận mặc định cho Claude Code.",
   "setting.codex.model": "Mô hình mặc định Codex. Để trống để dùng mặc định của nhà cung cấp.",
   "setting.codex.reasoning": "Nỗ lực lý luận mặc định cho Codex.",
-  "setting.autoSwitchOnLimit": "Tự động chuyển tài khoản khi giới hạn sử dụng được đạt trong các cuộc nói chuyện mới.",
-  "setting.switchBackOnRecovery": "Trở lại nhà cung cấp ưa thích khi có sẵn.",
-  "setting.fallbackPriority": "Lệnh của nhà cung cấp cho chuyển đổi tự động.",
   "setting.autoResumeOnLimitReset": "Tiếp tục công việc tạm dừng khi giới hạn sử dụng được khởi động lại.",
-  "setting.unknownLimitRetrySeconds": "Thời gian thử lại (giây) khi thời gian khởi động không rõ. Đặt 0 để đợi vô hạn.",
-  "setting.daemonPath": "Trình nền tùy chỉnh có thể thực hiện tùy chọn. Để trống để dùng phiên bản gói.",
   "trust": "Infinite AI Workflow có thể mở trong Chế độ hạn chế. Truy cập kho và thực hiện đại lý địa phương cần một không gian làm việc tin cậy.",
   "description": "Mỗi khi chạm giới hạn sử dụng, tác nhân lập trình tự động chuyển sang tài khoản tiếp theo còn khả dụng và tiếp tục cùng một tác vụ. Mô hình cục bộ và đám mây, hơn 300 cấu hình API có sẵn."
 }

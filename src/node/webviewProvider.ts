@@ -1,4 +1,5 @@
 import * as fs from "fs";
+import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { isAccountProvider, type AgentKind } from "../accountProviders";
 import type { DialogAnswer, DialogRequest } from "../dialogs";
@@ -8,15 +9,16 @@ import { configuredLanguage, loadLanguage, namespace } from "./preferences";
 import * as vscode from "vscode";
 import { paletteCommands } from "../palette";
 import { signInBadge } from "./accountNotices";
-import { markdownImage, resolveMarkdownFile } from "./markdownFiles";
-import type { AgentThreadEvent, WorkbenchSnapshot } from "./types";
+import { inspectMarkdownLink, markdownImage, parseTarget } from "./markdownFiles";
+import type { AgentThreadEvent, PermissionPolicy, WorkbenchSnapshot } from "./types";
 import { TranscriptCache } from "./transcriptCache";
 import { modelActions } from "../modelChat";
 import { isModelChat, ModelChats } from "./modelChats";
 import { needsLicense, UsageLicense } from "./usageLicense";
-import type { ChatEditor, WorkbenchController } from "./workbenchController";
+import { pickDefaultRepoIds, type ChatEditor, type WorkbenchController } from "./workbenchController";
 
 const VIEW_ID = "multiagent.workbench";
+const PINNED_FOLDERS_KEY = "multiagent.pinnedFolders";
 const HIDDEN_FOLDERS_KEY = "multiagent.hiddenFolders";
 const SESSION_GROUPS_KEY = "multiagent.sessionGroups";
 export const CHAT_VIEW = "multiagent.chat";
@@ -37,15 +39,20 @@ const REOPEN_LIMIT = 3;
 const REOPEN_PERIOD_MS = 10 * 60_000;
 
 type ChatOptions = {
+  initialDraft?: string;
+  initialPermission?: PermissionPolicy;
   initialAgent?: AgentKind;
   initialAccountId?: string;
   column?: vscode.ViewColumn;
   preserveFocus?: boolean;
   review?: boolean;
   initialRepoIds?: string[];
+  activeFile?: string;
 };
 
 type View = {
+  initialDraft?: string;
+  initialPermission?: PermissionPolicy;
   loginAttempt?: string;
   initialAgent?: ChatOptions["initialAgent"];
   initialAccountId?: string;
@@ -54,6 +61,7 @@ type View = {
   viewId: string | null;
   editor?: ChatEditor;
   initialRepoIds?: string[];
+  activeFile?: string;
   panel?: vscode.WebviewPanel;
   known?: boolean;
   draft?: boolean;
@@ -201,10 +209,12 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     }
     const thread = this.controller.currentSnapshot?.threads.find((item) => item.id === threadId);
     const title = thread?.title || (threadId ? "Infinite AI Workflow" : t("New chat") + (++this.untitled > 1 ? " " + this.untitled : ""));
+    // The active text editor disappears as soon as the webview takes focus.
+    const activeFile = vscode.window.activeTextEditor?.document.uri.fsPath;
     const panel = vscode.window.createWebviewPanel(CHAT_VIEW, title, { viewColumn: column, preserveFocus }, {
       enableScripts: true, retainContextWhenHidden: true,
     });
-    this.attachPanel(panel, threadId, options);
+    this.attachPanel(panel, threadId, { activeFile, ...options });
     if (threadId?.startsWith("claude-cloud:")) void this.models.loadCloudChat(threadId);
   }
 
@@ -220,6 +230,9 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     view.panel = panel;
     view.reviewRequested = options.review;
     view.initialRepoIds = options.initialRepoIds;
+    view.activeFile = options.activeFile;
+    view.initialDraft = options.initialDraft;
+    view.initialPermission = options.initialPermission;
     view.initialAgent = options.initialAgent;
     view.initialAccountId = options.initialAccountId;
     const thread = this.controller.currentSnapshot?.threads.find(t => t.id === threadId);
@@ -358,15 +371,22 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
       }
     } else view.transcriptKey = null;
     // The first snapshot can predate the folder picker. Never substitute a different project.
+    if (!threadId && !view.initialRepoIds && snapshot.repos.length && vscode.workspace.workspaceFolders?.length) {
+      // Keep this draft in its original project even if the user later edits another folder.
+      const match = pickDefaultRepoIds(snapshot.repos, undefined, view.activeFile ?? "");
+      if (match.length) view.initialRepoIds = match;
+    }
     const initial = threadId ? undefined : view.initialRepoIds;
     const defaultRepoIds = initial
       ? (initial.every(id => snapshot.repos.some(repo => repo.id === id)) ? initial : [])
       : snapshot.defaultRepoIds;
+    const pinnedRepoIds = this.context.workspaceState.get<string[]>(PINNED_FOLDERS_KEY, []);
     const hiddenRepoIds = this.context.workspaceState.get<string[]>(HIDDEN_FOLDERS_KEY, []);
     this.post(view, { type: "snapshot", snapshot: {
       ...snapshot, selectedThreadId: threadId, details, modelSelections: editor.models,
-      defaultRepoIds, explicitFolderChoice: !!initial, hiddenRepoIds, initialAgent: threadId ? undefined : view.initialAgent,
+      defaultRepoIds, explicitFolderChoice: !!initial, hiddenRepoIds, pinnedRepoIds, initialAgent: threadId ? undefined : view.initialAgent,
       initialAccountId: threadId ? undefined : view.initialAccountId,
+      initialPermission: threadId ? undefined : view.initialPermission,
     } });
     if (view.reviewRequested) this.requestReview(view);
   }
@@ -501,7 +521,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
         const folder = repo.worktree_path || snapshot.repos.find(item => item.id === repo.repo_id)?.local_path;
         if (folder) roots.push(folder);
       }
-      if (!roots.length) {
+      if (!editor.details?.repos?.length) {
         for (const { uri } of vscode.workspace.workspaceFolders ?? []) {
           if (uri.scheme === "file") roots.push(uri.fsPath);
         }
@@ -511,15 +531,58 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
       const src = trusted ? await markdownImage(message.path, roots) : undefined;
       return this.post(view, { type: "markdownImage", id: message.id, src });
     }
-    const target = trusted && await resolveMarkdownFile(message.path, roots, false);
-    if (!target) {
-      void vscode.window.showWarningMessage(t("This file is unavailable or outside the trusted chat folders."));
-      return;
-    }
-    const { file, line, column } = target;
-    const uri = vscode.Uri.file(file);
+    if (!editor) return;
     try {
-      switch (message.action) {
+      // An absolute path already displayed in a message can be copied without
+      // any filesystem access, even if the file no longer exists.
+      const parsed = message.action === "copyPath" && parseTarget(message.path);
+      if (parsed && path.isAbsolute(parsed.name)) {
+        await vscode.env.clipboard.writeText(path.normalize(parsed.name));
+        return;
+      }
+      if (!trusted) {
+        void vscode.window.showWarningMessage(t("This workspace is not trusted."));
+        return;
+      }
+      const target = await inspectMarkdownLink(message.path, roots);
+      if ("error" in target) {
+        const reason = target.error === "missing" ? t("File not found") :
+          target.error === "invalid" ? t("Invalid path") : t("Path unavailable");
+        void vscode.window.showWarningMessage(reason + "\n" + target.path);
+        return;
+      }
+      const { file, line, column, directory, external, html } = target;
+      const uri = vscode.Uri.file(file);
+      let action = message.action ?? "open";
+      if (action === "browser" && !html) {
+        void vscode.window.showWarningMessage(t("Only HTML files can be opened in the browser."));
+        return;
+      }
+      if (external) {
+        const confirm = action === "copyPath" ? t("Copy file path") : action === "reveal" ? t("Show in folder") :
+          action === "browser" ? t("Open in browser") : t("Open once");
+        const answer = await vscode.window.showWarningMessage(t("Outside the chat folder"), { modal: true, detail: file }, confirm);
+        if (answer !== confirm) return;
+      }
+      if (html && action === "open") {
+        const editorLabel = t("Open in Editor"), browser = t("Open in browser");
+        const choice = await vscode.window.showInformationMessage(t("Open") + " HTML", { modal: true, detail: file }, editorLabel, browser);
+        if (!choice) return;
+        action = choice === browser ? "browser" : "open";
+      }
+      if (!vscode.workspace.isTrusted || !this.controller.currentSnapshot?.trusted) return;
+      if ((external || html) && await fs.promises.realpath(file) !== file) {
+        void vscode.window.showWarningMessage(t("Path unavailable") + "\n" + file);
+        return;
+      }
+      if (action === "editor") action = "open";
+      if (directory && action === "open") {
+        if (!await vscode.env.openExternal(uri)) {
+          void vscode.window.showWarningMessage(t("Path unavailable") + "\n" + file);
+        }
+        return;
+      }
+      switch (action) {
         case "copyPath":
           await vscode.env.clipboard.writeText(file);
           return;
@@ -527,23 +590,17 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
           await vscode.commands.executeCommand("revealFileInOS", uri);
           return;
         case "browser":
-          // Check the resolved file as well as the link. A symlink can have a different extension.
-          if (!/\.html?(?:[?#]|$)/i.test(message.path) || !/\.html?$/i.test(file)) {
-            void vscode.window.showWarningMessage(t("Only HTML files can be opened in the browser."));
-            return;
-          }
           if (!await vscode.env.openExternal(uri)) {
             void vscode.window.showWarningMessage(t("Could not open this HTML file in the browser."));
           }
           return;
-        case undefined:
         case "open": {
           const selection = line ? new vscode.Range(line - 1, column - 1, line - 1, column - 1) : undefined;
           await vscode.commands.executeCommand("vscode.open", uri, { selection, preview: true });
         }
       }
     } catch {
-      void vscode.window.showWarningMessage(t("Could not complete the requested file action."));
+      void vscode.window.showWarningMessage(t("Could not complete the requested file action.") + "\n" + message.path);
     }
   }
 
@@ -612,24 +669,47 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
           }
           return;
         }
-        if (message?.type === "hideFolder" && view.editor) {
+        if ((message?.type === "hideFolder" || message?.type === "pinFolder") && view.editor) {
           const snapshot = this.controller.currentSnapshot;
-          if (!snapshot?.repos.some(r => r.id === message.repoId)) return;
-          const hidden = this.context.workspaceState.get<string[]>(HIDDEN_FOLDERS_KEY, []);
-          void this.context.workspaceState.update(HIDDEN_FOLDERS_KEY, [...new Set([...hidden, message.repoId])])
-            .then(() => this.controller.refresh(), error => this.post(view, { type: "error", message: String(error) }));
+          const id = message.repoId;
+          if (!snapshot?.trusted || !snapshot.repos.some(r => r.id === id && r.local_path)) return;
+          const hide = message.type === "hideFolder";
+          const state = this.context.workspaceState;
+          const pinned = new Set(state.get<string[]>(PINNED_FOLDERS_KEY, []));
+          const hidden = new Set(state.get<string[]>(HIDDEN_FOLDERS_KEY, []));
+          if (hide) hidden.add(id);
+          if (!hide && message.pinned === true) {
+            pinned.add(id);
+            hidden.delete(id);
+          } else pinned.delete(id);
+          try {
+            await Promise.all([state.update(PINNED_FOLDERS_KEY, [...pinned]), state.update(HIDDEN_FOLDERS_KEY, [...hidden])]);
+            const latest = this.controller.currentSnapshot;
+            if (latest) for (const item of this.views) if (item.editor) this.postSnapshot(item, latest);
+          } catch (error) {
+            this.post(view, { type: "error", message: String(error) });
+          }
           return;
+        }
+        if (message?.type === "newSessionWithContext") {
+          const id = view.editor?.threadId;
+          if (!id || id !== message.threadId || isModelChat(id)) return;
+          return this.controller.contextDraft(id).then(options => {
+            if (this.views.has(view) && view.editor?.threadId === id) {
+              const draft = typeof message.draft === "string" ? message.draft : "";
+              this.openChat(null, { ...options, initialDraft: options.initialDraft + draft });
+            }
+          }, error => this.post(view, { type: "error", message: String(error) }));
         }
         if (message?.type === "newSession" && message.repoIds !== undefined) {
           const snapshot = this.controller.currentSnapshot;
           const ids: unknown[] = Array.isArray(message.repoIds) ? message.repoIds : [];
-          const repos = ids.map(id => snapshot?.repos.find(repo => repo.id === id && repo.local_path));
-          if (!view.editor || !snapshot?.trusted || snapshot.collaboration?.role === "member" || !ids.length ||
-              new Set(ids).size !== ids.length || repos.some(repo => !repo || (ids.length > 1 && !repo.default_branch))) {
+          const repo = snapshot?.repos.find(repo => repo.id === ids[0] && repo.local_path);
+          if (!view.editor || !snapshot?.trusted || snapshot.collaboration?.role === "member" || ids.length !== 1 || !repo) {
             this.post(view, { type: "error", message: t("Folder selection changed. Choose the folders again.") });
             return;
           }
-          this.openChat(null, { initialRepoIds: repos.map(repo => repo!.id) });
+          this.openChat(null, { initialRepoIds: [repo.id] });
           return;
         }
         if (message?.type === "newSession" || message?.type === "selectThread") {
@@ -661,6 +741,10 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
         // A page that has just loaded holds nothing yet.
         if (message?.type === "ready") {
           view.transcriptKey = null;
+          if (view.initialDraft && !view.editor?.threadId) {
+            void this.post(view, { type: "contextDraft", text: view.initialDraft });
+            view.initialDraft = undefined;
+          }
           if (message.language && (message.language !== getLanguage() || message.auto !== followsEditor())) this.post(view, { type: "language", ...currentLocale() });
         }
         void this.controller.handleMessage(message, (response) => {

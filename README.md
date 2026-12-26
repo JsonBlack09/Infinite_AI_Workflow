@@ -109,6 +109,17 @@ earlier chat in **Session Manager** to see how the work progressed.*
 account alone and 14 h 48 min before a pause with rotation. The forecast
 changes with usage.*
 
+### Continue after the last reply
+
+If the last reply used up the quota, send your next request in the same chat.
+With **Auto-switch accounts** enabled, the next available account takes over.
+If all eligible accounts are at their limits, **Waiting for quota** shows the
+pending request. Choose **New chat with context** to review and edit a summary
+and your draft in a separate tab before sending.
+
+To remove a task and all its earlier chats, choose **⋯ → Delete** on the
+current chat and confirm the number of parts. Save any worktree changes first.
+
 ## Check chat usage
 
 Choose **⋯ → Statistics** on a chat to see reported input and output tokens,

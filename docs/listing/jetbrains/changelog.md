@@ -2,6 +2,13 @@
 
 These entries describe the project's releases. Availability in Marketplace depends on review and the IDE platform. Check **Versions** for packages offered through Marketplace.
 
+### 0.9.24
+
+Send a follow-up in the same chat when the last reply used up the quota.
+**New chat with context** opens an editable summary and draft in another tab.
+Manage **Auto-switch accounts** and the strategy in the chat's account menu.
+Deleting the current chat asks for confirmation before removing earlier parts.
+
 ### 0.9.23
 
 **⋯ → Statistics** now counts Codex follow-ups once, even when the agent

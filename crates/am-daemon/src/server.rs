@@ -582,6 +582,7 @@ pub async fn dispatch(core: &AppCore, req: DaemonRequest) -> Result<DaemonRespon
             A::AgentThread(core.create_agent_thread(input).await.map_err(s)?)
         }
         Q::GetAgentThread { id } => A::AgentThreadOpt(core.get_agent_thread(&id).await.map_err(s)?),
+        Q::ChatContext { id } => A::ChatContext(core.chat_context(&id).await.map_err(s)?),
         Q::UpdateAgentThread { id, patch } => {
             A::AgentThread(core.update_agent_thread(&id, patch).await.map_err(s)?)
         }
@@ -591,6 +592,12 @@ pub async fn dispatch(core: &AppCore, req: DaemonRequest) -> Result<DaemonRespon
         }
         Q::DeleteAgentThread { id, force } => {
             core.delete_agent_thread(&id, force).await.map_err(s)?;
+            A::Unit
+        }
+        Q::DeleteChatBranch { head, ids, force } => {
+            core.delete_chat_branch(&head, ids, force)
+                .await
+                .map_err(s)?;
             A::Unit
         }
         Q::ReorderAgentThreads { ordered_ids } => {

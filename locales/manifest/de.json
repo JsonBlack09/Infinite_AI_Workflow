@@ -19,12 +19,7 @@
   "setting.claude.reasoning": "Standard-Reasoning-Aufwand für Claude Code.",
   "setting.codex.model": "Standardmodell Codex. Lassen Sie leer, um den Standardanbieter zu verwenden.",
   "setting.codex.reasoning": "Standard-Reasoning-Aufwand für Codex.",
-  "setting.autoSwitchOnLimit": "Automatischer Kontowechsel, wenn in neuen Chats ein Nutzungslimit erreicht wird.",
-  "setting.switchBackOnRecovery": "Kehren Sie zum bevorzugten Anbieter zurück, wenn er wieder verfügbar ist.",
-  "setting.fallbackPriority": "Provider-Auftrag für automatische Umschaltung.",
   "setting.autoResumeOnLimitReset": "Fortsetzen angehaltener Aufgaben, wenn das Nutzungslimit zurückgesetzt wird.",
-  "setting.unknownLimitRetrySeconds": "Wiederholungsintervall in Sekunden, wenn die Zurücksetzungszeit unbekannt ist. Setzen Sie 0, um unbegrenzt zu warten.",
-  "setting.daemonPath": "Optionale benutzerdefinierte Daemon-Ausführungsdatei. Lassen Sie leer, um die gebündelte Version zu verwenden.",
   "trust": "Infinite AI Workflow kann im eingeschränkten Modus geöffnet werden. Für den Zugriff auf Repositories und die Ausführung lokaler Agenten ist ein vertrauenswürdiger Arbeitsbereich erforderlich.",
   "description": "Bei jedem Nutzungslimit wechselt der Coding-Agent automatisch zum nächsten verfügbaren Konto und setzt dieselbe Aufgabe fort. Lokale und Cloud-Modelle, über 300 API-Voreinstellungen."
 }

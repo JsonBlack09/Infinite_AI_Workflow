@@ -13,12 +13,12 @@ export function MarkdownLink({ href, title, children }: { href: string; title?: 
   const trigger = useRef<HTMLAnchorElement | HTMLButtonElement | null>(null);
   const attach = (element: typeof trigger.current) => { trigger.current = element; };
   const local = isLocalPath(href);
-  const file = (action: "open" | "browser" | "reveal" | "copyPath") =>
+  const file = (action: "open" | "editor" | "browser" | "reveal" | "copyPath") =>
     post({ type: "openMarkdownFile", path: href, action });
   const copy = (text: string) => post({ type: "copyChatText", text });
   const actions: RowAction[] = [
     { label: local ? t("Open in VS Code") : t("Open link"), icon: <Icon name={local ? "file" : "window"} />,
-      onSelect: () => trigger.current?.click() },
+      onSelect: () => local ? file("editor") : trigger.current?.click() },
   ];
   if (local) {
     if (/\.html?(?:[?#]|$)/i.test(href)) {

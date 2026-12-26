@@ -45,12 +45,11 @@ export function preferences() {
     function legacy(value?: T, sharedValue?: T) {
       return (typeof value === "string" && !value.trim() ? undefined : value) ?? sharedValue;
     }
-    const machineOnly = key === "daemonPath";
     return {
       defaultValue: next?.defaultValue,
       globalValue: next?.globalValue ?? legacy(previous?.globalValue, fallback?.globalValue),
-      workspaceValue: machineOnly ? undefined : next?.workspaceValue ?? legacy(previous?.workspaceValue, fallback?.workspaceValue),
-      workspaceFolderValue: machineOnly ? undefined : next?.workspaceFolderValue ?? legacy(previous?.workspaceFolderValue, fallback?.workspaceFolderValue),
+      workspaceValue: next?.workspaceValue ?? legacy(previous?.workspaceValue, fallback?.workspaceValue),
+      workspaceFolderValue: next?.workspaceFolderValue ?? legacy(previous?.workspaceFolderValue, fallback?.workspaceFolderValue),
     };
   }
   return {

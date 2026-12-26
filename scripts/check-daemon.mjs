@@ -58,6 +58,8 @@ function requiredDaemonMarkers() {
   return [
     "list_autopilots",
     "chat_statistics",
+    "chat_context",
+    "delete_chat_branch",
     "on_blocked",
     "approval_mode",
     "help_prompt",

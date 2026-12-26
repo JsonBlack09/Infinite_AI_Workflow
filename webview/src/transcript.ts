@@ -1,6 +1,6 @@
 import { accountProviders, isAccountProvider } from "../../src/accountProviders";
 import { getLanguage, t } from "../../src/i18n";
-import { assistantMessageText } from "../../src/chatMessage";
+import { assistantMessageText, displayMessage } from "../../src/chatMessage";
 import type {
   ActivityEvent,
   AgentKind,
@@ -216,6 +216,19 @@ export function buildTranscriptItems(input: {
   // only worth repeating while the limit still decides what the chat does.
   const original = input.thread?.original_agent ?? input.thread?.preferred_agent;
   const waiting = input.thread?.status === "waiting_for_limit";
+  // Preflight can queue a new message before any turn or user event exists.
+  // Keep the accepted request visible until the scheduler starts it.
+  if (waiting) {
+    for (const turn of input.queued) {
+      const id = turn.client_message_id;
+      if (!turn.echo_user_message || !id || pendingIds.has(id) ||
+          input.events.some(event => eventClientMessageId(event) === id)) continue;
+      items.push({
+        type: "transition", id: `waiting-${turn.id}`, tone: "warning", icon: "clock",
+        text: t("Waiting for quota"), detail: publicUserMessage(displayMessage(turn.message)),
+      });
+    }
+  }
   const fallback = waiting || input.thread?.fallback_agent === original ? null : input.thread?.fallback_agent;
   if (suppressedUsageLimit && !limitTransitionAdded && input.thread && (waiting || fallback)) {
     const text = fallback

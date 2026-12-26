@@ -77,8 +77,8 @@ profile while keeping its credentials and history. Choose **Resume** to
 restore it. A saved text connection opens its own chat.
 
 Use the star beside a model to keep it at the top of its provider's list.
-Favorites and the default **Rotation strategy** in **Models & limits** are
-saved for the current VS Code workspace. An existing chat keeps its strategy.
+Favorites are saved for the current VS Code workspace. Use **Auto-switch accounts**
+in the chat’s account menu to change its switch and strategy.
 
 Upgrading from 0.9.18 keeps text connections in manual mode. Existing
 Model API accounts retain their rotation settings. The old **Agent · Project
@@ -157,6 +157,17 @@ Choose **New group** and enter a name. Drag a session onto the group or choose
 **Move to group…** from the session menu. Groups are saved locally in the
 VS Code workspace. **Ungroup sessions** removes the group and keeps its chats.
 
+### Continue after the last reply
+
+If the last reply used up the quota, send your next request in the same chat.
+With **Auto-switch accounts** enabled, the next available account takes over.
+If all eligible accounts are at their limits, **Waiting for quota** shows the
+pending request. Choose **New chat with context** to review and edit a summary
+and your draft in a separate tab before sending.
+
+To remove a task and all its earlier chats, choose **⋯ → Delete** on the
+current chat and confirm the number of parts. Save any worktree changes first.
+
 ## Choose how a task continues
 
 Connect at least two accounts in **Settings → Connections**.
@@ -215,16 +226,15 @@ always use the editor’s language.
 
 ## Transfer accounts and settings
 
-In a trusted workspace, choose **☰ → Export Accounts and Settings…** beside
-**Autopilot**. Select individual accounts, model defaults, switching rules
+In a trusted workspace, choose **☰ → Open Settings → Export**. Select individual accounts, model defaults, the resume setting
 and saved Autopilot profiles in the dialog. Choose a password-
 protected `.octoai` file or readable JSON. Account labels and saved prompts
 may contain private information. Keep the password separately.
 
-On the other device, choose **Import Accounts and Settings…** to review
+On the other device, choose **☰ → Open Settings → Import** to review
 changes. Existing accounts keep their settings and order. New Autopilot
-profiles start disabled. JSON from 0.9.1 still works. Use **Manage Accounts**
-to sign in. The file excludes credentials and chats.
+profiles start disabled. JSON from 0.9.1 still works. Use **Settings → Connections**
+to sign in. The file excludes chats, access tokens and API keys.
 
 Use **⋯ → Export Chat…** on a chat row to save one part or the entire
 conversation as Markdown or JSON. The export includes attachment names

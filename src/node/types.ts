@@ -876,7 +876,6 @@ export interface ThreadDetails {
 export interface WorkbenchSnapshot {
   showChatTokens?: boolean;
   favoriteModels?: Partial<Record<AgentKind, string[]>>;
-  defaultRotationStrategy?: RotationStrategy;
   initialAccountId?: string;
   modelConnections?: import("../modelChat").ModelConnection[];
   claudeCloudAvailable?: boolean;
@@ -922,7 +921,6 @@ export interface WorkbenchCollaboration extends CollaborationSnapshot {
 }
 
 export interface WorkbenchDefaults {
-  daemonPath?: string;
   agent: AgentKind;
   permission: PermissionPolicy;
   execution_backend: ExecutionBackend;

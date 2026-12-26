@@ -389,6 +389,55 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn follow_up_after_final_quota_sample_starts_once_on_next_account() {
+        let pool = Pool::new(&[("First", AgentKind::Codex), ("Next", AgentKind::Codex)]).await;
+        let chat = pool.chat().await;
+        pool.core
+            .update_agent_thread(
+                &chat.id,
+                AgentThreadUpdate {
+                    rotate_accounts: Some(true),
+                    rotation_strategy: Some(InOrder),
+                    pinned_account_id: Some(pool.accounts[0].id.clone()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        pool.send(&chat, Some("Build the calendar")).await.unwrap();
+        let done = pool.settled(&chat, TaskStatus::Review).await;
+        assert!(done.active_request_id.is_none());
+        pool.core
+            .report_usage(
+                AgentKind::Codex,
+                Some(&pool.accounts[0].id),
+                &ProviderUsage {
+                    five_hour: window(100.0, 300),
+                    ..Default::default()
+                },
+            )
+            .await;
+        pool.send(&done, Some("Add timezone support"))
+            .await
+            .unwrap();
+        let next = pool
+            .core
+            .list_agent_threads(None)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|t| t.continued_from.as_deref() == Some(&chat.id))
+            .expect("follow-up should create a continuation");
+        pool.core.run_thread_queued_continuations().await.unwrap();
+        let end = pool.settled(&next, TaskStatus::Review).await;
+        assert_eq!(end.provider_account_id.as_ref(), Some(&pool.accounts[1].id));
+        let runs = pool.codex.started();
+        assert_eq!(runs.len(), 2);
+        assert!(runs[1].prompt.contains("Build the calendar"));
+        assert!(runs[1].prompt.contains("Add timezone support"));
+    }
+
+    #[tokio::test]
     async fn auto_respects_list_order_when_disabled_and_skips_exhausted_windows() {
         let pool = Pool::new(&[
             ("Exhausted", AgentKind::Codex),

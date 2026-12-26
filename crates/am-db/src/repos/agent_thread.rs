@@ -805,6 +805,64 @@ pub async fn set_order(pool: &SqlitePool, ordered_ids: &[String]) -> Result<(), 
     Ok(())
 }
 
+/// Compare the complete branch with the confirmation, including a missing
+/// workspace root and old rows that only have a predecessor. UNION bounds cycles.
+pub async fn matches_branch(
+    pool: &SqlitePool,
+    head: &str,
+    confirmed: &[String],
+) -> Result<bool, DbError> {
+    branch_matches(&mut *pool.acquire().await?, head, confirmed).await
+}
+
+async fn branch_matches(
+    conn: &mut sqlx::SqliteConnection,
+    head: &str,
+    confirmed: &[String],
+) -> Result<bool, DbError> {
+    let mut ids: Vec<String> = sqlx::query_scalar(
+        "WITH RECURSIVE parts AS (
+           SELECT id, coalesce(workspace_thread_id, continued_from, id) AS parent
+           FROM agent_threads WHERE project_id IS (SELECT project_id FROM agent_threads WHERE id=?1)
+         ), branch(id) AS (
+           SELECT id FROM parts WHERE id=?1
+           UNION SELECT p.parent FROM parts p JOIN branch b ON p.id=b.id
+           UNION SELECT p.id FROM parts p JOIN branch b ON p.parent=b.id
+         )
+         SELECT p.id FROM parts p JOIN branch b ON p.id=b.id
+         WHERE NOT EXISTS (SELECT 1 FROM agent_threads s JOIN branch x ON x.id=s.id
+           WHERE s.id!=?1 AND (s.handoff_state!='continued' OR s.continued_from=?1))",
+    )
+    .bind(head)
+    .fetch_all(conn)
+    .await?;
+    ids.sort_unstable();
+    Ok(ids.len() > 1 && ids == confirmed)
+}
+
+pub async fn delete_branch(
+    pool: &SqlitePool,
+    head: &str,
+    confirmed: &[String],
+) -> Result<bool, DbError> {
+    let mut tx = pool.begin().await?;
+    if !branch_matches(&mut tx, head, confirmed).await? {
+        return Ok(false);
+    }
+    for id in confirmed {
+        sqlx::query("DELETE FROM settings WHERE key = ?")
+            .bind(format!("autopilot:{id}"))
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM agent_threads WHERE id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(true)
+}
+
 pub async fn delete(pool: &SqlitePool, id: &str) -> Result<(), DbError> {
     sqlx::query("DELETE FROM agent_threads WHERE id = ?")
         .bind(id)

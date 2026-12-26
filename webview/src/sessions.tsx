@@ -29,7 +29,7 @@ type SessionEdit =
   | { kind: "group"; previous?: string; name: string }
   | { kind: "move"; thread: AgentThread }
   | { kind: "rename"; thread: AgentThread; name: string }
-  | { kind: "delete"; thread: AgentThread };
+  | { kind: "delete"; thread: AgentThread; parts?: string[] };
 const canStopSession = ({ status, autopilot_due }: AgentThread) =>
   autopilot_due || WAITING_STATUSES.has(status) || status === "running" || status === "awaiting_approval";
 // An async question can still need a reply after the run has finished.
@@ -89,7 +89,7 @@ export type SessionListProps = {
   onSelect(id: string): void;
   onReview?(id: string): void;
   onStatistics?(id: string): void;
-  onDelete(id: string, force: boolean): void | Promise<void>;
+  onDelete(id: string, force: boolean, parts?: string[]): void | Promise<void>;
 };
 export function SessionCollection(props: SessionListProps & { autofocus?: boolean; sidebar?: boolean; location?: ChatLocation; loadingCloud?: boolean; onNew?(): void }) {
   const draftIds = useSyncExternalStore(props.drafts.subscribe, props.drafts.threadIds);
@@ -236,11 +236,7 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
       ...common,
       { label: t("Export Chat…"), icon: <Icon name="download" />, disabled: busy || !props.snapshot?.trusted,
         onSelect: () => post({ type: "exportChat", threadId: thread.id }) },
-      { label: t("Rename"), disabled: busy, onSelect: () => changeEdit({ kind: "rename", thread, name: editableChatTitle(thread) }) },
-      ...(!thread.modelChat ? [{ label: t("Regenerate title"), icon: <Icon name="refresh" />, disabled: busy, onSelect: () => {
-        const head = branches.get(thread.id)?.head ?? thread;
-        void run(() => request({ type: "regenerateChatTitle", threadId: head.id }));
-      } }] : []),
+      { label: t("Rename"), icon: <Icon name="edit" />, disabled: busy, onSelect: () => changeEdit({ kind: "rename", thread, name: editableChatTitle(thread) }) },
       ...(props.onReview && !thread.modelChat ? [{ label: t("Changes"), icon: <Icon name="repo" />, onSelect: () => props.onReview?.(thread.id) }] : []),
       ...(canStopSession(thread) ? [{ label: WAITING_STATUSES.has(thread.status) ? t("Stop waiting") : t("Stop run"), icon: <Icon name="stop" />, disabled: busy, onSelect: () => { void run(() => request({ type: "stopThread", threadId: thread.id })); } }] : []),
       ...(!earlier && groups.length ? [{ label: t("Move to group…"), icon: <Icon name="folder" />, disabled: busy, onSelect: () => changeEdit({ kind: "move", thread }) }] : []),
@@ -248,7 +244,13 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
         { label: t("Move up"), separated: true, icon: <Icon name="up" />, disabled: busy || !!query.trim() || index === 0 || !!siblings[index - 1]?.modelChat, onSelect: () => move(thread.id, siblings[index - 1].id) },
         { label: t("Move down"), icon: <Icon name="down" />, disabled: busy || !!query.trim() || index === siblings.length - 1 || !!siblings[index + 1]?.modelChat, onSelect: () => move(thread.id, siblings[index + 1].id) },
       ] : []),
-      { label: t("Delete"), separated: true, icon: <Icon name="trash" />, danger: true, disabled: busy, onSelect: () => changeEdit({ kind: "delete", thread }) },
+      { label: t("Delete"), separated: true, icon: <Icon name="trash" />, danger: true, disabled: busy, onSelect: () => {
+        // Freeze the whole branch at confirmation, including hidden search results.
+        const branch = branches.get(thread.id);
+        const parts = !thread.modelChat && branch?.head.id === thread.id && branch.earlier.length
+          ? [thread.id, ...branch.earlier.map(part => part.id)] : undefined;
+        changeEdit({ kind: "delete", thread, parts });
+      } },
     ];
   };
   let rowIndex = 0;
@@ -407,12 +409,15 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
     </form>}
     {edit?.kind === "delete" && <div className="session-edit" role="alertdialog" aria-label={t("Delete conversation")}>
       <strong>{t("Delete “")}{edit.thread.title}”?</strong>
-      <p>{edit.thread.modelChat ? t("This deletes the local copy of this chat.") : t("This removes conversation history and its managed worktrees.")}</p>
+      {edit.parts && <p><strong>{t("Entire chat chain")} ({edit.parts.length})</strong></p>}
+      <p>{edit.thread.modelChat ? t("This deletes the local copy of this chat.")
+        : !edit.parts && edit.thread.handoff_state === "continued" ? t("Only this part")
+        : t("This removes conversation history and its managed worktrees.")}</p>
       <div>
         <button className="secondary-btn" disabled={busy} onClick={() => changeEdit(null)}>{t("Cancel")}</button>
         <button className="primary-btn danger" disabled={busy}
-          onClick={() => void run(async () => props.onDelete(edit.thread.id, true), () => changeEdit(null))}>
-          {busy ? t("Deleting…") : t("Delete conversation")}
+          onClick={() => void run(async () => props.onDelete(edit.thread.id, true, edit.parts), () => changeEdit(null))}>
+          {busy ? t("Deleting…") : edit.parts ? t("Delete all parts") : t("Delete conversation")}
         </button>
       </div>
     </div>}

@@ -4,7 +4,7 @@ import { preferences } from "./preferences";
 import { homedir } from "node:os";
 import { isDeepStrictEqual } from "node:util";
 import * as vscode from "vscode";
-import { decodeBundle, encodeBundle, mergeAccountSettings, preferenceGroups, type SettingsBundle } from "./accountSettings";
+import { decodeBundle, encodeBundle, mergeAccountSettings, preferenceGroups, rotationDefaults, type SettingsBundle } from "./accountSettings";
 import { writeVerifiedExport } from "./exportFile";
 import type { DaemonApi } from "./protocol";
 import { decryptSettings, encryptSettings, isEncrypted, MAX_FILE_BYTES } from "./settingsEncryption";
@@ -16,9 +16,7 @@ const preferenceNames: Record<string, string> = {
   defaultAgent: "Default provider",
   "claude.model": "Default Claude model", "codex.model": "Default Codex model",
   "claude.reasoning": "Claude reasoning", "codex.reasoning": "Codex reasoning",
-  autoSwitchOnLimit: "Auto-switch accounts", switchBackOnRecovery: "Switch back on recovery",
-  autoResumeOnLimitReset: "Resume after reset", unknownLimitRetrySeconds: "Retry interval (seconds)",
-  fallbackPriority: "Provider priority",
+  autoResumeOnLimitReset: "Resume after reset",
 };
 
 function showValue(value: unknown): string {
@@ -138,7 +136,7 @@ export async function importAccountSettings(client: AccountClient, state: vscode
     throw new Error(t("Settings changed during review. Please import again."));
   }
   if (added.length) {
-    const saved = await client.setLimitPolicy(plan.merged);
+    const saved = await client.setLimitPolicy({ ...plan.merged, ...rotationDefaults(plan.merged.accounts) });
     if (!isDeepStrictEqual(saved.accounts, plan.merged.accounts)) {
       throw new Error(t("The saved account list differs from the preview. Check Manage Accounts."));
     }

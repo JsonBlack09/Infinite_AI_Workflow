@@ -15,7 +15,7 @@ when one is available.
    session, or only a particular workspace.
 
 If the daemon cannot be found during development, build and copy the matching
-target binary or set `octoaiInfinite.daemonPath`. Release builds include a daemon.
+target binary. Release builds include a daemon.
 
 ## Include in a report
 

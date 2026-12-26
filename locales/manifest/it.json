@@ -19,12 +19,7 @@
   "setting.claude.reasoning": "Sforzo di ragionamento predefinito per Claude Code.",
   "setting.codex.model": "Modello predefinito Codex. Lasciare vuoto per utilizzare il modello predefinito del provider.",
   "setting.codex.reasoning": "Sforzo di ragionamento predefinito per Codex.",
-  "setting.autoSwitchOnLimit": "Passa automaticamente da un account all'altro quando viene raggiunto un limite di utilizzo nelle nuove chat.",
-  "setting.switchBackOnRecovery": "Torna al provider preferito quando sarà nuovamente disponibile.",
-  "setting.fallbackPriority": "Ordine del fornitore per la commutazione automatica.",
   "setting.autoResumeOnLimitReset": "Riprendi le attività sospese quando il limite di utilizzo viene reimpostato.",
-  "setting.unknownLimitRetrySeconds": "Intervallo di riprova in secondi quando il tempo di reset è sconosciuto. Impostare 0 per attendere a tempo indeterminato.",
-  "setting.daemonPath": "Eseguibile facoltativo del demone personalizzato. Lasciare vuoto per utilizzare la versione in bundle.",
   "trust": "Infinite AI Workflow L'accesso al repository e l'esecuzione dell'agente locale richiedono un'area di lavoro attendibile.",
   "description": "Ogni volta che raggiunge il limite, l’agente di programmazione passa automaticamente al prossimo account disponibile e continua la stessa attività. Modelli locali e cloud, oltre 300 preset API."
 }

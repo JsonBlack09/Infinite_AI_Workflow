@@ -112,6 +112,72 @@ async function checkApiRotation() {
   });
 }
 
+// One chat finishes normally. A second chat exhausts the same account before
+// the first receives another message. No retry of the completed job is due.
+async function checkCompletedChat() {
+  const requests = [];
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    requests.push({ path: req.url, body });
+    if (body.includes("Hit quota")) return res.writeHead(429, { "Retry-After": "120" }).end();
+    const text = "Calendar ready";
+    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(
+      req.url.endsWith("/responses")
+        ? { output: [{ type: "message", content: [{ type: "output_text", text }] }] }
+        : { choices: [{ message: { role: "assistant", content: text } }] },
+    ));
+  });
+  await withApiProfiles(server, { path: "/v1", tools: false }, async profiles => {
+    const waitFor = async (id, status, child = false) => {
+      for (let i = 0; i < 160; i++) {
+        const found = (await client.listAgentThreads()).find(t => (child ? t.continued_from : t.id) === id);
+        if (found?.status === status) return found;
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      assert.fail("Expected chat status " + status);
+    };
+    const start = async (index, objective, rotate_accounts) => {
+      const { id } = await client.createAgentThread({
+        title: objective, objective, preferred_agent: "model_api", pinned_account_id: profiles[index].id,
+        rotate_accounts, rotation_strategy: "in_order",
+      });
+      await client.sendThreadMessage(id, "model_api", "read_only", objective);
+      return id;
+    };
+    const follow = (id, message) => client.changeChatQueue(id, null, {
+      type: "submit", delivery: "now", agent: "model_api", permission: "read_only",
+      message, client_message_id: randomUUID(),
+    });
+    const first = await start(0, "Build calendar", true);
+    await waitFor(first, "review");
+    const sibling = await start(0, "Hit quota A", false);
+    await waitFor(sibling, "waiting_for_limit");
+    const context = await client.chatContext(first);
+    assert.match(context, /Build calendar/);
+    assert.match(context, /Calendar ready/);
+    assert.equal(requests.length, 2);
+    await follow(first, "Add timezone support");
+    const next = await waitFor(first, "review", true);
+    assert.deepEqual(requests.map(r => r.path), ["/v1/chat/completions", "/v1/chat/completions", "/v1/responses"]);
+    assert.match(requests[2].body, /Build calendar/);
+    assert.match(requests[2].body, /Add timezone support/);
+    const other = await start(1, "Hit quota B", false);
+    await waitFor(other, "waiting_for_limit");
+    await follow(next.id, "Keep this request");
+    await waitFor(next.id, "waiting_for_limit");
+    assert.equal((await client.listQueuedTurns(next.id)).filter(q => q.message === "Keep this request").length, 1);
+    assert.equal(requests.length, 4);
+    await assert.rejects(client.deleteChatBranch(next.id, [next.id, sibling], true), /history changed/i);
+    assert.ok(await client.getAgentThread(first));
+    await client.deleteChatBranch(next.id, [next.id, first], true);
+    assert.equal(await client.getAgentThread(first), null);
+    assert.equal(await client.getAgentThread(next.id), null);
+    assert.ok(await client.getAgentThread(sibling));
+    console.log("Completed chat switched once, preserved context, waited at full exhaustion and deleted only its branch.");
+  });
+}
+
 // Exercise the user-visible "Queue" delivery mode separately from automatic retries.
 // Enqueue while the first model is waiting for its tool result, before returning 429.
 async function checkQueuedEdit() {
@@ -312,6 +378,7 @@ try {
   console.log("Session name, order and account choices persisted across daemon restart.");
   if (process.argv.includes("--api-rotation")) {
     await checkApiRotation();
+    await checkCompletedChat();
     await checkQueuedEdit();
   }
   if (process.argv.includes("--codex-usage")) {

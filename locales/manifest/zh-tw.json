@@ -19,12 +19,7 @@
   "setting.claude.reasoning": "Claude Code 的預設推理努力。",
   "setting.codex.model": "預設 Codex 模型。留空以使用提供商預設值。",
   "setting.codex.reasoning": "Codex 的預設推理努力。",
-  "setting.autoSwitchOnLimit": "當新聊天達到使用限制時自動切換帳戶。",
-  "setting.switchBackOnRecovery": "當可用時返回首選提供商。",
-  "setting.fallbackPriority": "供應商訂單自動切換。",
   "setting.autoResumeOnLimitReset": "當使用限制重置時恢復暫停的任務。",
-  "setting.unknownLimitRetrySeconds": "當重置時間未知時的重試間隔(秒) 。設定 0 無限等待。",
-  "setting.daemonPath": "可選自定義守護程序可執行檔案。留空以使用捆綁版本。",
   "trust": "Infinite AI Workflow 可以在受限模式下打開。存儲庫訪問和本地代理執行需要信任的工作區。",
   "description": "每次達到用量上限時，程式設計代理都會自動切換到下一個可用帳號，繼續執行同一項工作，無須重新提交。支援本機與雲端模型，提供 300 多種 API 預設。"
 }

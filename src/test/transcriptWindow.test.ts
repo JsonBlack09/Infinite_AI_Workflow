@@ -303,7 +303,7 @@ function makePanel(window: ReturnType<typeof fakeView>) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 90));
 
-test("choosing folders from a running chat opens a separate draft with exactly those folders", async () => {
+test("choosing one folder from a running chat opens a separate draft", async () => {
   const { provider, snapshot, handlers } = await providerWithCache();
   const original = fakeView(), draft = fakeView();
   const repos = [
@@ -317,17 +317,17 @@ test("choosing folders from a running chat opens a separate draft with exactly t
   try {
     provider.restorePanel(makePanel(original), { threadId: "thread" });
     await original.receive[0]({ type: "ready" });
-    for (const repoIds of [[], ["gone"], ["a", "a"], ["plain", "b"]]) {
+    for (const repoIds of [[], ["gone"], ["a", "a"], ["plain", "b"], ["b", "a"]]) {
       await original.receive[0]({ type: "newSession", repoIds });
       assert.equal(original.messages.at(-1).type, "error");
     }
     assert.equal(opened, 0);
-    await original.receive[0]({ type: "newSession", repoIds: ["b", "a"] });
+    await original.receive[0]({ type: "newSession", repoIds: ["b"] });
     assert.equal(opened, 1);
     await draft.receive[0]({ type: "ready" });
     assert.equal(draft.messages.at(-1).snapshot.selectedThreadId, null);
     assert.equal(draft.messages.at(-1).snapshot.explicitFolderChoice, true);
-    assert.deepEqual(draft.messages.at(-1).snapshot.defaultRepoIds, ["b", "a"]);
+    assert.deepEqual(draft.messages.at(-1).snapshot.defaultRepoIds, ["b"]);
     handlers.snapshot({ ...snapshot, repos: repos.slice(0, 2) });
     assert.deepEqual(draft.messages.at(-1).snapshot.defaultRepoIds, []);
     assert.equal(original.messages.at(-1).snapshot.selectedThreadId, "thread");
@@ -335,6 +335,31 @@ test("choosing folders from a running chat opens a separate draft with exactly t
     delete (globalThis as any).nextPanel;
     provider.dispose();
   }
+});
+
+test("pinned folders survive a new chat, can be unpinned and stay consistent with hiding", async () => {
+  const { provider, snapshot } = await providerWithCache();
+  Object.assign(snapshot, { repos: [{ id: "a", local_path: "/a" }], defaultRepoIds: ["a"] });
+  const first = fakeView(), second = fakeView();
+  try {
+    provider.restorePanel(makePanel(first), {});
+    await first.receive[0]({ type: "ready" });
+    const pin = (pinned: boolean) => first.receive[0]({ type: "pinFolder", repoId: "a", pinned });
+    await pin(true);
+    provider.restorePanel(makePanel(second), {});
+    await second.receive[0]({ type: "ready" });
+    const current = () => second.messages.at(-1).snapshot;
+    assert.deepEqual(current().pinnedRepoIds, ["a"]);
+    await pin(false);
+    assert.deepEqual(current().pinnedRepoIds, []);
+    await pin(true);
+    await first.receive[0]({ type: "hideFolder", repoId: "a" });
+    assert.deepEqual(current().pinnedRepoIds, []);
+    assert.deepEqual(current().hiddenRepoIds, ["a"]);
+    await pin(true);
+    assert.deepEqual(current().hiddenRepoIds, []);
+    assert.deepEqual(current().defaultRepoIds, ["a"]);
+  } finally { provider.dispose(); }
 });
 
 test("a view gets the transcript once, then only live events, and again after a reload", async () => {

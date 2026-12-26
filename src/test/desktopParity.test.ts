@@ -51,6 +51,18 @@ test("legacy title requests stay disabled even when an old daemon opts in", asyn
   assert.equal("smart_chat_titles" in normalizeLimitPolicy({}), false);
 });
 
+test("rotation uses enabled accounts in order and retires manual recovery overrides", async () => {
+  const { normalizeLimitPolicy } = await bundle("src/node/workbenchController.ts", true);
+  const other = { ...account, id: "claude-other", agent: "claude_code" };
+  const legacy = { switch_back: true, unknown_reset_retry_secs: 0, agent_priority: ["claude_code", "codex"] };
+  const policy = normalizeLimitPolicy({ ...legacy, accounts: [account, other] });
+  assert.equal(policy.switch_back, false);
+  assert.equal(policy.unknown_reset_retry_secs, 600);
+  assert.deepEqual(policy.agent_priority, ["codex", "claude_code"]);
+  assert.deepEqual(normalizeLimitPolicy({ ...policy, accounts: [other, account] }).agent_priority, ["claude_code", "codex"]);
+  assert.deepEqual(normalizeLimitPolicy({ ...policy, accounts: [{ ...account, enabled: false }, other] }).agent_priority, ["claude_code", "codex"]);
+});
+
 test("host normalization preserves system sign-ins and dismissed shared profiles", async () => {
   const { normalizeLimitPolicy } = await bundle("src/node/workbenchController.ts", true);
   const normalized = normalizeLimitPolicy({ accounts: [account], dismissed_system_accounts: ["claude_code"], agent_priority: ["codex", "claude_code"], unknown_reset_retry_secs: 600 });
@@ -716,9 +728,8 @@ test("the chat picker passes the exact directory to the daemon without initializ
   }
 });
 
-test("folder defaults prefer the exact workspace and preserve Git multi-selection", async () => {
+test("folder defaults prefer the active project and choose only one folder", async () => {
   const { pickDefaultRepoIds } = await bundle("src/node/workbenchController.ts", true);
-  const { includeFolder } = await bundle("webview/src/repositories.tsx");
   const git = { id: "root", local_path: path.resolve("project"), default_branch: "main" };
   const other = { id: "other", local_path: path.resolve("other"), default_branch: "main" };
   const plain = { id: "folder", local_path: path.resolve("project/notes"), default_branch: "" };
@@ -728,10 +739,30 @@ test("folder defaults prefer the exact workspace and preserve Git multi-selectio
   assert.deepEqual(pickDefaultRepoIds(repos, [git.local_path]), ["root"]);
   assert.deepEqual(pickDefaultRepoIds(repos, [], active), ["folder"]);
   assert.deepEqual(pickDefaultRepoIds(repos, [git.local_path, plain.local_path], active), ["folder"]);
-  assert.deepEqual(pickDefaultRepoIds(repos, [git.local_path, other.local_path]), ["root", "other"]);
-  assert.deepEqual(includeFolder(["root"], repos, plain), ["folder"]);
-  assert.deepEqual(includeFolder(["folder"], repos, git), ["root"]);
-  assert.deepEqual(includeFolder(["root"], repos, other), ["root", "other"]);
+  assert.deepEqual(pickDefaultRepoIds(repos, [git.local_path, other.local_path]), ["root"]);
+  assert.deepEqual(pickDefaultRepoIds(repos, [git.local_path, other.local_path], path.join(other.local_path, "app.ts")), ["other"]);
+  assert.deepEqual(pickDefaultRepoIds(repos, [path.resolve("missing")]), []);
+});
+
+test("context drafts inherit one folder and leave legacy multi-project chats intact", async () => {
+  const { WorkbenchController } = await bundle("src/node/workbenchController.ts", true);
+  const links = [{ repo_id: "first" }, { repo_id: "second" }];
+  const client = {
+    getAgentThread: async () => ({ permission: "read_only" }),
+    listThreadRepos: async () => links,
+    chatContext: async () => "summary",
+  };
+  const controller = new WorkbenchController({ subscriptions: [] }, {
+    onEvent: () => ({ dispose() {} }), getClient: async () => client,
+  }, { appendLine() {} });
+  try {
+    assert.deepEqual(await controller.contextDraft("legacy"), {
+      initialDraft: "summary", initialRepoIds: [], initialPermission: "read_only",
+    });
+    assert.deepEqual(links.map(link => link.repo_id), ["first", "second"]);
+    links.pop();
+    assert.deepEqual((await controller.contextDraft("current")).initialRepoIds, ["first"]);
+  } finally { controller.dispose(); }
 });
 
 test("Git review watching refreshes only an open visible-repository review", async () => {
@@ -931,7 +962,7 @@ test("two editor submissions bind independently and never change the other chat'
   } finally { release(); controller.dispose(); }
 });
 
-test("favorites and default strategy persist and propagate between views", async () => {
+test("favorites persist and propagate between views", async () => {
   const { WorkbenchController } = await bundle("src/node/workbenchController.ts", true);
   const saved = new Map();
   const controller = new WorkbenchController({subscriptions: [], workspaceState: {
@@ -941,9 +972,7 @@ test("favorites and default strategy persist and propagate between views", async
   controller.onDetectionUpdate((patch:any) => updates.push(patch));
   for (const agent of ["codex","claude_code"]) await controller.handleMessage({type:"setFavoriteModel", agent, model:"same-id", favorite:true});
   await controller.handleMessage({type:"setFavoriteModel", agent:"codex", model:"same-id", favorite:false});
-  await controller.handleMessage({type:"setDefaultRotationStrategy", strategy:"in_order"});
   assert.deepEqual(saved.get("multiagent.favoriteModels"), {codex:[], claude_code:["same-id"]});
-  assert.equal(saved.get("multiagent.defaultRotationStrategy"),"in_order");
-  assert.equal(updates.at(-1).defaultRotationStrategy,"in_order");
+  assert.deepEqual(updates.at(-1).favoriteModels, saved.get("multiagent.favoriteModels"));
   controller.dispose();
 });

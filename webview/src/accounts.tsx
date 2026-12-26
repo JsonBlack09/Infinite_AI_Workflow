@@ -192,7 +192,7 @@ export function AccountSwitcher({ snapshot, route, currentAccountId, rotate, str
     {forecast.length > 1 && <div className="rotation-preview">
       <MenuLabel>{t("Rotation forecast")}</MenuLabel>
       {forecast.map((a, i) => <div key={a.id}>
-        <small>{[t("Current account"), t("Next "), t("Backup")][i]}</small>
+        <small>{i === 0 ? t("Current account") : t("Next ")}</small>
         <span title={accountName(a)}>{accountName(a)}</span>
         {weeklyLeft(a) >= 0 && <b title={t("Weekly limit")}>{Math.round(weeklyLeft(a))}%</b>}
       </div>)}

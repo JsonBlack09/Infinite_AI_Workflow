@@ -11,6 +11,7 @@ import { linkedAccountId, type ApiAccess, type ModelConnection, type ApiSettings
 import { CLOUD_CONTINUITY_ENABLED, LAN_COLLABORATION_ENABLED, LOCAL_MODELS_ENABLED, DOCKER_SANDBOX_ENABLED } from "./featureFlags";
 import type { DaemonApi } from "./protocol";
 import { TranscriptCache } from "./transcriptCache";
+import { rotationDefaults } from "./accountSettings";
 import { exportAccountSettings, importAccountSettings } from "./accountSettingsFiles";
 import { exportChat } from "./chatExport";
 import { accountRefusalText, newAccountRefusal, stoppedChat, stoppedChatText, type AccountRefusal } from "./accountNotices";
@@ -99,19 +100,17 @@ type WebviewMessage = (
   | { type: "stopThread"; threadId: string }
   | { type: "changeTurnPermission"; threadId: string; turnId: string; permission: PermissionPolicy }
   | { type: "setAccountRotation"; threadId: string; enabled: boolean; strategy?: RotationStrategy }
-  | { type: "deleteThread"; threadId: string; force?: boolean }
+  | { type: "deleteThread"; threadId: string; force?: boolean; parts?: string[] }
   | { type: "regenerateChatTitle"; threadId: string }
   | { type: "exportChat"; threadId: string }
   | { type: "chatStatistics"; ids: string[]; tokensOnly: boolean }
   | { type: "setShowChatTokens"; enabled: boolean }
   | { type: "setDefaults"; agent: AgentKind; permission: PermissionPolicy }
-  | { type: "chooseDaemon"; bundled: boolean }
   | { type: "renameThread"; threadId: string; title: string }
   | { type: "assignRepos"; threadId: string; repoIds: string[] }
   | { type: "loadDiff"; threadId: string }
   | { type: "reviewVisibility"; threadId: string; visible: boolean }
   | { type: "setFavoriteModel"; agent: AgentKind; model: string; favorite: boolean }
-  | { type: "setDefaultRotationStrategy"; strategy: RotationStrategy }
   | { type: "setModelSelection"; agent: AgentKind; model: string; reasoning: string }
   | { type: "applyThreadChanges"; threadId: string }
   | { type: "deleteRepo"; repoId: string }
@@ -496,14 +495,6 @@ export class WorkbenchController implements vscode.Disposable {
           this.detectionUpdates.fire({ favoriteModels });
           return;
         }
-        case "setDefaultRotationStrategy": {
-          const defaultRotationStrategy = message.strategy;
-          if (defaultRotationStrategy !== "in_order" && defaultRotationStrategy !== "weekly_balance") throw new Error(t("Invalid chat defaults."));
-          await this.context.workspaceState.update("multiagent.defaultRotationStrategy", defaultRotationStrategy);
-          if (this.lastSnapshot) this.lastSnapshot = { ...this.lastSnapshot, defaultRotationStrategy };
-          this.detectionUpdates.fire({ defaultRotationStrategy });
-          return;
-        }
         case "setModelSelection": {
           if (!isAccountProvider(message.agent) || typeof message.model !== "string" || typeof message.reasoning !== "string") throw new Error(t("Invalid model selection."));
           if (editor) {
@@ -587,17 +578,15 @@ export class WorkbenchController implements vscode.Disposable {
           return;
         }
         case "deleteThread": {
-          await this.withClient((client) =>
-            client.deleteAgentThread(message.threadId, !!message.force),
-          );
-          // Only drop the selection when the open thread is the one being deleted,
-          // so deleting an older session from the menu doesn't yank you out of the
-          // session you're currently viewing.
+          const ids = message.parts ?? [message.threadId];
+          await this.withClient((client) => message.parts
+            ? client.deleteChatBranch(message.threadId, ids, !!message.force)
+            : client.deleteAgentThread(message.threadId, !!message.force));
           const current = this.context.workspaceState.get<string | null>(
             SELECTED_THREAD_KEY,
             null,
           );
-          if (current === message.threadId) await this.selectThread(null);
+          if (current && ids.includes(current)) await this.selectThread(null);
           this.notice(reply, t("Deleted the session."));
           await this.refresh();
           return;
@@ -641,7 +630,11 @@ export class WorkbenchController implements vscode.Disposable {
         case "setLimitPolicy":
           {
             const current = await this.withLocalClient((client) => client.getLimitPolicy());
-            const policy = normalizeLimitPolicy(message.preserveAccounts ? { ...message.policy, accounts: current.accounts, dismissed_system_accounts: current.dismissed_system_accounts } : message.policy);
+            const policy = normalizeLimitPolicy({
+              ...message.policy,
+              auto_switch: current.auto_switch,
+              ...(message.preserveAccounts && { accounts: current.accounts, dismissed_system_accounts: current.dismissed_system_accounts }),
+            });
             const applied = await this.withLocalClient((client) =>
               client.setLimitPolicy(policy),
             );
@@ -879,25 +872,6 @@ export class WorkbenchController implements vscode.Disposable {
           await this.refresh();
           return;
         }
-        case "chooseDaemon": {
-          this.assertTrusted();
-          let selected = "";
-          if (!message.bundled) {
-            const [file] = await vscode.window.showOpenDialog({
-              title: t("Choose a trusted service executable"), canSelectFiles: true, canSelectFolders: false, canSelectMany: false,
-              filters: process.platform === "win32" ? { "am-daemon": ["exe"] } : undefined,
-            }) ?? [];
-            if (!file || file.scheme !== "file") return;
-            selected = file.fsPath;
-          }
-          const accept = t("Apply");
-          const confirm = await vscode.window.showWarningMessage(t("Change the service used after reload?"),
-            { modal: true, detail: selected || t("Bundled service") }, accept);
-          if (confirm !== accept) return;
-          await preferences().update("daemonPath", selected, vscode.ConfigurationTarget.Global);
-          await this.refresh();
-          return;
-        }
         case "exportChat":
           await this.withClient(client => exportChat(client, message.threadId, this.askDialog));
           return;
@@ -1081,7 +1055,8 @@ export class WorkbenchController implements vscode.Disposable {
   }
 
   private assignRepos(threadId: string, repoIds: string[]): Promise<void> {
-    // Webview messages are delivered independently, so rapid checkbox clicks
+    if (repoIds.length !== 1) throw new Error(t("Choose a working folder before starting the agent."));
+    // Webview messages are delivered independently, so rapid folder changes
     // can overlap. Keep only the newest queued value and drain one write at a
     // time; every caller waits until the final value has been persisted.
     this.repoAssignmentsPending.set(threadId, [...repoIds]);
@@ -1220,6 +1195,20 @@ export class WorkbenchController implements vscode.Disposable {
     await this.refresh();
   }
 
+  async contextDraft(id: string) {
+    return this.withClient(async client => {
+      const thread = await client.getAgentThread(id);
+      if (!thread) throw new Error(t("This chat is no longer available."));
+      const repos = await client.listThreadRepos(id);
+      return {
+        initialDraft: await client.chatContext(id),
+        // An older chat may span several projects. Let the user choose instead of guessing.
+        initialRepoIds: repos.length > 1 ? [] : repos[0] ? [repos[0].repo_id] : undefined,
+        initialPermission: thread.permission,
+      };
+    });
+  }
+
   async newSession(): Promise<void> {
     await this.selectThread(null);
     await this.refresh();
@@ -1328,7 +1317,6 @@ export class WorkbenchController implements vscode.Disposable {
         runDefaults,
         favoriteModels: this.context.workspaceState?.get<WorkbenchSnapshot["favoriteModels"]>("multiagent.favoriteModels"),
         showChatTokens: this.context.workspaceState?.get<boolean>("multiagent.showChatTokens", false),
-        defaultRotationStrategy: this.context.workspaceState?.get<RotationStrategy>("multiagent.defaultRotationStrategy"),
         modelSelections: this.context.workspaceState?.get<WorkbenchSnapshot["modelSelections"]>("multiagent.modelSelections"),
         modelCatalog,
         localModels,
@@ -1442,6 +1430,9 @@ export class WorkbenchController implements vscode.Disposable {
     }
 
     const repos = await client.listRepos(project.id).catch(() => []);
+    if (!message.threadId && (message.repoIds?.length ?? 0) > 1) {
+      throw new Error(t("Choose a working folder before starting the agent."));
+    }
     const repoIds = resolveSubmittedRepoIds(message.repoIds, repos);
     const targetDeviceId =
       message.deviceId ??
@@ -2087,11 +2078,7 @@ export class WorkbenchController implements vscode.Disposable {
       await client.setLimitPolicy(
         normalizeLimitPolicy({
           ...limitPolicy,
-          auto_switch: settings.autoSwitchOnLimit,
-          switch_back: settings.switchBackOnRecovery,
           resume_with_earliest: settings.resumeWithEarliestAgent,
-          unknown_reset_retry_secs: settings.unknownLimitRetrySeconds,
-          agent_priority: settings.fallbackPriority,
           agent_profiles: settings.agentProfiles,
         }),
       );
@@ -2183,11 +2170,7 @@ export class WorkbenchController implements vscode.Disposable {
     const config = preferences();
     const target = vscode.ConfigurationTarget.Global;
     const updates: Array<[string, unknown]> = [
-      ["autoSwitchOnLimit", policy.auto_switch],
-      ["switchBackOnRecovery", policy.switch_back],
       ["autoResumeOnLimitReset", policy.resume_with_earliest],
-      ["unknownLimitRetrySeconds", policy.unknown_reset_retry_secs],
-      ["fallbackPriority", normalizeAgentPriority(policy.agent_priority)],
       ...(["claude_code", "codex"] as const).flatMap((agent) => {
         const profile = policy.agent_profiles?.find((item) => item.agent === agent);
         const prefix = agent === "codex" ? "codex" : "claude";
@@ -2578,12 +2561,8 @@ export function pickDefaultRepoIds(
     const enclosing = closest(repos);
     return enclosing ? [enclosing.id] : [];
   }
-  // Several Git checkouts can run in sibling managed worktrees. A plain
-  // folder must be the working directory itself.
-  if (matches.some(repo => repo.default_branch === "")) {
-    return [(closest(matches) ?? matches[0]).id];
-  }
-  return matches.map(repo => repo.id);
+  const folder = closest(matches) ?? matches[0];
+  return folder ? [folder.id] : [];
 }
 
 function comparablePath(value: string): string {
@@ -2633,7 +2612,6 @@ function getDefaults(): WorkbenchDefaults {
   const profile = providerProfileFromConfig(config, agent);
   return {
     agent,
-    daemonPath: vscode.workspace.isTrusted ? config.get<string>("daemonPath", "") : "",
     permission: config.get<PermissionPolicy>(
       "defaultPermission",
       "workspace_write",
@@ -2658,16 +2636,7 @@ function getSettingsSnapshot() {
       "defaultExecutionBackend",
       "host",
     ),
-    autoSwitchOnLimit: config.get<boolean>("autoSwitchOnLimit", true),
-    switchBackOnRecovery: config.get<boolean>("switchBackOnRecovery", true),
     resumeWithEarliestAgent: config.get<boolean>("autoResumeOnLimitReset", true),
-    unknownLimitRetrySeconds: config.get<number>(
-      "unknownLimitRetrySeconds",
-      600,
-    ),
-    fallbackPriority: normalizeAgentPriority(
-      config.get<AgentKind[]>("fallbackPriority", ["claude_code", "codex"]),
-    ),
     agentProfiles: (["claude_code", "codex"] as const).map((agent) => ({
       agent,
       ...providerProfileFromConfig(config, agent),
@@ -2831,14 +2800,9 @@ export function normalizeLimitPolicy(policy: LimitPolicy): LimitPolicy {
     ...policy,
     // A custom 0.7.34 daemon still understands this flag and defaults it to true.
     ...("smart_chat_titles" in policy && { smart_chat_titles: false }),
-    agent_priority: normalizeAgentPriority(policy.agent_priority),
+    ...rotationDefaults(accounts),
     agent_profiles: profiles,
     accounts,
-    unknown_reset_retry_secs: clampInt(
-      policy.unknown_reset_retry_secs,
-      0,
-      7 * 24 * 60 * 60,
-    ),
   };
 }
 

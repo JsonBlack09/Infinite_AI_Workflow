@@ -19,12 +19,7 @@
   "setting.claude.reasoning": "Default reasoning effort for Claude Code.",
   "setting.codex.model": "Default Codex model. Leave empty to use the provider default.",
   "setting.codex.reasoning": "Default reasoning effort for Codex.",
-  "setting.autoSwitchOnLimit": "Automatically switch accounts when a usage limit is reached in new chats.",
-  "setting.switchBackOnRecovery": "Return to the preferred provider when available again.",
-  "setting.fallbackPriority": "Provider order for automatic switching.",
   "setting.autoResumeOnLimitReset": "Resume paused tasks when the usage limit resets.",
-  "setting.unknownLimitRetrySeconds": "Retry interval in seconds when the reset time is unknown. Set 0 to wait indefinitely.",
-  "setting.daemonPath": "Optional custom daemon executable. Leave empty to use the bundled version.",
   "trust": "Infinite AI Workflow can open in Restricted Mode. Repository access and local agent execution require a trusted workspace.",
   "description": "Switches accounts automatically at each usage limit so coding agents can continue the same task. Local and cloud models, 300+ API presets."
 }

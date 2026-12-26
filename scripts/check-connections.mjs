@@ -72,6 +72,12 @@ try {
   const links = () => page.evaluate(() => window.actions.filter(a => a.type === "openExternal"));
   await trigger.click();
   await support.waitFor();
+  const command = name => page.locator(".extension-menu").getByRole("menuitem", {name, exact:true});
+  assert.equal(await command("Open Settings").count(), 1);
+  for (const name of ["Manage Accounts", "Export Accounts and Settings…", "Import Accounts and Settings…", "Export", "Import"]) {
+    assert.equal(await command(name).count(), 0);
+  }
+  assert.doesNotMatch(await page.locator(".extension-menu").innerText(), /Sign-ins stay on this device/);
   assert.ok(await support.evaluate(item =>
     !item.nextElementSibling && item.previousElementSibling.matches(".action-menu-separator")
     && getComputedStyle(item, "::before").backgroundImage.includes("data:image/webp")));
@@ -91,16 +97,58 @@ try {
   await page.locator(".model-row-choice").first().click();
   await openSettings();
   assert.doesNotMatch(await general.innerText(), /Default provider|Claude|Model API/);
+  assert.equal(await general.getByText("Background service", {exact:true}).count(), 0);
+  assert.ok(await general.getByText("Access for new chats", {exact:true}).isVisible());
+  const transfer = name => page.locator(".settings-nav").getByRole("button", {name, exact:true});
+  await transfer("Import").click();
+  await transfer("Export").click();
+  assert.deepEqual(await page.evaluate(() => window.actions.filter(a => a.type === "paletteCommand").map(a => a.command)),
+    ["octoaiInfinite.importAccountSettings", "octoaiInfinite.exportAccountSettings"]);
+  await post({type:"dialog",id:"transfer",request:{kind:"export",items:[{section:"Accounts",label:"Personal",custom:true}]}});
+  const dialog = page.locator(".transfer-dialog");
+  await dialog.waitFor();
+  for (const option of await dialog.getByRole("radio").all()) {
+    await option.check();
+    assert.ok(await dialog.getByText(/access tokens and API keys/i).isVisible());
+  }
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({state:"detached"});
+  await update([first], {trusted:false});
+  assert.ok(await transfer("Import").isDisabled());
+  assert.ok(await transfer("Export").isDisabled());
+  await update([first, {...other,enabled:false}]);
+  await page.locator("#settings-nav-accounts").click();
+  const connections = page.locator("#settings-panel-accounts");
+  await connections.waitFor();
+  await connections.locator(".provider-checks summary").click();
+  assert.equal(await connections.getByRole("button", {name:"Refresh readiness"}).count(), 0);
+  const refreshes = () => page.evaluate(() => window.actions.filter(a => a.type === "refreshReadiness").length);
+  const previous = await refreshes();
+  await connections.getByRole("button", {name:"Refresh accounts"}).click();
+  assert.equal(await refreshes(), previous + 1);
   await page.locator("#settings-nav-switching").click();
   assert.equal(await models.locator(".agent-profile-card").count(), 1);
   assert.doesNotMatch(await models.textContent(), /Claude|Provider order|preferred provider|Auto-switch/);
   await update([first,second]);
-  assert.match(await models.innerText(), /Auto-switch/);
+  assert.doesNotMatch(await models.textContent(), /Auto-switch|Rotation strategy/);
   assert.equal(await models.locator(".agent-profile-card").count(), 1);
   assert.doesNotMatch(await models.textContent(), /Claude|Provider order/);
   await update([first,second,other]);
   assert.equal(await models.locator(".agent-profile-card").count(), 2);
-  assert.equal(await models.locator(".agent-order").count(), 2);
+  assert.doesNotMatch(await models.textContent(), /Advanced|Retry interval|Provider order|Return to preferred provider/);
+  assert.doesNotMatch(await models.textContent(), /Auto-switch|Rotation strategy/);
+  assert.match(await models.innerText(), /Resume after reset/);
+  // Import can change settings while the sheet stays open. Keep only explicit local edits.
+  const resume = models.getByRole("checkbox", { name: "Resume after reset" });
+  await resume.uncheck();
+  await update([first,second,other]);
+  assert.equal(await resume.isChecked(), false, "preserve a pending edit on refresh");
+  await closeSettings();
+  await openSettings();
+  await page.locator("#settings-nav-switching").click();
+  assert.equal(await resume.isChecked(), true);
+  await update([first,second,other], { limitPolicy: { ...base.limitPolicy, resume_with_earliest:false } });
+  assert.equal(await resume.isChecked(), false, "show imported auto-resume");
   await page.locator("#settings-nav-general").click();
   assert.equal(await general.locator("select").first().locator("option").count(), 2);
   await closeSettings();
@@ -126,6 +174,29 @@ try {
   await switcher.click();
   assert.match(await menu.innerText(), /Auto/);
   assert.equal(await menu.locator(".rotation-preview span").first().innerText(), "Work");
+  const forecastLabels = () => menu.locator(".rotation-preview small").allInnerTexts();
+  assert.deepEqual(await forecastLabels(), ["Current account", "Next"]);
+  await update([first,second,account("Team", 30)]);
+  assert.deepEqual(await forecastLabels(), ["Current account", "Next", "Next"]);
+  assert.deepEqual(await menu.locator(".rotation-preview span").allInnerTexts(), ["Work", "Team", "Personal"]);
+  await update([first,second]);
+  const rotate = menu.getByRole("menuitemcheckbox", { name:/Auto-switch accounts/ });
+  const strategies = menu.locator('.rotation-option[role="menuitemradio"]');
+  assert.equal(await rotate.getAttribute("aria-checked"), "true");
+  assert.equal(await strategies.count(), 2);
+  await menu.getByRole("menuitemradio", { name:/In order/ }).click();
+  await rotate.click();
+  assert.equal(await rotate.getAttribute("aria-checked"), "false");
+  assert.equal(await strategies.count(), 0);
+  await page.keyboard.press("Escape");
+  await menu.waitFor({state:"detached"});
+  await openSettings();
+  await page.locator("#settings-nav-switching").click();
+  await models.getByRole("checkbox", { name:"Resume after reset" }).uncheck();
+  await page.getByRole("button", { name:"Save changes" }).click();
+  await general.waitFor({state:"detached"});
+  await switcher.click();
+  assert.equal(await rotate.getAttribute("aria-checked"), "false");
   await menu.locator(".account-option").filter({hasText:"Personal"}).click();
   await update([second]);
   assert.equal(await switcher.innerText(), "Choose connection");
@@ -136,9 +207,49 @@ try {
   await menu.locator(".account-option").filter({hasText:"Work"}).click();
   await page.locator(".composer textarea").first().press("Enter");
   const submit = await page.evaluate(() => window.actions.find(a => a.type === "submit"));
+  assert.equal(submit.rotateAccounts, false);
+  assert.equal(submit.rotationStrategy, "in_order");
   assert.equal(submit.agent, "codex");
   assert.equal(submit.pinnedAccountId, "Work");
   assert.equal(submit.model, "gpt-test");
+  const completed = {
+    id:"finished", title:"Finished task", status:"review", active_agent:"codex",
+    pinned_account_id:first.id, provider_account_id:first.id, permission:"read_only",
+    rotate_accounts:true, execution_backend:"host", task_budget:{mode:"unlimited"},
+  };
+  const limitedFirst = {...first, availability:"limited", reset_at:reset};
+  const openChat = (accounts, changes = {}) => update(accounts, {
+    selectedThreadId:completed.id, threads:[{...completed, ...changes}], queueAvailable:true,
+  });
+  const draft = page.locator(".composer textarea").first();
+  await openChat([limitedFirst,second]);
+  await switcher.click();
+  assert.equal(await rotate.getAttribute("aria-checked"), "true", "existing chat owns its switch");
+  await rotate.click();
+  const rotation = await page.evaluate(() => window.actions.filter(a => a.type === "setAccountRotation"));
+  assert.equal(rotation.length, 1);
+  assert.equal(rotation[0].threadId, completed.id);
+  assert.equal(rotation[0].enabled, false);
+  await page.keyboard.press("Escape");
+  await menu.waitFor({state:"detached"});
+  await draft.fill("Next instruction");
+  await page.getByRole("button", {name:"New chat with context"}).click();
+  assert.deepEqual(await page.evaluate(() => window.actions.find(a => a.type === "newSessionWithContext")),
+    { type:"newSessionWithContext", threadId:completed.id, draft:"Next instruction" });
+  assert.equal(await draft.inputValue(), "Next instruction");
+  await openChat([limitedFirst], {rotate_accounts:false});
+  assert.match(await page.locator(".context-actions").innerText(), /wait for a reset/);
+  assert.ok(await page.locator(".send-btn").isEnabled());
+  await openChat([limitedFirst,second], {task_budget:{mode:"weekly_percent",limit_percent:10}});
+  assert.ok(await page.locator(".send-btn").isDisabled());
+  await openChat([limitedFirst,second]);
+  await draft.press("Enter");
+  const followUps = await page.evaluate(() => window.actions.filter(a => a.type === "submit" && a.threadId));
+  assert.equal(followUps.length, 1);
+  assert.equal(followUps[0].threadId, completed.id);
+  assert.equal(followUps[0].delivery, "now");
+  assert.equal(followUps[0].pinnedAccountId, undefined);
+  assert.equal(followUps[0].message, "Next instruction");
   assert.deepEqual(errors, []);
   console.log("Passed: loading, empty, single and mixed providers, support link, limited accounts, forecast, stale pin and explicit replacement.");
 } catch (error) {

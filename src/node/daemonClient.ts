@@ -407,6 +407,14 @@ export class DaemonClient extends EventEmitter implements DaemonApi {
     expectUnit(await this.requestRaw(variant("delete_agent_thread", { id, force })));
   }
 
+  async deleteChatBranch(head: string, ids: string[], force: boolean) {
+    expectUnit(await this.requestRaw(variant("delete_chat_branch", { head, ids, force })));
+  }
+
+  async chatContext(id: string) {
+    return responsePayload<string>(await this.requestRaw(variant("chat_context", { id })), "chat_context");
+  }
+
   async assignThreadRepos(threadId: string, repoIds: string[]) {
     return responsePayload(
       await this.requestRaw(variant("assign_thread_repos", { thread_id: threadId, repo_ids: repoIds })),

@@ -564,16 +564,6 @@ export class DaemonManager implements vscode.Disposable {
   }
 
   private resolveBinary(): string {
-    const configured = preferences()
-      .get<string>("daemonPath", "")
-      .trim();
-    if (configured) {
-      if (!fs.existsSync(configured)) {
-        throw new Error(t("Configured Infinite AI Workflow daemon does not exist: {0}", configured));
-      }
-      return configured;
-    }
-
     const target = currentTarget();
     const bundled = path.join(this.context.extensionPath, "bin", target, binaryName());
     if (fs.existsSync(bundled)) return bundled;
@@ -583,7 +573,7 @@ export class DaemonManager implements vscode.Disposable {
     }
 
     throw new Error(
-      `No bundled am-daemon binary found for ${target}. Run npm run build:daemon -- --target=${target} && npm run copy-daemon -- --target=${target}, or set octoaiInfinite.daemonPath.`
+      `No bundled am-daemon binary found for ${target}. Run npm run build:daemon -- --target=${target} && npm run copy-daemon -- --target=${target}.`
     );
   }
 

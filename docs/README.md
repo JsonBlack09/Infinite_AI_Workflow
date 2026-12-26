@@ -24,8 +24,8 @@ Provider limits and charges still apply.
 Open **Settings → Connections
 → Add connection**. **Connections** combines the account list and saved models.
 Chat and model settings show enabled connections only. Star a model to
-list it first. Choose a rotation strategy under **Models & limits** and
-open the account menu for the estimated next account. Expand **At limit**
+list it first. Open the account menu in the chat to choose a rotation
+strategy and see the estimated next account. Expand **At limit**
 to see quota percentages and reset times. You can select an account again
 once its limit resets.
 
@@ -62,9 +62,9 @@ limit, the extension automatically moves the task to the next available account.
   a summary of the task. Earlier conversations remain in history.
 - **Choose how accounts rotate.** Follow your account order or prefer the
   available account with the highest percentage of weekly quota left.
-- **Wait for recovery and resume automatically.** If no fallback agent is
-  ready, Infinite AI Workflow can wait for the provider's reset, resume the task when it is
-  available again, and switch back to the original provider when configured.
+- **Wait for recovery and resume automatically.** If no eligible account is
+  ready, the task can wait for the earliest known reset. If the reset time
+  is unknown, the extension retries every 10 minutes.
 - Review earlier parts of the conversation in the sidebar. Your draft,
   queued requests and working files stay with the task.
 
@@ -238,9 +238,10 @@ Once the agent has started, selecting another folder opens a separate chat.
 The original tab keeps its working directory, task and draft. Selecting a
 subfolder keeps the agent in that directory.
 
-Use a regular folder on its own. For Git checkouts with a commit, you can
-choose **Select multiple** to use separate worktrees and review diffs. With a single local
-repository and write access, the agent edits your current checkout directly.
+New chats use one working folder. Pin frequently used folders in the picker.
+In VS Code, the folder containing the active file is preferred when available.
+Existing chats with multiple repositories keep their worktrees.
+With one local repository and write access, the agent edits your checkout directly.
 **Uncommitted changes** includes edits that were already in that checkout.
 For sessions using managed worktrees, review **Task changes** and apply them
 back to the visible repository when you are ready.
@@ -364,6 +365,26 @@ changed files, public answers to clarification forms and check results.
 The extension builds this summary locally without an extra model call.
 Older details can fall outside the summary. Raw terminal logs and fields
 marked secret on question forms are excluded.
+
+### When the last reply used up the quota
+
+Starting in 0.9.24, send the next request in the finished agent chat.
+With auto-switch enabled, the next available account continues in the same
+tab. If none is eligible, the request waits for a reset. With auto-switch off,
+the request waits for the current account. **Waiting for quota** shows the
+pending message in the transcript. You can also select a different
+account before sending. A weekly percentage budget still prevents rotation.
+
+Choose **New chat with context** above the composer to open a separate tab.
+Review the summary, draft text, working folder, permissions and destination
+account. Add attachments again if needed. The summary can include code.
+It reaches the model only when you send it. The separate chat starts with
+its own queue and does not inherit managed worktrees.
+
+In the sidebar, **⋯ → Delete** on the current chat shows the number of parts.
+**Delete all parts** removes the entire chain, including folded history and
+managed worktrees. Save any changes you need first. Deleting an earlier
+part removes only that part.
 
 ### Multiple subscription accounts
 
@@ -517,20 +538,20 @@ sending the first request.
 
 ### Transfer accounts and settings
 
-Open **☰** beside **Autopilot** or use the Command Palette in a trusted
-workspace. Choose **Export Accounts and Settings…**. In the dialog, select
-individual accounts, provider and model defaults, switching rules and saved
+In a trusted workspace, choose **☰ → Open Settings → Export**. In the dialog, select
+individual accounts, provider and model defaults, the resume setting and saved
 Autopilot profiles. Choose a password-protected `.octoai`
 file or readable JSON. Account labels may contain email addresses. Autopilot
 profiles include saved prompts. Keep the password separately.
 
-**Import Accounts and Settings…** previews new accounts and changes to
+**☰ → Open Settings → Import** previews new accounts and changes to
 user settings. Existing accounts keep their order and preferences. New
 accounts retain their relative order, provider, sign-in method, enabled
 state and reset credit preference. New Autopilot profiles start disabled
 in the current workspace. JSON exports from 0.9.1 still work. Sign in
-through **Manage Accounts** on the destination device. Credentials and
-chats are excluded.
+through **Settings → Connections** on the destination device. Chats, access
+tokens and API keys are excluded. Both transfer commands also remain available
+in the Command Palette.
 
 ### Export a chat
 
@@ -673,8 +694,8 @@ scripts/             Build, packaging, and daemon lifecycle helpers
 ## Configuration
 
 Open **☰ → Open Settings** next to Autopilot. The dialog contains General,
-Connections, and Models & limits. The Command Palette opens the same
-dialog.
+Connections, and Models & limits. **Export** and **Import** appear below
+these sections. The Command Palette opens the same dialog.
 
 English is the default. Click the globe beside the composer to open the
 list of 36 language options, or go to **Settings → General → Interface language**.
@@ -687,9 +708,14 @@ always use the editor’s language.
   `octoaiInfinite.codex.model` / `.reasoning` for provider-specific run and switch
   profiles. The older shared defaults remain compatible with existing installs.
 - `octoaiInfinite.defaultPermission` for the default permission level.
-- `octoaiInfinite.autoSwitchOnLimit`, `switchBackOnRecovery`, and fallback priority
-  for provider fallback behavior.
-- `octoaiInfinite.daemonPath` to use a custom daemon binary during development.
+
+**Automatic switching and recovery**
+
+- Use **Auto-switch accounts** in the chat’s account menu. Each chat saves
+  its own switch and strategy. New chats start with **Balance limits** enabled.
+  A recovered account does not interrupt work on the current account.
+- `octoaiInfinite.autoResumeOnLimitReset` enables resuming after a reset.
+- The bundled service starts automatically.
 
 ## Troubleshooting
 
@@ -704,7 +730,7 @@ always use the editor’s language.
 | Queue appears stuck | Check for a pending approval, question, paused queue or open queue editor. Verify delivery before resending an external action. |
 
 - If the extension cannot find a daemon, run the target-specific build and copy
-  commands above, or set `octoaiInfinite.daemonPath`.
+  commands above.
 - If an agent is unavailable, install its CLI and authenticate it in the same
   environment used by VS Code.
 - Repository and local CLI features require a trusted workspace; Restricted Mode

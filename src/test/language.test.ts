@@ -151,11 +151,20 @@ test("literal translation calls have a catalog entry", () => {
   }
 });
 
+test("retired rotation and service settings are absent from VS Code", () => {
+  const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+  for (const setting of ["daemonPath", "autoSwitchOnLimit", "switchBackOnRecovery", "fallbackPriority", "unknownLimitRetrySeconds"]) {
+    const key = "octoaiInfinite." + setting;
+    assert.equal(key in manifest.contributes.configuration.properties, false);
+    assert.ok(!manifest.capabilities.untrustedWorkspaces.restrictedConfigurations.includes(key));
+  }
+});
+
 test("existing preferences still apply until a new explicit setting takes precedence", async () => {
   const mod = await bundle("src/node/preferences.ts", `
     const calls = { multiagent: {
       "codex.model": { globalValue: "existing" }, defaultModel: { globalValue: "shared" },
-      resumeWithEarliestAgent: { globalValue: false }, daemonPath: { workspaceValue: "ignore" }
+      resumeWithEarliestAgent: { globalValue: false }
     }, octoaiInfinite: { language: {globalValue:"auto"} } };
     module.exports = { calls, env: {language:"ru-RU"}, workspace: {getConfiguration: ns => ({
       inspect: key => calls[ns][key],
@@ -167,7 +176,6 @@ test("existing preferences still apply until a new explicit setting takes preced
   assert.equal(config.get("codex.model", ""), "existing");
   assert.equal(config.get("claude.model", ""), "shared");
   assert.equal(config.get("autoResumeOnLimitReset", true), false);
-  assert.equal(config.get("daemonPath", ""), "");
   assert.equal(mod.configuredLanguage(), "ru");
   await config.update("language", "en", 1);
   assert.equal(mod.configuredLanguage(), "en");
