@@ -1,7 +1,5 @@
 # Account groups
 
-**Local VS Code build with Settings → Groups.** In the 0.9.24 marketplace release use the [agent menu](rotation.md).
-
 An account group determines who can run a task. A chat folder organizes conversations. You can assign a group to a folder. See [two groups with 6 and 10 accounts](sharing.md) for a complete example.
 
 ## Create and select a group
@@ -36,20 +34,20 @@ In a new chat, **Auto** can choose across eligible providers. A model selection 
 
 ![Sample quota forecast in 0.9.31 with four tasks on two accounts](../../product/vscode-account-tasks-0931.png)
 
-In local build 0.9.31, **2/6** means two of the six group members are available. The **2** beside the purple people icon means both are busy. In the table, E shows **▶ 3** and F shows **▶ 1** for a total of four tasks.
+**2/6** means two of the six group members are available. The **2** beside the purple people icon means both are busy. In the table, E shows **▶ 3** and F shows **▶ 1** for a total of four tasks.
 
 - **Available** counts connected group members eligible for rotation with no current limit, including busy members. Accounts borrowed from other groups are excluded.
-- The **people icon** counts each busy account once. In builds 0.9.27–0.9.30, the group row used ▶ for this count.
+- The **people icon** counts each busy account once.
 - A **blue ▶** shows the task count for one account, including tasks awaiting approval. The icon and count disappear when the account is idle.
-- **Free** counts available members with no active task. Earlier builds used this number in the menu fraction.
+- **Free** counts available members with no active task.
 
 Long names end in an ellipsis. Hover over the group to see its full name, quotas, reset times and active chats. When everyone is busy, [advanced settings](#advanced-settings) determine when the next task can start.
 
 ## Sorting and moving accounts
 
-Starting with local VS Code build 0.9.29, open the account picker and **hover over the group name**. Clicking the name selects the group for the chat. With the keyboard, focus the group and press **Tab** to reach the column headers.
+Open the account picker and **hover over the group name**. Clicking the name selects the group for the chat. With the keyboard, focus the group and press **Tab** to reach the column headers.
 
-In local build 0.9.32 the table opens to the right of the group list, or to the left in a right-to-left layout. Narrow panels keep the table above or below the menu, as in 0.9.30–0.9.31. Move between names to compare groups. To sort or move an account, move directly to the table. You can cross other group names on the way.
+The table opens to the right of the group list, or to the left in a right-to-left layout. Narrow panels keep the table above or below the menu. Move between names to compare groups. To sort or move an account, move directly to the table. You can cross other group names on the way.
 
 ![Sample quota forecast in 0.9.32 with the account table to the right of the group list](../../product/vscode-group-side-0932.png)
 

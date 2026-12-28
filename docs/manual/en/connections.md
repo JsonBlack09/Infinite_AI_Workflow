@@ -32,7 +32,7 @@ A list of IDs confirms catalog access. Send a short chat message to check infere
 
 ## Installed agents
 
-For Codex or Claude Code, install the corresponding program. Select **Installed agent → Sign in**, complete login and verify the account status. In the local VS Code build, **Copy sign-in link** beside Codex sign-in lets you choose a browser on the same machine. Leave the editor open. Copying again returns the same link until completion, cancellation or expiry. Keep this link private.
+For Codex or Claude Code, install the corresponding program. Select **Installed agent → Sign in**, complete login and verify the account status. In VS Code, **Copy sign-in link** beside Codex sign-in lets you choose a browser on the same machine. Leave the editor open. Copying again returns the same link until completion, cancellation or expiry. Keep this link private.
 
 ACP connects chat to an agent program. Sign in through the editor terminal. Google Antigravity uses `agy acp --login`, Mistral Vibe uses `vibe` and Kimi Code uses `kimi login`. The [executables for chat](reference.md) can differ from login commands. Restart the editor after PATH changes. The agent program controls its tools and permissions.
 

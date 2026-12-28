@@ -6,6 +6,18 @@ Search **Session Manager** by title or request. **Active** shows working and wai
 
 **Local** shows installed agents' tasks and local server chats. **Cloud** shows external APIs, VS Code models and available Claude Code history. Switching lists doesn't upload project files. With a compatible Claude Code extension, refresh its cloud history for read-only access. It stays in memory until the window closes.
 
+## Reuse a prompt
+
+Click in the message box of an agent or model chat.
+
+1. Press **↑** to recall your last sent prompt. Press it again to go further back.
+2. Press **↓** to move forward. One more press after the newest prompt restores your draft and cursor position.
+3. To send a prompt again, edit it if needed and press **Enter**. The arrows never send a message. The original stays in the conversation.
+
+In a multiline message, **↑** recalls a prompt on the first line and **↓** moves forward on the last line. This includes lines that wrap to fit the window. Elsewhere the arrows move the cursor.
+
+Each chat has its own history. Saved prompts remain available after a restart, including those from earlier parts of the same task. Recall brings back the text only. Attach any files you need again. Unsent drafts live in memory while the tab is open.
+
 ## Revisit a previous part
 
 ![Example showing part four above three earlier chats](../../../media/marketplace-chat-tree.png)
@@ -16,14 +28,13 @@ In long replies click the pinned request at the top to read it in full. The arro
 
 ## New chat with context
 
-- In release 0.9.24 use the button above the composer.
-- In the local VS Code build select **⋯ → New chat with context** on the desired row. You can pick an earlier part without opening it.
+Select **⋯ → New chat with context** on the desired row. You can pick an earlier part without opening it.
 
-![Chat row menu in the local VS Code build](../../product/vscode-chat-context.png)
+![Chat row menu in VS Code](../../product/vscode-chat-context.png)
 
 Review the conversation context in the new tab and the copy of the draft text from an open chat. Remove unwanted details, check folder, permissions and account, and add attachments again. The model receives the text when you send it. The separate chat starts without the original queue and worktrees. Copy important drafts before reloading the window.
 
-In local version 0.9.26 the draft preserves speakers and message order. If you see “the second option”, check that the preceding answer includes the list of options. For a long discussion review the [summary and recent exchanges](rotation.md#how-conversation-memory-works).
+The draft preserves speakers and message order. If you see “the second option”, check that the preceding answer includes the list of options. For a long discussion review the [summary and recent exchanges](rotation.md#how-conversation-memory-works).
 
 ## Delete a part or a chain
 

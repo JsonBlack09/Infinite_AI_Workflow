@@ -2,24 +2,21 @@
 
 When an account reaches its limit, the extension automatically chooses the next available account from the same or another provider and continues the same task in the same tab. This requires rotation to be enabled and an eligible destination.
 
-## Enable it in release 0.9.24
+## Enable automatic switching
 
-1. Add at least two accounts under **Settings → Connections**. Check sign-in, availability and order. Enable **Automatic rotation** separately on API profiles. Saving a text connection alone doesn't add it to rotation.
-2. In the chat's agent menu, enable **Auto-switch accounts**. Choose **Auto** to apply the strategy from the first message or pick a starting account manually.
-3. Check the [budget](usage.md). A token target permits switching. A weekly percentage budget pins the task to one account.
-
-If you see **Groups**, use the [Rotation tab](groups.md) and pick a group in chat.
-
-![Example forecast in the 0.9.24 release menu with In order selected](../../product/connections/vscode-rotation.png)
+1. Open **Settings → Connections**. Sign in to at least two eligible accounts. For API profiles enable **Automatic rotation** and grant the tools needed for the task.
+2. Open **Settings → Groups** and [add the accounts to a group](groups.md). Under **Rotation**, choose a strategy and decide what happens at the limit. Save the group.
+3. In the account picker, click the group name to use its members first. Use the icon beside the name to change the strategy. **Off** disables switching.
+4. Check the [budget](usage.md). A token target permits switching. A weekly percentage budget pins the task to one account.
 
 ## Compare strategies
 
-The first account is at its limit. The second has 40% weekly quota left and the third has 75%. Both are available and support the task.
+The first account is at its limit. The second has 40% weekly quota left and the third has 75%. Both are idle and support the task.
 
-| Release strategy | Next account |
+| Strategy | Next account |
 | --- | --- |
 | **In order** | The second account. Selection wraps at the end of the list |
-| **Balance limits** | The third account. This is the default for new chats. Ties follow list order |
+| **Most weekly quota left** | The third account. This is the default for new chats. Ties follow list order |
 
 Accounts without weekly readings rank behind measured ones. With no readings, list order applies. Follow-ups and strategy changes keep the current account. Select **Auto** again to choose afresh. With switching disabled, **Auto** starts with the first available account and stays there.
 
@@ -33,13 +30,13 @@ Expand **At limit** for reset times. If quota is available, check [tool access](
 
 If work never started, the full request can be retried. When resuming work you authorized, the agent is asked to check the outcome of an interrupted action before retrying it. The working folder and saved edits stay in place. Queued work waits for the current task.
 
-Release 0.9.24 resumes a compatible session if possible. For a fresh conversation it builds a bounded summary locally without another model call. It may include the goal, recent instructions, decisions, question answers, plan steps, filenames, code and check results. Older details may fall outside the summary. Raw terminal logs and fields marked secret are excluded.
+The next account can receive your recent messages, answers, decisions, file paths, code and check results. The service excludes raw terminal logs and form fields marked secret.
 
-**Before enabling rotation**, make sure every potential provider can receive that information. In local build 0.9.26 the recipient may get the entire conversation, including code and data pasted into ordinary messages. To review context yourself before sending, use [New chat with context](history.md).
+**Before enabling rotation**, make sure every potential provider can receive that information. The recipient may get the entire conversation, including code and data pasted into ordinary messages. To review context yourself before sending, use [New chat with context](history.md).
 
 ## How conversation memory works
 
-In local build 0.9.26 account changes preserve discussions before you assign any work. For example, the assistant suggests two grouping methods. You reply “the second one” and ask why. Both options, your reply and the question travel together. The assistant is asked to answer the question. Acting on a proposal requires your agreement.
+Account changes preserve discussions before you assign any work. For example, the assistant suggests two grouping methods. You reply “the second one” and ask why. Both options, your reply and the question travel together. The assistant is asked to answer the question. Acting on a proposal requires your agreement.
 
 - **Recent exchanges.** The extension reads public messages in order along the selected branch, including assistant replies and public answers to forms. A short conversation travels in full. An earlier pause may appear in its original place before a later request to resume.
 - **Earlier discussion.** After a reply in a long conversation the same connection can summarize alternatives, reasons, decisions and corrections. This separate background request consumes tokens. The extension stores the summary and its last covered message locally. The next update uses that summary and subsequent exchanges.

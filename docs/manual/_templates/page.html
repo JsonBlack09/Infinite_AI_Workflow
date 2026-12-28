@@ -1,36 +1,6 @@
-{% extends "!page.html" %}
-{% set english = pagename.startswith("en/") %}
-{% if english %}
-  {% set language = "en" %}
-  {% set master_doc = "en/index" %}
-{% endif %}
-{% block content %}
-  {% set peer = pagename[3:] if english else "en/" + pagename %}
-  {% if hasdoc(peer) %}
-    <nav class="edition" aria-label="Language">
-      <a href="{{ pathto(master_doc) }}">{{ "Guide" if english else "Руководство" }} · {{ release }}</a>
-      <a href="{{ pathto(peer) }}" hreflang="{{ 'ru' if english else 'en' }}">{{ 'Русский' if english else 'English' }}</a>
-    </nav>
-  {% endif %}
-  <div lang="{{ 'en' if english else 'ru' }}"{% if pagename in ('index', 'en/index') %} class="guide-home"{% endif %}>
-    {{ super() }}
+{% extends "layout.html" %}
+{% block body %}
+  <div lang="{{ language }}" dir="{{ 'rtl' if rtl else 'ltr' }}">
+    {{ body }}
   </div>
-{% endblock %}
-{% block footer %}
-  {% set chapter = pagename[3:] if english else pagename %}
-  {% set paired = hasdoc(chapter) and hasdoc("en/" + chapter) %}
-  {% set target = chapter if paired else "index" %}
-  <nav class="guide-languages" aria-label="{{ 'Language' if english else 'Язык' }}">
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-      <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
-    </svg>
-    {% for code, name, prefix in [('ru', 'Русский', ''), ('en', 'English', 'en/')] %}
-      {% if paired and pagename == prefix + target %}
-        <span lang="{{ code }}" aria-current="page">{{ name }}</span>
-      {% else %}
-        <a lang="{{ code }}" hreflang="{{ code }}" href="{{ pathto(prefix + target) }}">{{ name }}</a>
-      {% endif %}
-    {% endfor %}
-  </nav>
-  {{ super() }}
 {% endblock %}

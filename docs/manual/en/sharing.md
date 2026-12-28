@@ -1,6 +1,6 @@
 # Two groups with 6 and 10 accounts
 
-**Local VS Code build.** Two groups can help each other without an extra permission step. With **Advanced settings** off, sharing is already allowed.
+Two groups can help each other without an extra permission step. With **Advanced settings** off, sharing is already allowed.
 
 ## Set up mutual access
 

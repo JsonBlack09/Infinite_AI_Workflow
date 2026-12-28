@@ -26,7 +26,11 @@ Starting at 35% used, an extra 5% means pausing around 40% used. Other chats on 
 
 ## Read the statistics
 
-Choose **⋯ → Statistics** and pick one chat or **Entire chat chain**. Inspect input and output tokens, agent time, messages, tool calls and changed files where available. Enable **Show tokens in the chat list**. Collapse the chain for the total or expand it to compare parts.
+Open **☰ → Open Settings → General**. Turn on **Show tokens in the chat list** below the language selector. This applies to every chat across workspaces in the same VS Code profile. After an upgrade, the first workspace you open with a saved preference supplies the initial value.
+
+Right-click a chat name and choose **Statistics**.
+
+For details, pick one chat or **Entire chat chain**. Inspect input and output tokens, agent time, messages, tool calls and changed files where available. Collapse the chain for the total or expand it to compare parts.
 
 - **—** means no report, **≥** a partial total and **≈** approximate time.
 - Input already includes cached tokens. Output includes reasoning tokens. Avoid adding subtotals twice.

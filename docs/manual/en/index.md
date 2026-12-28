@@ -9,26 +9,19 @@
 - [Quotas and statistics](usage.md) Compare the forecast, task budget and token reports.
 - [When a task stops](troubleshooting.md) Find the cause by message, HTTP status or chat state.
 
-Use the language switcher at the bottom of the page to open the same chapter in the other language.
+Use the language menu at the top to open the same chapter in another language. Type a language name or code to filter the list.
 
-## Which instructions apply?
+## Quick links
 
-Open **☰ → Open Settings**. Both the release and the December 27, 2026 local VS Code build display 0.9.24. Check the controls you see.
-
-Since local build 0.9.28, VS Code underlines the current section. Press **Tab** to focus the next tab and **Enter** to open it.
-
-| In your editor | Read |
+| Goal | Chapter |
 | --- | --- |
-| Strategy in the agent menu, no Groups section | [Automatic switching in release 0.9.24](rotation.md) |
-| Groups section, export and import in the header | [Account groups in the local build](groups.md) |
-| Local VS Code builds 0.9.26–0.9.33 | [Conversation memory and token use](rotation.md#how-conversation-memory-works) |
-| Local builds 0.9.27–0.9.33 | [Group counts](groups.md#reading-the-group-counts) and [submitted answers](questions.md#answers-in-chat) |
-| Local builds 0.9.29–0.9.33 | [Sorting and moving accounts](groups.md#sorting-and-moving-accounts) |
-| Folders only in the chat list | [Organizing conversations](history.md) |
+| Set the order and share accounts | [Account groups](groups.md) |
+| Check what the next agent receives | [Conversation memory](rotation.md) |
+| Answer, minimize or stop a request | [Questions and approvals](questions.md) |
+| Recall a prompt with ↑ and ↓ | [Chat history](history.md) |
+| Move preferences to another computer | [Export and import](transfer.md) |
 
-See the [reference](reference.md) for editor commands, defaults and agent executables. The [API catalog](../catalog.md) lists endpoints and protocols.
-
-[Русское руководство](../index.md) · [GitHub project](https://github.com/JsonBlack09/Infinite_AI_Workflow) · [Support the author](https://web.tribute.tg/d/Xmp)
+[Commands and settings](reference.md) · [API catalog](catalog.md) · [GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow) · [Support the author](https://web.tribute.tg/d/Xmp)
 
 ```{toctree}
 :hidden:
@@ -71,4 +64,5 @@ history
 transfer
 troubleshooting
 reference
+catalog
 ```

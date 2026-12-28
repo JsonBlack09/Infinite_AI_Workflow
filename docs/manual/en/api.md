@@ -1,6 +1,6 @@
 # Custom API and permissions
 
-Open **Settings → Connections → Add connection → Custom API**. For a known service, use **Cloud provider** and check the [catalog](../catalog.md). Verify the operator and domain before entering a key. The provider may charge for requests.
+Open **Settings → Connections → Add connection → Custom API**. For a known service, use **Cloud provider** and check the [catalog](catalog.md). Verify the operator and domain before entering a key. The provider may charge for requests.
 
 ## Fill in the connection
 
@@ -9,7 +9,7 @@ Open **Settings → Connections → Add connection → Custom API**. For a known
 3. Enter the model ID or choose **Load provider models**. Put the key in the API key field. Keep credentials and query parameters out of the URL. Remote servers require HTTPS. Localhost can use HTTP without a key.
 4. Save the connection and send a short message without private data. The first request checks model access. If model discovery fails, try the exact model ID manually.
 
-In local build 0.9.26, enabling rotation or agent permissions reveals **Context window in tokens (optional)**. Use the full window documented by the model provider, from 1,024 to 10,000,000 tokens. Leave it blank if unknown. This setting helps the service [size conversation history](rotation.md#how-conversation-memory-works).
+Enabling rotation or agent permissions reveals **Context window in tokens (optional)**. Use the full window documented by the model provider, from 1,024 to 10,000,000 tokens. Leave it blank if unknown. This setting helps the service [size conversation history](rotation.md#how-conversation-memory-works).
 
 | Format | Base | Resulting path |
 | --- | --- | --- |

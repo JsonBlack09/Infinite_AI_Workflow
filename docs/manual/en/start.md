@@ -11,7 +11,7 @@
 
 In an IDE version 2026.1 or later, open **Settings → Plugins → Marketplace**, find [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow) and choose **Install**. For manual installation from 2024.3, download the JetBrains plugin ZIP for your platform. Select the intact archive in **Settings → Plugins → ⚙ → Install Plugin from Disk…**.
 
-Restart if prompted. Open a trusted local project and choose **View → Tool Windows → Infinite AI Workflow → New session**. Use the tool window actions for settings and license management. Instructions marked “local VS Code build” apply to a different interface.
+Restart if prompted. Open a trusted local project and choose **View → Tool Windows → Infinite AI Workflow → New session**. Use the tool window actions for settings and license management.
 
 ## Before you send
 
@@ -26,4 +26,4 @@ Confirm your use. In VS Code run **Infinite AI Workflow: License**. The choice i
 
 ## Upgrades
 
-Finish active work first. When upgrading from 0.7.x, disable the old extension, keep its data and restart all VS Code windows. Verify history and accounts before removing the old installation. [Settings export](transfer.md) excludes sign-in data. For the two 0.9.24 builds, check the [location of controls](index.md).
+Finish active work first. When upgrading from 0.7.x, disable the old extension, keep its data and restart all VS Code windows. Verify history and accounts before removing the old installation. [Settings export](transfer.md) excludes sign-in data.

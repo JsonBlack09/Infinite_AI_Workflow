@@ -1,0 +1,22 @@
+<div class="guide-bar">
+  <ul class="wy-breadcrumbs">
+    <li><a href="{{ pathto(master_doc) or '#' }}" class="icon icon-home" aria-label="{{ labels['Guide']|e }}"></a></li>
+    <li dir="auto" class="breadcrumb-item active">{{ title }}</li>
+  </ul>
+  <details class="guide-language">
+    <summary aria-label="{{ labels['Language']|e }} · {{ languages[language]|e }}">
+      <i class="fa fa-globe" aria-hidden="true"></i> <bdi>{{ languages[language]|e }}</bdi> <i class="fa fa-caret-down" aria-hidden="true"></i>
+    </summary>
+    <div class="language-box">
+      <input type="search" dir="auto" autocomplete="off" placeholder="{{ labels['Find a language']|e }}" aria-label="{{ labels['Find a language']|e }}">
+      <nav aria-label="{{ labels['Language']|e }}">
+        {% for code, name in languages.items() %}
+          <a lang="{{ code }}" hreflang="{{ code }}" href="{{ pathto(chapter_path(code, chapter)) or '#' }}"{% if code == language %} aria-current="page"{% endif %}><bdi>{{ name|e }}</bdi><small>{{ code|upper }}</small></a>
+        {% endfor %}
+      </nav>
+      <p hidden>{{ labels['No results']|e }}</p>
+    </div>
+  </details>
+</div>
+<hr>
+{% if language not in ('en','ru') %}<p dir="auto" class="machine">{{ labels['Machine translation']|e }}</p>{% endif %}

@@ -6,7 +6,7 @@ Open the current part of the chat. Check its state, account and last completed a
 
 | Symptom | Check and next step |
 | --- | --- |
-| No **Groups** section | Release 0.9.24 uses the agent menu. [Identify the build](index.md) |
+| No **Groups** section | Check your version and [update the extension](start.md) |
 | Commands missing or service fails to start | Check the active profile, trusted folder, VSIX platform and startup log. Save work before restarting all windows |
 | Model missing | Check connection status, sign-in and model access in this profile. For a local server check [port and discovery](connections.md) |
 | Sign-in requires a local window | With SSH, WSL or containers, use a local VS Code window for browser login |
@@ -29,6 +29,6 @@ Check the [queue](queue.md), open edits, [questions](questions.md), permissions,
 
 ## Report a problem
 
-In a [bug report](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=bug_report.yml), include OS and architecture, IDE and extension versions, installation method, connection type, steps, expected and actual results. For 0.9.24 include whether **Groups** is present. Attach a sanitized log excerpt without account details, code, sign-in URLs or keys.
+In a [bug report](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=bug_report.yml), include OS and architecture, IDE and extension versions, installation method, connection type, steps, expected and actual results. Attach a sanitized log excerpt without account details, code, sign-in URLs or keys.
 
 [Report a vulnerability privately](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/.github/SECURITY.md) · [Discussions](https://github.com/JsonBlack09/Infinite_AI_Workflow/discussions) · [Support the author via Tribute](https://web.tribute.tg/d/Xmp). Donations are optional and do not provide an organization license.

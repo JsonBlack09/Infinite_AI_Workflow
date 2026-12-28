@@ -24,7 +24,7 @@ While the agent writes an export, turn on Queue. Send “Test CSV fields contain
 
 The next task waits for the current one to finish. Check open questions, permissions, automatic continuation, budget and pauses. After an account switch the current task resumes first. Review **Recovered messages** after an upgrade before choosing **Start next**.
 
-**Local VS Code build.** If you change groups or select a different account during a run, an attempt to add a message to the old queue leaves it in the composer. Wait for the task to finish and send with the new choice, or switch back and queue the message.
+If you change groups or select a different account during a run, an attempt to add a message to the old queue leaves it in the composer. Wait for the task to finish and send with the new choice, or switch back and queue the message.
 
 | What you see | What is waiting |
 | --- | --- |

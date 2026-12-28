@@ -20,4 +20,4 @@ Type `/` in a Codex or Claude Code chat to find these actions. Replace the argum
 :end-before: "## Requirements"
 ```
 
-[API catalog](../catalog.md) · [Queue shortcuts](queue.md) · [Transfer preferences](transfer.md)
+[API catalog](catalog.md) · [Queue shortcuts](queue.md) · [Transfer preferences](transfer.md)
