@@ -5,6 +5,8 @@
 | JetBrains Marketplace | <https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow> |
 | VS Code Marketplace | <https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite> |
 | Сайт проекта | <https://jsonblack09.github.io/Infinite_AI_Workflow/> |
+| Руководство | <https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/> |
+| English guide | <https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/> |
 | Репозиторий GitHub | <https://github.com/JsonBlack09/Infinite_AI_Workflow> |
 | Скачать последний выпуск | <https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest> |
 | Поддержать автора через Tribute | <https://web.tribute.tg/d/Xmp> |
@@ -13,6 +15,8 @@
 
 ## Установка и документация
 
+- [Выпуск 0.9.24](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.24) · [Меню аккаунтов в этом выпуске](docs/ru/usage.md#меню-аккаунтов-в-опубликованной-версии-0924)
+- Локальная сборка VS Code · [Группы](docs/ru/usage.md#группы-аккаунтов-в-локальной-сборке-vs-code) · [Очередь](docs/ru/queue-mode.md) · [Вопросы](docs/ru/usage.md#вопросы-агента) · [Импорт и экспорт](docs/ru/usage.md#перенос-аккаунтов-и-настроек)
 - [Руководство на русском](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/docs/ru/README.md) · [На английском](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/docs/README.md)
 - [Установка и настройка в JetBrains](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/README.md) · [Версии плагина](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow/versions)
 - [Все выпуски на GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases) · [Журнал изменений](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/CHANGELOG.md)

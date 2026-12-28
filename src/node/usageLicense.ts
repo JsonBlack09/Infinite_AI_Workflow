@@ -15,16 +15,20 @@ export function needsLicense(message: {
   resume?: boolean;
   action?: QueueControl;
   decision?: string;
+  promptId?: string;
+  option?: string;
+  answers?: unknown;
 }): boolean {
   switch (message.type) {
     case "submit":
     case "sendModelChat":
     case "answerQuestions":
-    case "agentAnswer":
     case "applyThreadChanges":
     case "launchCloudHandoff":
     case "retryCollaborationAssignment":
       return true;
+    case "agentAnswer":
+      return !message.promptId || message.option !== undefined || message.answers !== undefined;
     case "resolveApproval":
       return message.decision === "allow" || message.decision === "allow_for_session";
     case "setAutopilot":

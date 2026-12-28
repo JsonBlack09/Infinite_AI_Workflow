@@ -237,6 +237,8 @@ export interface LocalModelPolicy {
 }
 
 export interface LimitPolicy {
+  ungrouped_strategy?: import("../../src/accountGroups").GroupMode;
+  account_groups?: import("../../src/accountGroups").AccountGroup[];
   auto_switch: boolean;
   switch_back: boolean;
   agent_priority: AgentKind[];
@@ -393,6 +395,7 @@ export interface AgentThread {
   switch_back: boolean;
   handoff_state: string;
   provider_account_id?: string | null;
+  account_route?: string | null;
   pinned_account_id?: string | null;
   rotate_accounts?: boolean | null;
   rotation_strategy?: RotationStrategy;
@@ -544,6 +547,8 @@ export interface ThreadDetails {
 }
 
 export interface SessionGroup {
+  id?: string;
+  accountGroupId?: string;
   name: string;
   threadIds: string[];
 }
@@ -584,6 +589,7 @@ export interface WorkbenchSnapshot {
   limitPolicy: LimitPolicy | null;
   providerAccounts: ProviderAccountStatus[];
   authPendingAccountIds?: string[];
+  loginLinkAccountId?: string | null;
   sandboxPolicy: SandboxPolicy | null;
   sandboxRuntime: SandboxRuntimeStatus | null;
   cloudPolicy: CloudPolicy | null;
@@ -594,6 +600,7 @@ export interface WorkbenchSnapshot {
 }
 
 export type ExtensionMessage =
+  | { type: "readContextDraft"; threadId: string; requestId: string }
   | { type: "contextDraft"; text: string }
   | ({ type: "language" } & import("../../src/i18n").Locale)
   | { type: "showSettings" }

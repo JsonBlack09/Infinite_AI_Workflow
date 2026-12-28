@@ -35,6 +35,7 @@ export interface ApiAccess {
 export const linkedAccountId = (id: string) => "linked-" + id;
 
 export interface ApiSettings {
+  contextWindow?: number;
   name: string;
   model: string;
   endpoint: string;

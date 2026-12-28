@@ -1,10 +1,14 @@
 import { t } from "../../src/i18n";
 import { attachmentBytes, MAX_BYTES, readAttachments, unpackMessage, type Attachment } from "./attachments";
+import type { PromptPage } from "../../src/promptHistory";
 
 type ThreadId = string | null;
 export type SendMessage = (text: string, attachments: Attachment[], editEventId?: string) => boolean;
+// Slot zero is the unsent draft. Edits to recalled text stay local to this walk.
+export type Recall = PromptPage & { index: number; caret: number };
 type Content = { text: string; attachments: Attachment[] };
 type Draft = Content & {
+  recall?: Recall | null;
   reading: boolean;
   edit: { eventId: string; previous: Content } | null;
   failed: Content[];
@@ -36,7 +40,7 @@ export class ComposerDrafts {
   threadIds = (): ReadonlySet<ThreadId> => this.ids;
 
   private save(id: ThreadId, draft: Draft) {
-    const occupied = !!(draft.text || draft.attachments.length || draft.reading || draft.edit || draft.failed.length);
+    const occupied = !!(draft.text || draft.recall?.texts[0] || draft.attachments.length || draft.reading || draft.edit || draft.failed.length);
     if (occupied) this.drafts.set(id, draft);
     else this.drafts.delete(id);
     if (this.ids.has(id) !== occupied) this.ids = new Set(this.drafts.keys());
@@ -70,8 +74,8 @@ export class ComposerDrafts {
     for (const listener of this.listeners) listener();
   }
 
-  setText(id: ThreadId, text: string) {
-    this.save(id, { ...this.get(id), text });
+  setText(id: ThreadId, text: string, recall = this.get(id).recall) {
+    this.save(id, { ...this.get(id), text, recall });
   }
 
   removeFile(id: ThreadId, fileId: string) {
@@ -122,12 +126,12 @@ export class ComposerDrafts {
     // Local commands consume only the text. Files must never become part
     // of a setting such as the model name or disappear on /status.
     if (appOnly) {
-      if (send(draft.text, [])) this.setText(id, "");
+      if (send(draft.text, [])) this.setText(id, "", null);
       return;
     }
     if (!send(draft.text, draft.attachments, draft.edit?.eventId)) return;
     // Edits stay available until the host acknowledges the replacement.
-    if (!draft.edit) this.save(id, { ...draft, text: "", attachments: [] });
+    if (!draft.edit) this.save(id, { ...draft, text: "", attachments: [], recall: null });
   }
 
   recover(id: ThreadId, message: string) {

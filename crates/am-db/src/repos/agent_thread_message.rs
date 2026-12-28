@@ -184,34 +184,158 @@ pub async fn list_page_for_thread(
     Ok(rows.into_iter().map(row_to_event).collect())
 }
 
-/// Recover recent corrections even for chats whose old summaries lack user
-/// messages. Only follow predecessors of this chat, never sibling tabs. Limit
-/// the row ids before reading any potentially large attachment payloads.
-pub async fn recent_user_requests(
+/// Public dialogue only. The local transcript stays authoritative. A snapshot
+/// references the last included event rather than a mutable byte offset.
+#[derive(sqlx::FromRow, Debug)]
+pub struct DialogueLine {
+    pub seq: i64,
+    pub id: String,
+    pub kind: String,
+    pub text: String,
+    pub steer: bool,
+}
+
+#[derive(sqlx::FromRow)]
+pub struct Digest {
+    pub through_seq: i64,
+    pub digest: String,
+}
+
+// UNION also protects traversal from malformed parent cycles. Sharing a
+// folder (or a workspace root) is not sufficient for membership in this path.
+const BRANCH: &str = "WITH RECURSIVE chain(id, parent, root) AS (
+    SELECT id, continued_from, coalesce(workspace_thread_id, id)
+      FROM agent_threads WHERE id = ?1
+    UNION
+    SELECT t.id, t.continued_from, c.root
+      FROM agent_threads t JOIN chain c ON t.id = c.parent
+     WHERE coalesce(t.workspace_thread_id, t.id) = c.root
+) ";
+
+pub async fn dialogue_digest(pool: &SqlitePool, thread: &str) -> Result<Option<Digest>, DbError> {
+    Ok(sqlx::query_as(&format!(
+        "{BRANCH}
+        SELECT m.rowid AS through_seq, d.digest FROM dialogue_memory d
+          JOIN agent_thread_messages m ON m.id = d.through_id
+         WHERE d.thread_id IN (SELECT id FROM chain) AND m.thread_id IN (SELECT id FROM chain)
+         ORDER BY m.rowid DESC LIMIT 1"
+    ))
+    .bind(thread)
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// Keep the entire most recent exchange outside model-generated memory.
+pub async fn latest_exchange(pool: &SqlitePool, thread: &str) -> Result<Option<i64>, DbError> {
+    Ok(sqlx::query_scalar(&format!(
+        "{BRANCH}
+        SELECT max(rowid) FROM agent_thread_messages
+        WHERE thread_id IN (SELECT id FROM chain) AND type='user_message'
+        AND NOT coalesce(json_extract(content_json,'$.data.steer'),0)
+        AND NOT coalesce(json_extract(content_json,'$.data.continuation_echo'),0)"
+    ))
+    .bind(thread)
+    .fetch_one(pool)
+    .await?)
+}
+
+pub async fn save_dialogue_digest(
     pool: &SqlitePool,
-    thread_id: &str,
-) -> Result<Vec<String>, DbError> {
-    let rows = sqlx::query_scalar::<_, String>(
-        r#"WITH RECURSIVE chain(id, parent, root) AS (
-              SELECT id, continued_from, coalesce(workspace_thread_id, id)
-                FROM agent_threads WHERE id = ?1
-              UNION ALL
-              SELECT t.id, t.continued_from, c.root
-                FROM agent_threads t JOIN chain c ON t.id = c.parent
-               WHERE coalesce(t.workspace_thread_id, t.id) = c.root LIMIT 24
-           ), recent AS (
-              SELECT rowid AS seq FROM agent_thread_messages
-               WHERE thread_id IN (SELECT id FROM chain) AND type IN ('user_message', 'question_answered')
-               ORDER BY rowid DESC LIMIT 16
-           )
-           SELECT substr(json_extract(content_json, '$.text'), 1, 2000)
-             FROM agent_thread_messages WHERE rowid IN (SELECT seq FROM recent)
-             ORDER BY rowid DESC"#,
-    )
-    .bind(thread_id)
+    thread: &str,
+    through: &str,
+    digest: &str,
+) -> Result<(), DbError> {
+    // A late background response must never move the boundary backwards.
+    sqlx::query(&format!("{BRANCH}
+        INSERT INTO dialogue_memory(thread_id, through_id, digest)
+        SELECT ?1, m.id, ?3 FROM agent_thread_messages m
+         WHERE m.id = ?2 AND m.thread_id IN (SELECT id FROM chain)
+        ON CONFLICT(thread_id) DO UPDATE SET through_id = excluded.through_id, digest = excluded.digest
+        WHERE (SELECT rowid FROM agent_thread_messages WHERE id = excluded.through_id)
+            > (SELECT rowid FROM agent_thread_messages WHERE id = dialogue_memory.through_id)"))
+        .bind(thread).bind(through).bind(digest).execute(pool).await?;
+    Ok(())
+}
+
+pub async fn dialogue_page(
+    pool: &SqlitePool,
+    thread: &str,
+    after: i64,
+    before: i64,
+    newest_first: bool,
+) -> Result<Vec<DialogueLine>, DbError> {
+    let order = if newest_first { "DESC" } else { "ASC" };
+    // These are public form answers only (see questions.rs). Never retrieve
+    // raw tool payloads, private reasoning or historical attachment bodies.
+    Ok(sqlx::query_as(&format!(
+        "{BRANCH}, public AS (
+          SELECT rowid AS seq, id, type AS kind,
+                 CASE WHEN type='tool_use' THEN json_extract(content_json, '$.data.input.questions')
+                      ELSE json_extract(content_json, '$.text') END AS body,
+                 coalesce(json_extract(content_json, '$.data.steer'), 0) AS steer
+            FROM agent_thread_messages
+           WHERE thread_id IN (SELECT id FROM chain) AND rowid > ?2 AND rowid < ?3
+             AND (type IN ('user_message','assistant_text','question_answered','question_asked')
+               OR (type='tool_use' AND json_extract(content_json,'$.text')='request_user_input_async'
+                   AND json_type(content_json,'$.data.input.questions')='array'))
+             AND NOT coalesce(json_extract(content_json, '$.data.continuation_echo'), 0)
+           ORDER BY rowid {order} LIMIT 64
+        )
+        SELECT seq, id, kind, steer,
+               coalesce(CASE WHEN instr(body, '<octoai-attachments>') > 0
+                   THEN substr(body, 1, instr(body, '<octoai-attachments>')-1)
+                   ELSE body END, '') AS text
+          FROM public ORDER BY seq {order}"
+    ))
+    .bind(thread)
+    .bind(after)
+    .bind(before)
     .fetch_all(pool)
-    .await?;
-    Ok(rows)
+    .await?)
+}
+
+/// Read a projection of the persistent event log. Never load command arguments,
+/// tool output, form fields or hidden reasoning into a dialogue snapshot.
+#[derive(sqlx::FromRow)]
+pub struct WorkEvent {
+    pub seq: i64,
+    pub turn_id: String,
+    pub kind: String,
+    pub label: Option<String>,
+    pub call: Option<String>,
+    pub ok: Option<bool>,
+    pub change_kind: Option<String>,
+    pub plan: Option<String>,
+    pub active: bool,
+}
+
+pub async fn work_page(
+    pool: &SqlitePool,
+    thread: &str,
+    before: i64,
+) -> Result<Vec<WorkEvent>, DbError> {
+    Ok(sqlx::query_as(&format!(
+        "{BRANCH}
+        SELECT m.rowid AS seq, m.turn_id, m.type AS kind,
+            CASE WHEN m.type IN ('tool_use','file_changed') THEN
+                substr(json_extract(m.content_json,'$.text'),1,1024) END AS label,
+            json_extract(m.content_json,'$.data.call_id') AS call,
+            json_extract(m.content_json,'$.data.ok') AS ok,
+            json_extract(m.content_json,'$.data.change') AS change_kind,
+            CASE WHEN m.type='plan_updated' THEN json_extract(m.content_json,'$.data.steps')
+                 WHEN m.type='tool_use' AND json_extract(m.content_json,'$.text')='TodoWrite'
+                 THEN json_extract(m.content_json,'$.data.input.todos') END AS plan,
+            coalesce(m.rowid > (SELECT r.rowid FROM agent_threads t
+                JOIN agent_thread_messages r ON r.id=t.active_request_id WHERE t.id=?1),0) AS active
+        FROM agent_thread_messages m
+        WHERE m.thread_id IN (SELECT id FROM chain) AND m.rowid < ?2
+          AND m.type IN ('tool_use','tool_result','file_changed','plan_updated')
+        ORDER BY m.rowid DESC LIMIT 64"
+    ))
+    .bind(thread)
+    .bind(before)
+    .fetch_all(pool)
+    .await?)
 }
 
 /// Keep separate windows so a burst of tool calls cannot evict the last

@@ -59,7 +59,7 @@ pub(crate) fn exhausted_window(status: &ProviderAccountStatus) -> Option<&Provid
 
 /// A text request may use any profile. Once work has begun, automatic
 /// continuations must retain the tools already used on this request.
-fn supports_tools(candidate: &ProviderAccountStatus, tools: &[String]) -> bool {
+pub(crate) fn supports_tools(candidate: &ProviderAccountStatus, tools: &[String]) -> bool {
     if candidate.account.agent != AgentKind::ModelApi {
         return true;
     }
@@ -160,7 +160,11 @@ impl AppCore {
         current: AgentKind,
         current_id: Option<&str>,
         reason: &str,
-    ) -> Result<Option<NextAccount>, CoreError> {
+    ) -> Result<Option<(NextAccount, AgentThread)>, CoreError> {
+        let policy = self.get_limit_policy().await?;
+        let mut effective = thread.clone();
+        crate::account_groups::apply_strategy(&mut effective, &policy);
+        let thread = &effective;
         if thread.rotate_accounts != Some(true)
             || thread.handoff_state == "continued"
             || matches!(thread.status, TaskStatus::Cancelled | TaskStatus::Done)
@@ -193,9 +197,19 @@ impl AppCore {
             choices
                 .retain(|s| Some(s.account.id.as_str()) == current_id || supports_tools(s, &tools));
         }
-        let Some(next) = pick_account(&choices, current_id, thread.rotation_strategy, |id| {
-            cooldowns.iter().any(|(account, _)| account == id)
-        }) else {
+        let priority = self.owner_queue(thread, &policy, &choices).await?;
+        let load = self.claims.load(thread, &choices, &policy, &priority);
+        let blocked = |id: &str| load.full(id) || cooldowns.iter().any(|(a, _)| a == id);
+        crate::account_groups::scoped(
+            &mut choices,
+            thread,
+            &policy,
+            if reason == "limit" { current_id } else { None },
+            current_id,
+            &load,
+            blocked,
+        )?;
+        let Some(next) = load.pick(&choices, current_id, thread.rotation_strategy, blocked) else {
             return Ok(None);
         };
         let remaining = weekly_remaining(next);
@@ -239,11 +253,14 @@ impl AppCore {
             "rotation_strategy": child.rotation_strategy, "weekly_remaining": remaining,
         })).await;
         self.wake_scheduler();
-        Ok(Some(NextAccount {
-            account_id: next.id,
-            name: next.name,
-            agent: next.agent,
-        }))
+        Ok(Some((
+            NextAccount {
+                account_id: next.id,
+                name: next.name,
+                agent: next.agent,
+            },
+            child,
+        )))
     }
 }
 
@@ -286,6 +303,217 @@ mod tests {
             reset_at: Some(now() + chrono::Duration::hours(2)),
             minutes: Some(minutes),
         })
+    }
+
+    #[tokio::test]
+    async fn global_auto_claims_free_accounts_across_providers_and_releases_on_drop() {
+        use crate::account_groups::Selection;
+        let pool = Pool::new(&[("A", AgentKind::Codex), ("B", AgentKind::ClaudeCode)]).await;
+        for (i, used) in [(0, 60.0), (1, 10.0)] {
+            let a = &pool.accounts[i];
+            pool.core
+                .report_usage(
+                    a.agent,
+                    Some(&a.id),
+                    &ProviderUsage {
+                        weekly: window(used, 10080),
+                        ..Default::default()
+                    },
+                )
+                .await;
+        }
+        let mut chat = pool.chat().await;
+        chat.account_route = Some("auto".into());
+        chat.rotate_accounts = Some(true);
+        chat.rotation_strategy = WeeklyBalance;
+        let claim = || pool.core.claim_chat(&chat, AgentKind::Codex);
+        let Selection::Ready(_, AgentKind::ClaudeCode, first) = claim().await.unwrap() else {
+            panic!("expected B")
+        };
+        let Selection::Ready(_, AgentKind::Codex, _second) = claim().await.unwrap() else {
+            panic!("expected A")
+        };
+        assert!(matches!(
+            claim().await.unwrap(),
+            Selection::Wait("waiting_for_slot", None)
+        ));
+        drop(first);
+        assert!(matches!(
+            claim().await.unwrap(),
+            Selection::Ready(_, AgentKind::ClaudeCode, _)
+        ));
+        chat.account_route = Some("auto@codex".into());
+        assert!(matches!(
+            pool.core.claim_chat(&chat, AgentKind::Codex).await.unwrap(),
+            Selection::Wait(..)
+        ));
+    }
+
+    #[tokio::test]
+    async fn parallel_group_uses_idle_accounts_then_shares_and_counts_each_lease() {
+        use crate::account_groups::Selection;
+        let pool = Pool::new(&[("A", AgentKind::Codex), ("B", AgentKind::Codex)]).await;
+        let mut policy = pool.core.get_limit_policy().await.unwrap();
+        policy.account_groups = vec![serde_json::from_value(json!({
+            "id": "test-team", "name": "Team", "accounts": [pool.accounts[0].id, pool.accounts[1].id],
+            "allow_parallel": true, "strategy": "in_order"
+        })).unwrap()];
+        pool.core.set_limit_policy(policy.clone()).await.unwrap();
+        let mut chat = pool.chat().await;
+        chat.account_route = Some("test-team".into());
+        chat.rotate_accounts = Some(true);
+        chat.rotation_strategy = InOrder;
+        let claim = || pool.core.claim_chat(&chat, AgentKind::Codex);
+        let mut leases = Vec::new();
+        for index in [0, 1, 0, 1] {
+            let Selection::Ready(id, _, lease) = claim().await.unwrap() else {
+                panic!("expected account")
+            };
+            assert_eq!(id, pool.accounts[index].id);
+            leases.push(lease);
+        }
+        policy.account_groups[0].allow_parallel = Some(false);
+        pool.core.set_limit_policy(policy).await.unwrap();
+        leases.pop();
+        assert!(matches!(
+            claim().await.unwrap(),
+            Selection::Wait("waiting_for_slot", None)
+        ));
+        leases.remove(1);
+        assert!(
+            matches!(claim().await.unwrap(), Selection::Ready(id, _, _) if id == pool.accounts[1].id)
+        );
+    }
+
+    #[tokio::test]
+    async fn advanced_group_can_queue_on_a_specific_account_and_restore_ordinary_rules() {
+        use crate::account_groups::Selection;
+        let pool = Pool::new(&[("A", AgentKind::Codex)]).await;
+        let mut policy = pool.core.get_limit_policy().await.unwrap();
+        let id = &pool.accounts[0].id;
+        policy.account_groups = vec![serde_json::from_value(json!({
+            "id": "test-team", "name": "Team", "accounts": [id], "advanced": true,
+            "allow_multiple": true, "allow_parallel": false, "lend": false, "own_first": true
+        }))
+        .unwrap()];
+        pool.core.set_limit_policy(policy.clone()).await.unwrap();
+        let mut chat = pool.chat().await;
+        chat.account_route = Some("test-team".into());
+        chat.rotate_accounts = Some(true);
+        chat.rotation_strategy = InOrder;
+        let claim = || pool.core.claim_chat(&chat, AgentKind::Codex);
+        let Selection::Ready(_, _, first) = claim().await.unwrap() else {
+            panic!("expected A")
+        };
+        assert!(
+            matches!(claim().await.unwrap(), Selection::Wait("waiting_for_account_queue", Some(a)) if &a == id)
+        );
+        policy.account_groups[0].allow_multiple = Some(false);
+        policy.account_groups[0].allow_parallel = Some(true);
+        pool.core.set_limit_policy(policy.clone()).await.unwrap();
+        assert!(matches!(
+            claim().await.unwrap(),
+            Selection::Wait("waiting_for_slot", None)
+        ));
+        policy.account_groups[0].advanced = Some(false);
+        pool.core.set_limit_policy(policy).await.unwrap();
+        let group = &pool.core.get_limit_policy().await.unwrap().account_groups[0];
+        assert!(group.shares_accounts() && !group.prioritizes_owner() && group.runs_parallel());
+        assert!(!group.lend && group.allow_multiple == Some(false));
+        assert!(matches!(claim().await.unwrap(), Selection::Ready(..)));
+        drop(first);
+    }
+
+    #[tokio::test]
+    async fn group_reserve_requires_limits_and_explicit_lending() {
+        use am_proto::{AccountGroup, AvailabilityState};
+        let pool = Pool::new(&[
+            ("A", AgentKind::Codex),
+            ("B", AgentKind::Codex),
+            ("C", AgentKind::ClaudeCode),
+        ])
+        .await;
+        let mut chat = pool.chat().await;
+        chat.account_route = Some("primary1".into());
+        chat.rotate_accounts = Some(true);
+        let mut p = pool.core.get_limit_policy().await.unwrap();
+        p.account_groups = ["primary1", "another2"]
+            .iter()
+            .enumerate()
+            .map(|(i, id)| AccountGroup {
+                id: id.to_string(),
+                name: id.to_string(),
+                accounts: vec![pool.accounts[i].id.clone()],
+                reserve: "shared".into(),
+                lend: false,
+                advanced: None,
+                allow_multiple: None,
+                allow_parallel: None,
+                own_first: None,
+                strategy: None,
+                reserve_account_id: None,
+                reserve_group_id: None,
+            })
+            .collect();
+        let statuses = vec![
+            pool.status(0).await,
+            pool.status(1).await,
+            pool.status(2).await,
+        ];
+        let ids = |p: &am_proto::LimitPolicy, limited: bool, auth: bool| {
+            let mut list = statuses.clone();
+            if limited {
+                list[0].availability = AvailabilityState::Limited;
+            }
+            list[0].authenticated = auth;
+            crate::account_groups::scoped(
+                &mut list,
+                &chat,
+                p,
+                None,
+                None,
+                &Default::default(),
+                |_| false,
+            )
+            .unwrap();
+            list.into_iter().map(|s| s.account.id).collect::<Vec<_>>()
+        };
+        let (a, b, c) = (
+            pool.accounts[0].id.clone(),
+            pool.accounts[1].id.clone(),
+            pool.accounts[2].id.clone(),
+        );
+        assert_eq!(ids(&p, false, true), vec![a.clone()]);
+        assert_eq!(ids(&p, true, false), vec![a.clone()]);
+        assert_eq!(ids(&p, true, true), vec![c.clone()]);
+        let mut no_spare = statuses[..2].to_vec();
+        no_spare[0].availability = AvailabilityState::Limited;
+        crate::account_groups::scoped(
+            &mut no_spare,
+            &chat,
+            &p,
+            None,
+            None,
+            &Default::default(),
+            |_| false,
+        )
+        .unwrap();
+        assert_eq!(no_spare[0].account.id, a);
+        p.account_groups[1].lend = true;
+        assert_eq!(ids(&p, true, true), vec![c.clone(), b.clone()]);
+        p.account_groups[0].reserve = "other".into();
+        p.account_groups[0].reserve_group_id = Some("another2".into());
+        assert_eq!(ids(&p, true, true), vec![b]);
+        p.account_groups[1].lend = false;
+        assert_eq!(ids(&p, true, true), vec![a.clone()]);
+        p.account_groups[0].reserve = "free".into();
+        p.account_groups[0].reserve_account_id = Some(c.clone());
+        p.ungrouped_strategy = Some(am_proto::GroupStrategy::Off);
+        assert_eq!(ids(&p, true, true), vec![c]);
+        p.account_groups[0].reserve_account_id = Some("missing".into());
+        assert_eq!(ids(&p, true, true), vec![a.clone()]);
+        p.account_groups[0].reserve = "none".into();
+        assert_eq!(ids(&p, true, true), vec![a]);
     }
 
     #[tokio::test]
@@ -372,6 +600,7 @@ mod tests {
             .update_agent_thread(
                 &chat.id,
                 AgentThreadUpdate {
+                    account_route: None,
                     pinned_account_id: Some(String::new()),
                     rotation_strategy: Some(WeeklyBalance),
                     ..Default::default()
@@ -398,6 +627,7 @@ mod tests {
                 AgentThreadUpdate {
                     rotate_accounts: Some(true),
                     rotation_strategy: Some(InOrder),
+                    account_route: None,
                     pinned_account_id: Some(pool.accounts[0].id.clone()),
                     ..Default::default()
                 },
@@ -557,6 +787,7 @@ mod tests {
                 &thread.id,
                 am_proto::AgentThreadUpdate {
                     rotate_accounts: Some(true),
+                    account_route: None,
                     pinned_account_id: Some(pool.accounts[1].id.clone()),
                     ..Default::default()
                 },

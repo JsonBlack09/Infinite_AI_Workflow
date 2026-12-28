@@ -2,6 +2,17 @@
 
 These entries describe the project's releases. Availability in Marketplace depends on review and the IDE platform. Check **Versions** for packages offered through Marketplace.
 
+### 0.9.35
+
+- Create groups in **Settings → Groups**. Choose an order or prefer the most weekly quota left. Decide which groups can share accounts and whether busy accounts can accept more tasks.
+- See how many accounts are working in each group and how many tasks each account has. Sort accounts, move a member between groups and undo the move.
+- Keep a running summary, recent messages and task progress together when changing accounts, models or providers. Summaries can use provider tokens. Review what you share before switching.
+- Answer one question at a time. Minimize a request to read the conversation while work stays paused. Close it or press Esc to stop the task. Submitted answers stay in the conversation.
+- Recall sent prompts with ↑ and ↓ in agent and model chats. Move past the newest prompt to restore your draft. Browsing history never sends a message.
+- Choose whether to show token counts in the chat list under **Settings → General**. The choice applies across projects in the same profile.
+- Improve chat tabs, account selection and display of local quota reset times.
+- Open the [guide in 36 languages](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/). Search within your language or switch languages without leaving the chapter.
+
 ### 0.9.24
 
 Send a follow-up in the same chat when the last reply used up the quota.

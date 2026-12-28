@@ -69,6 +69,28 @@ choose **Open CLI**. Use `/plugins` or `/mcp` in Codex and `/plugin` or `/mcp`
 in Claude, then start a new Infinite AI Workflow session. Availability, installation,
 OAuth, permissions, and secret storage remain provider-owned.
 
+The local build after 0.9.24 shows [Codex app suggestions](README.md#mcp-requests-and-app-suggestions-in-codex)
+outside the collapsed activity list. A card describes a suggestion at the
+time of the call. It does not poll the account for changes. Connector IDs
+in the supported format open a ChatGPT app page. Other suggestions link
+to the directory. A missing icon falls back to the first character of the name.
+In local builds after 0.9.24, Codex app-server can also return a self-contained
+MCP App. **Open** loads the tool's UI in a sandboxed frame. The frame can
+receive that call's input and result and request a height change. External
+scripts, network requests, host actions and further tool calls are unavailable.
+The resource and call data are stored with the local transcript. The client
+limits this to 12 requests per turn, 1 MiB of HTML and 256 KiB of data per call.
+
+In the local VS Code build, [account groups](README.md#account-groups)
+control which accounts can take a task. An explicit model selection limits
+the candidates. A [percentage budget](task-budgets.md) pins a task to one
+account. Sharing an account between groups grants no additional tool access.
+
+The [local VS Code checks](development/verification.md#локальная-сборка-с-расширенными-настройками-групп)
+cover paged questions and dismissal with local test servers. Opening an
+external MCP link and installing an app from a live catalog require separate
+[checks](backlog/later.md).
+
 ## Safety invariants
 
 - Subscription profiles clear ambient API-key overrides before launch so an
@@ -81,8 +103,12 @@ OAuth, permissions, and secret storage remain provider-owned.
 - Unsupported app-server requests fail closed. Infinite AI Workflow never returns an empty
   success for token refresh, attestation, or another operation it did not
   perform.
-- Arbitrary MCP form/URL elicitations are surfaced and cancelled until the
-  workbench has a correlated, schema-validated response UI.
+- Codex app-server [MCP requests](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation)
+  support flat forms and explicit HTTPS navigation. Responses belong to the
+  pending request in the selected thread. The assistant cannot grant permissions
+  through an answer. Autopilot skips these forms by cancelling. Unknown modes,
+  including user verification challenges, cannot be approved. A server may
+  repeat submitted data in its own response.
 - Provider usage limits and existing task budgets remain authoritative.
   Enabling a tool does not enable credit purchases, extra usage, or automatic
   billing.

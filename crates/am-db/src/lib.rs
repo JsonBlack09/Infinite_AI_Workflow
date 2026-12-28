@@ -79,6 +79,18 @@ impl Db {
         let migrator = sqlx::migrate!("./migrations");
         reconcile_line_endings(pool, &migrator).await?;
         migrator.run(pool).await?;
+        // Additive fork columns keep earlier builds able to open the database.
+        if sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM pragma_table_info('agent_threads') WHERE name='account_route'",
+        )
+        .fetch_one(pool)
+        .await?
+            == 0
+        {
+            sqlx::query("ALTER TABLE agent_threads ADD COLUMN account_route TEXT")
+                .execute(pool)
+                .await?;
+        }
         ensure_fork_indexes(pool).await?;
         Ok(())
     }

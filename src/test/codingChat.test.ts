@@ -113,6 +113,8 @@ test("ACP rechecks pending permissions immediately, displays forms, continues an
   };
   const sent = session.send("start");
   await until(()=>session.prompts[0]?.title==="Read");
+  await session.answer("stale");
+  assert.equal(session.prompts[0]?.title,"Read");
   await session.configure({...setup,config:{...config,approval_mode:"read_edit"}});
   await until(()=>session.prompts[0]?.title==="Run");
   session.answer(session.prompts[0].id,"no");
@@ -131,4 +133,25 @@ test("ACP rechecks pending permissions immediately, displays forms, continues an
   await running;
   assert.equal(chat.thread.status,"paused");
   assert.equal(chat.pilot?.config.enabled,false);
+});
+
+test("closing a live ACP request stops the process and autopilot", {timeout:15000}, async t => {
+  const dir = mkdtempSync(path.join(tmpdir(),"octoai-stop-"));
+  const file = path.join(dir,"agent.cjs");
+  writeFileSync(file,agent);
+  const client = new AcpClient("kimi",dir,()=>({bin:process.execPath,args:[file]}));
+  const chat = {thread:{id:"model:2",modelChat:{coding:"kimi",cwd:dir},status:"draft"},events:[]} as unknown as StoredChat;
+  const session = new CodingChat(chat,async()=>{},()=>{},()=>true,client);
+  t.after(async()=>{session.dispose();await rm(dir,{recursive:true,force:true,maxRetries:5});});
+  const {defaults} = await bundle("webview/src/autopilot.ts");
+  await session.configure({type:"setAutopilot",threadId:chat.thread.id,config:{...defaults,enabled:true,approval_mode:"ask"}});
+  const sent = session.send("wait for approval");
+  for(let i=0;i<500 && !session.prompts.length;i++) await sleep(10);
+  const prompt = session.prompts[0];
+  assert.equal(prompt?.title,"Read");
+  await session.answer(prompt.id);
+  await sent;
+  assert.equal(chat.thread.status,"paused");
+  assert.equal(chat.pilot?.config.enabled,false);
+  assert.equal(session.prompts.length,0);
 });

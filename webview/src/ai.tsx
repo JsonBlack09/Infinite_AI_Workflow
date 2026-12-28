@@ -1,4 +1,5 @@
 import { useLanguage } from "./language";
+import { PluginCard, pluginSuggestions } from "./pluginCards";
 import { t } from "../../src/i18n";
 /*
  * Agent activity primitives: shimmer text, tool-run trace, and
@@ -139,6 +140,8 @@ type Step = {
 type FileChip = { path: string; change: 'added' | 'deleted' | 'modified' };
 
 function toolKind(name: string): { icon: keyof typeof ICONS; label: string } {
+  if (name === "codex_apps/plugin_management.suggest_plugins") return { icon: "run", label: t("Connection") };
+  if (name === "codex_apps/plugin_management.get_app_permissions") return { icon: "read", label: t("Permissions") };
   const n = name.toLowerCase();
   if (/read|view|open|cat\b|get-content/.test(n)) return { icon: 'read', label: t("Read") };
   if (/edit|write|patch|create|replace|multiedit/.test(n)) return { icon: 'write', label: t("Edit") };
@@ -191,7 +194,8 @@ export function toolRun(events: AgentThreadEvent[]) {
       const step = callId ? byCallId.get(callId) : steps.find((s) => !s.done);
       if (step) {
         const summary = String(data.summary ?? event.text ?? '').trim();
-        step.detail = summary ? summary.split(/\r?\n/).filter(Boolean).slice(0, 8) : [];
+        const detail = step.label === t("Permissions") && summary === "not_installed" ? t("Not installed") : summary;
+        step.detail = detail ? detail.split(/\r?\n/).filter(Boolean).slice(0, 8) : [];
         step.failed = data.ok === false;
         step.done = true;
       }
@@ -272,7 +276,10 @@ function sameStep(a: { step: Step }, b: { step: Step }) {
     a.step.id === b.step.id &&
     a.step.done === b.step.done &&
     a.step.failed === b.step.failed &&
-    a.step.detail.length === b.step.detail.length
+    a.step.label === b.step.label && a.step.icon === b.step.icon &&
+    a.step.chip === b.step.chip && a.step.mono === b.step.mono &&
+    a.step.detail.length === b.step.detail.length &&
+    a.step.detail.every((line, i) => line === b.step.detail[i])
   );
 }
 
@@ -368,18 +375,22 @@ export const ToolRun = memo(function ToolRun({
   events,
   live,
   onOpenFiles,
+  onOpenExternal,
 }: {
   events: AgentThreadEvent[];
   live: boolean;
   onOpenFiles?: () => void;
+  onOpenExternal: (url: string) => void;
 }) {
   const language = useLanguage();
   const { steps, files } = useMemo(() => toolRun(events), [events, language]);
   const [open, setOpen] = useState(false);
   const [allSteps, setAllSteps] = useState(false);
   const [allFiles, setAllFiles] = useState(false);
-  // Results whose call is not part of this run have nothing to show.
-  if (!steps.length && !files.length) return null;
+  // A page can start between the original call and its suggestion.
+  const apps = useMemo(() => pluginSuggestions(events), [events]);
+  const cards = apps.map(app => <PluginCard key={app.id} app={app} onOpen={onOpenExternal} />);
+  if (!steps.length && !files.length) return apps.length ? <div className="ai-tool-run">{cards}</div> : null;
   const hiddenSteps = allSteps ? 0 : Math.max(0, steps.length - VISIBLE_STEPS);
   const hiddenFiles = allFiles ? 0 : Math.max(0, files.length - VISIBLE_FILES);
   const calls = steps.length;
@@ -448,6 +459,7 @@ export const ToolRun = memo(function ToolRun({
           </div>
         </div>
       )}</Collapse>
+      {cards}
       {files.length > 0 && (
         <div className="ai-file-chips">
           {(hiddenFiles ? files.slice(0, VISIBLE_FILES) : files).map((file, index) => {

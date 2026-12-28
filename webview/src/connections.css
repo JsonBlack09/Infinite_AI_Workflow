@@ -8,6 +8,7 @@
 .connections .account-page-heading .quiet-icon { padding: 5px; }
 .connections .account-page-heading svg { width: 16px; height: 16px; }
 .connections .account-card { padding: 14px; }
+.connections .account-sign-in { display: inline-flex; align-items: center; gap: 2px; }
 .connections .account-identity { display: grid; text-align: start; min-width: 0; }
 .connections .account-identity strong {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
@@ -51,7 +52,7 @@
   .connections .account-card { grid-template-columns: 22px minmax(0,1fr) auto; padding: 10px; }
   .connections .account-card .account-card-actions { display: contents; }
   .connections .account-card-actions .quiet-icon { grid-column: 3; grid-row: 1; }
-  .connections .account-card-actions :is(.primary-btn, .secondary-btn) {
+  .connections .account-card-actions :is(.primary-btn, .secondary-btn, .account-sign-in) {
     grid-column: 2 / -1; justify-self: start; white-space: normal; height: auto;
   }
   .connections .account-card .account-card-main .state-badge { grid-row: 2; grid-column: 2 / -1; justify-self: start; }

@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Аккаунты и группы — Infinite AI Workflow</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#aeafb2;--blue:#8bc9ff;--line:#3a3b3e;--hover:#303134;--selected:#263d51;--orange:#efb46f}
+body{margin:0;display:grid;justify-items:center;align-items:start;padding-top:clamp(0px,50dvh - 370px,46px);background:#151515;color:#e5e5e5;font:13px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main,dialog,#pop{background:#212123;color:inherit;border:1px solid #444549;box-shadow:0 12px 40px #0005;border-radius:10px}
+main{width:min(366px,100vw);max-height:min(738px,100dvh);display:flex;flex-direction:column;overflow:hidden}
+main.wide{width:min(866px,100vw);height:min(813px,100dvh);max-height:100dvh}
+body:has(main.wide){padding-top:clamp(0px,50dvh - 407px,46px)}
+button,input,select{color:inherit;font:inherit;background:transparent;border:0;padding:0;min-width:0}
+button,.row,header,.line,.search,nav{display:flex;align-items:center;gap:8px}
+button{cursor:pointer;text-align:left;border-radius:5px;padding:7px 10px;justify-content:center;flex:none}
+button:hover:enabled,button[aria-expanded=true]{background:var(--hover)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--blue);outline-offset:-1px}
+button:disabled{cursor:default;color:var(--muted)}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--selected);color:var(--blue)}
+button[aria-pressed=true] svg,button:hover svg,.link svg,.blue{color:var(--blue)}
+svg,.provider-avatar{width:16px;height:16px;flex-shrink:0;display:block}
+svg{color:#bec0c3}.provider-avatar svg{fill:currentColor;color:#ccc}.claude_code svg{color:#de865e}
+header{padding:7px 10px 4px;flex:none}
+.icon{padding:7px;gap:0}.icon svg{width:16px;height:16px}
+.link{color:var(--blue);font-size:12px;gap:5px;padding:6px}
+.flex{flex:1;min-width:0}.name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+strong,h2{font-weight:600}small,.hint,.line,.cols{color:var(--muted);font-size:12px;font-weight:400}
+small{display:block;margin-top:3px;line-height:1.45}
+.amber{color:var(--orange)}.red,.red svg{color:#ffa197}
+.search{margin:1px 10px 4px;padding:0 9px;background:#303033;border:1px solid #464649;border-radius:5px;flex:none}
+input[type=search]{width:100%;height:31px;outline:none}
+.search:focus-within{border-color:var(--blue)}input::placeholder{color:#aaa}
+.scroll,#pop,dialog{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#555 transparent}
+#picker{padding:0 6px 6px}
+.line{justify-content:space-between;margin:3px 4px 2px 10px}
+.line svg{width:14px;height:14px}
+.choice{width:100%;gap:10px;padding-block:9px}
+.group-row{display:flex;align-items:center;border-radius:5px}
+.group-row:has(.choice:hover:enabled){background:var(--hover)}
+.group-row:has(.choice[aria-pressed=true]),.group-row:has(.choice[aria-pressed=true]:hover){background:var(--selected)}
+.group-row .choice{flex:1;justify-content:flex-start;padding-left:3px;gap:7px}
+.group-row .choice:hover:enabled{background:transparent}
+.group-row .availability{margin-left:auto}
+.capacity,.working-count{color:#c1c5cb;font-size:12px;flex:none}
+.working-count{display:inline-flex;align-items:center;gap:4px;margin-left:4px}
+.group-row .working-count svg{width:10px;height:11px;color:inherit}
+.working-count.active svg{color:#88cafd}
+.change-mode{width:36px;height:34px;padding:0}
+.change-mode:hover:enabled,.change-mode[aria-expanded=true]{background:#ffffff18}
+.group-tip{position:fixed;z-index:4;width:min(334px,100vw - 16px);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;background:#29292c;border:1px solid #525255;border-radius:7px;box-shadow:0 6px 18px #0008;padding:12px 14px;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.tip-line{display:flex;align-items:baseline;justify-content:space-between;gap:10px;color:#c1c5cb}
+.tip-line+.tip-line{margin-top:5px}
+.tip-line strong{color:#efeff1;text-align:right}
+.tip-title{margin-bottom:9px}
+.tip-title strong{color:var(--blue);font-size:13px;text-align:left}
+.tip-title span{white-space:nowrap}
+.tip-section{border-top:1px solid #464649;padding-top:9px;margin-top:10px}
+.tip-accounts{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:7px 12px;align-items:baseline}
+.tip-accounts strong{color:var(--muted);font-size:11.5px}
+.tip-accounts .chat-name{display:flex;gap:6px;align-items:baseline}
+.chat-name+.chat-name{margin-top:5px}
+.chat-name small{margin-top:0;font-size:11px}
+.chat-name svg{width:12px;height:12px;align-self:flex-start;margin-top:3px}
+.tip-members{width:100%;table-layout:fixed;border-collapse:collapse;white-space:nowrap}
+.tip-members th,.tip-members td{text-align:right;padding:3px 0}
+.tip-members th{color:var(--muted);font-size:11.5px;font-weight:600;padding-top:0}
+.tip-members :is(th,td):first-child{text-align:left;padding-right:6px}
+.tip-members :is(th,td):nth-child(2){width:43px;text-align:left}
+.tip-members :is(th,td):nth-child(3){width:39px}
+.tip-members :is(th,td):last-child{width:54px}
+.tip-members td:nth-child(2){color:#c1c5cb}
+.tip-address{display:flex;align-items:center;gap:7px}
+.tip-address :is(.provider-avatar,svg){width:14px;height:14px}
+@media(max-height:620px){
+ .group-tip{line-height:1.3}
+ .tip-title{margin-bottom:4px}
+ .tip-section{padding-top:5px;margin-top:6px}
+ .tip-members th,.tip-members td{padding-block:2px}
+ .tip-accounts{row-gap:4px}
+ .group-tip small{line-height:1.3}
+}
+.availability{flex:none;font-size:12px;white-space:nowrap;color:var(--orange)}
+.availability.ready{color:#83d9b3}
+.availability.empty{color:var(--muted)}
+.mode-icon{display:inline-flex;flex:none}
+.mode-icon.balance{color:#70d9ba}
+.mode-icon.order{color:#bcaaff}
+.mode-icon.off{color:#bdc0c6}
+button .mode-icon svg{color:inherit}
+.mode-icon.order svg{stroke-width:1.2}
+#pop .cols{margin:0;padding:5px 6px 0 10px;border:0}
+#pop .acct{width:100%;padding:5px 6px 5px 10px}
+.pinned{display:flex;align-items:center;gap:4px;padding:4px 10px 8px;color:var(--blue);font-size:12px}
+.pinned svg{color:inherit;width:13px}
+.acct,.cols{display:grid;grid-template-columns:16px minmax(0,1fr) 40px 49px;gap:7px;align-items:center;padding:5px 6px 5px 10px}
+.cols{border-top:1px solid var(--line);padding-top:10px;margin-top:6px;padding-right:36px}
+.cols>:first-child{grid-column:span 2}.cols>:not(:first-child),.num{text-align:right}
+.num{font-size:12px}
+.acct{min-height:46px;flex:1;min-width:0}
+.acct small{font-size:11.5px}
+.profile{gap:0}
+.profile .icon:hover,.profile .icon[aria-expanded=true]{background:var(--selected)}
+.profile .icon[aria-expanded=true] svg{color:var(--blue)}
+#picker .cols{padding-top:2px;padding-bottom:0}
+.ungrouped{display:flex;align-items:center;margin-left:-10px;gap:3px}
+.zero{text-align:center;padding:18px 4px;color:var(--muted)}
+[hidden],#pop:not([open]),dialog:not([open]){display:none!important}
+#pop,dialog{padding:5px;max-height:calc(100dvh - 16px);width:min(254px,100vw - 16px);position:fixed;inset:auto;margin:0;z-index:5;background:#29292c;border-radius:7px;box-shadow:0 9px 28px #0009}
+#pop button{width:100%;justify-content:flex-start;padding:9px}
+#pop.profiles{width:min(340px,100vw - 16px)}
+#pop button:hover{background:#38393c}
+#pop .head{padding:6px 9px 10px;border-bottom:1px solid #424346;margin-bottom:3px}
+#pop .head small{margin-top:2px}
+#pop .create{border-top:1px solid #424346;margin-top:3px;border-radius:0;color:var(--blue)}
+#pop .create svg{color:inherit}
+dialog{inset:0;margin:auto;width:min(395px,100vw - 16px);padding:18px}
+dialog::backdrop{background:#0008}
+dialog p{overflow-wrap:anywhere;line-height:1.55;color:#ccc}
+dialog .row{justify-content:flex-end;flex-wrap:wrap;margin-top:15px}
+dialog input{width:100%;margin-top:10px}
+dialog input,select,.border{border:1px solid #4d4e52;background:#303033;border-radius:5px;padding:7px 9px}
+.primary{background:#146da8;color:white}.primary:hover:enabled{background:#187dc0}
+.danger{background:#a13e37;color:white}.danger:hover:enabled{background:#b44940}
+#notice{background:#242f39;display:flex;align-items:center;gap:6px;padding:6px 10px 6px 14px;font-size:12px;overflow-wrap:anywhere;flex:none;border-top:1px solid #405465}
+#notice .icon{padding:4px}
+.wide header{border-bottom:1px solid var(--line);padding:9px 12px}
+.wide header strong{font-size:14px}
+nav{flex:none;padding:0 16px;gap:15px;border-bottom:1px solid var(--line);overflow:auto;scrollbar-width:thin}
+nav button{padding:12px 3px;border-radius:0;color:#c1c1c1;border-bottom:2px solid transparent}
+nav [aria-current=page]{border-color:var(--blue);color:#fff}
+.layout{display:grid;grid-template-columns:202px minmax(0,1fr);flex:1;min-height:0}
+aside{padding:14px 10px;border-right:1px solid var(--line);background:#1e1e20}
+aside button{width:100%;justify-content:flex-start;padding-block:10px;margin-bottom:3px}
+aside .link{margin:7px 0;padding-left:9px}
+aside .line{margin-bottom:11px}
+.compact-groups{display:none}
+.detail{padding:17px 22px 24px;min-width:0}
+h2{font-size:17px;margin:0}h3{font-size:13px;font-weight:600;margin:0}
+.top{margin-bottom:14px}
+.detail small{line-height:1.5}
+.group-stats{display:flex;flex-wrap:wrap;gap:2px 16px}
+.group-stats span{white-space:nowrap}
+.group-stats strong{color:#e5e5e5}
+.block{padding:11px 0;border-top:1px solid var(--line)}
+.segment{display:flex;padding:3px;border-radius:7px;background:#19191b;margin:10px 0 7px;gap:3px}
+.segment button{flex:1;font-size:12px;text-align:center;text-wrap:balance;padding:7px 4px}
+.segment button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #416381}
+#reserve{border:0;min-width:0;margin:16px 0 0;padding:0}
+#reserve legend{font-weight:600;padding:0;margin-bottom:5px}
+#reserve legend .row{gap:5px}
+#rotation-help{width:22px;height:22px;border-radius:50%;padding:0;color:#c1c5cb}
+#rotation-help::before{content:"?";font-size:12px;line-height:15px;text-align:center;border:1px solid currentColor;width:15px;height:15px;border-radius:50%}
+#rotation-help:is(:hover,:focus-visible,[aria-expanded=true]){color:var(--blue)}
+#rotation-tip{width:max-content;max-width:calc(100vw - 16px);padding:8px 12px}
+#reserve label{padding:5px 0}
+#reserve label:has(:checked){color:var(--blue)}
+#reserve small{margin:0 0 0 22px}
+.reserve-source{margin:0 0 5px 22px;display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.reserve-source select{width:265px;cursor:pointer;overflow-wrap:anywhere}
+#reserve .reserve-source small{width:100%;margin:0}
+@supports (appearance:base-select){
+ .reserve-source select,.reserve-source select::picker(select){appearance:base-select}
+ .reserve-source select:open{border-color:var(--blue)}
+ .reserve-source select::picker(select){position-try-order:normal;margin-block:3px;padding:4px;border:1px solid #494b50;border-radius:6px;background:#29292c;color:#eee;box-shadow:0 8px 22px #0007;max-height:230px;max-width:calc(100vw - 20px)}
+ .reserve-source select option{padding:7px 9px;border-radius:4px;white-space:normal;overflow-wrap:anywhere}
+ .reserve-source select option:checked{background:var(--selected);color:var(--blue)}
+ .reserve-source select option:hover{background:#393b40}
+}
+select{max-width:100%;font-size:12px}
+label{cursor:pointer;display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.45;color:#ddd}
+label input{flex:none;margin:2px 0 0;width:14px;height:14px;accent-color:var(--blue)}
+.sharing{margin-top:7px}
+.detail .acct{min-height:46px;grid-template-columns:16px minmax(0,1fr) 52px 56px;gap:10px;padding-left:4px}
+.detail .profile{border-bottom:1px solid #323337}
+.detail .profile:last-child{border:0}
+.detail .search{margin:0 0 8px}
+.detail .num{font-size:12px}
+.detail .num small{font-size:11px}
+.quotas{display:grid;grid-template-columns:52px 56px;gap:10px;justify-content:end;margin:2px 39px 0 0;text-align:right;font-size:12px;color:var(--muted)}
+.quotas.order{margin-right:105px}
+.profile button:disabled svg{opacity:.35}
+.head{overflow-wrap:anywhere}
+.detail .line{margin:6px 0 5px}
+.detail .profile .icon{margin-left:3px}
+.detail .profile:hover{background:#29292c}
+.tag{color:#bfdafa;font-size:12px;max-width:24%}
+.status,.demo-task{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:0 0 14px;padding:9px 11px;font-size:12px;background:#242f39;border-radius:5px}
+.demo-task{background:#29292c;overflow-wrap:anywhere}
+.demo-task .flex{flex-basis:190px}
+.demo-task button{white-space:normal;flex-shrink:1}
+.status strong{display:flex;align-items:center;gap:6px;color:var(--blue)}
+.status svg{color:inherit}
+.status span{overflow-wrap:anywhere}
+@media(max-width:680px){
+ .layout{display:flex;flex-direction:column}
+ aside{border:0;border-bottom:1px solid var(--line);display:flex;gap:4px;align-items:center;flex:none;padding:6px}
+ aside button{width:auto;margin:0;padding:7px}
+ aside button[aria-pressed],aside .line{display:none}
+ .compact-groups{display:block;flex:1;background:#29292c}
+ aside .link{margin:0}
+ .detail{padding:12px}
+ .wide{height:100dvh}
+ .detail .acct{grid-template-columns:16px minmax(0,1fr) 40px 44px;gap:5px}
+ .detail .tag{display:none}
+ .quotas{grid-template-columns:40px 44px;gap:5px;font-size:11px}
+ nav{gap:9px;padding:0 10px;font-size:12px}
+ .segment button{font-size:11.5px}
+}
+@media(max-width:465px){
+ .segment button{flex-direction:column;gap:4px}
+}
+@media(max-width:350px){
+ .group-tip{padding:10px}
+ .tip-members,.tip-members th{font-size:11px}
+ .tip-members :is(th,td):nth-child(2){width:35px}
+ .tip-members :is(th,td):nth-child(3){width:32px}
+ .tip-members :is(th,td):last-child{width:46px}
+ .tip-address{gap:4px}
+ .tip-address :is(.provider-avatar,svg){width:12px;height:12px}
+ .acct,.cols{grid-template-columns:15px minmax(0,1fr) 32px 42px;gap:4px;padding-left:5px}
+ .choice,.acct .name,.num{font-size:11.5px}
+ .choice{gap:5px;padding-inline:5px}
+ .change-mode{width:28px}
+ .ungrouped{margin-left:-5px}
+ .availability,.capacity,.working-count{font-size:11px}
+ .group-row .choice{gap:5px}
+ .working-count{gap:3px;margin-left:0}
+ nav{gap:4px;font-size:11px}
+ .detail .acct{font-size:11.5px;grid-template-columns:15px minmax(0,1fr) 32px 38px}
+ .detail .profile .icon{padding:4px}
+ .detail .icon svg{width:14px}
+ .quotas{grid-template-columns:32px 38px;margin-right:31px;font-size:10px}
+ .quotas.order{margin-right:81px}
+ #pop .acct{padding-left:4px}
+}
+.wide header{border:0;padding:7px 12px}
+nav button{padding-block:8px 10px}
+.group-tabs{gap:4px;padding-bottom:11px}
+.group-tabs button{font-weight:600;font-size:12.5px;padding:6px 12px}
+.group-stats span:before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;background:#74d7ac;border-radius:50%;vertical-align:2px}
+.group-stats span:nth-child(2):before{background:var(--blue)}
+.group-stats span:last-child:before{background:var(--orange)}
+.detail{padding-block:14px}
+.detail .block{padding-block:14px}
+.detail .block.advanced{padding-block:10px}
+.advanced-switch{align-items:center;gap:9px;font-size:13px;padding:5px 0}
+.advanced-switch>span{font-size:12px;color:var(--muted)}
+.advanced-switch:has(:checked)>span,.advanced-switch:has(:checked) svg{color:var(--blue)}
+#advanced{appearance:none;display:grid;align-items:center;width:32px;height:18px;border:1px solid #83868b;border-radius:10px;background:#343538;cursor:pointer;margin:0}
+#advanced:before{content:'';border-radius:50%;width:12px;height:12px;background:#ddd;margin-left:2px}
+#advanced:checked{background:var(--blue);border-color:var(--blue)}
+#advanced:checked:before{margin-left:16px;background:#142b40}
+#group-rules{padding:5px 0 0 25px}
+.sharing,#reserve label{font-size:13px}
+.sharing{margin-top:0;padding:5px 0}
+.sharing:has(#parallel){margin-inline-start:24px}
+.reserve-source select{width:min(100%,390px);text-overflow:ellipsis}
+.reserve-source select option:disabled{color:var(--muted)}
+.members-panel .search{max-width:245px;flex:1;margin:0}
+.members-panel>.row{justify-content:space-between;margin-bottom:8px}
+.example{border:1px solid #394d5d;background:#202b34;padding:8px 14px 12px;border-radius:7px;font-size:12px}
+.example .row{flex-wrap:wrap}
+.example [role=status]{margin:5px 0 10px;color:#bdcbd6;line-height:1.55;overflow-wrap:anywhere}
+.example button{max-width:100%;overflow-wrap:anywhere}
+.example button.primary{background:#96caff;color:#11273d;font-weight:600}
+.example button.primary:hover{background:#b6dcff}
+.example b{color:var(--blue)}
+@media(max-width:680px){
+ .group-stats span:before{display:none}
+ .group-stats{gap:4px 10px;font-size:11.5px}
+ .advanced-switch,.sharing,#reserve label{font-size:12px}
+ #group-rules{padding-left:0}
+ .detail .block{padding-block:11px}
+ .example{padding:8px}
+ .members-panel>.row{flex-wrap:wrap}
+ .members-panel .search{min-width:110px}
+}
+@media(max-width:355px){
+ .advanced-switch>span{display:none}
+ .group-tabs button{padding-inline:7px}
+}
+@media(min-width:681px) and (max-height:730px){
+ .wide .top{margin-bottom:9px}
+ .group-tabs{padding-bottom:8px}
+ .detail .block{padding-block:10px}
+ .detail .block.advanced{padding-block:7px}
+ #reserve{margin-top:11px}
+ #reserve label,.sharing{padding-block:4px}
+ .segment{margin-block:7px 5px}
+ .detail{padding-block:11px}
+ .walkthrough #reserve label{padding-block:3px}
+ .walkthrough .example{padding:5px 12px 9px}
+ .example [role=status]{margin-block:0 6px}
+}
+</style>
+<main></main>
+<div id="pop" role="dialog"></div>
+<dialog></dialog>
+<script>
+const logos=["<span class=\"provider-avatar codex\" aria-hidden=\"true\"><svg class=\"agent-mark codex\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M14.949 6.547a3.94 3.94 0 0 0-.348-3.273 4.11 4.11 0 0 0-4.4-1.934A4.1 4.1 0 0 0 8.423.2 4.15 4.15 0 0 0 6.305.086a4.1 4.1 0 0 0-1.891.948 4.04 4.04 0 0 0-1.158 1.753 4.1 4.1 0 0 0-1.563.679A4 4 0 0 0 .554 4.72a3.99 3.99 0 0 0 .502 4.731 3.94 3.94 0 0 0 .346 3.274 4.11 4.11 0 0 0 4.402 1.933c.382.425.852.764 1.377.995.526.231 1.095.35 1.67.346 1.78.002 3.358-1.132 3.901-2.804a4.1 4.1 0 0 0 1.563-.68 4 4 0 0 0 1.14-1.253 3.99 3.99 0 0 0-.506-4.716m-6.097 8.406a3.05 3.05 0 0 1-1.945-.694l.096-.054 3.23-1.838a.53.53 0 0 0 .265-.455v-4.49l1.366.778q.02.011.025.035v3.722c-.003 1.653-1.361 2.992-3.037 2.996m-6.53-2.75a2.95 2.95 0 0 1-.36-2.01l.095.057L5.29 12.09a.53.53 0 0 0 .527 0l3.949-2.246v1.555a.05.05 0 0 1-.022.041L6.473 13.3c-1.454.826-3.311.335-4.15-1.098m-.85-6.94A3.02 3.02 0 0 1 3.07 3.949v3.785a.51.51 0 0 0 .262.451l3.93 2.237-1.366.779a.05.05 0 0 1-.048 0L2.585 9.342a2.98 2.98 0 0 1-1.113-4.094zm11.216 2.571L8.747 5.576l1.362-.776a.05.05 0 0 1 .048 0l3.265 1.86a3 3 0 0 1 1.173 1.207 2.96 2.96 0 0 1-.27 3.2 3.05 3.05 0 0 1-1.36.997V8.279a.52.52 0 0 0-.276-.445m1.36-2.015-.097-.057-3.226-1.855a.53.53 0 0 0-.53 0L6.249 6.153V4.598a.04.04 0 0 1 .019-.04L9.533 2.7a3.07 3.07 0 0 1 3.257.139c.474.325.843.778 1.066 1.303.223.526.289 1.103.191 1.664zM5.503 8.575 4.139 7.8a.05.05 0 0 1-.026-.037V4.049c0-.57.166-1.127.476-1.607s.752-.864 1.275-1.105a3.08 3.08 0 0 1 3.234.41l-.096.054-3.23 1.838a.53.53 0 0 0-.265.455zm.742-1.577 1.758-1 1.762 1v2l-1.755 1-1.762-1z\"></path></svg></span>","<span class=\"provider-avatar claude_code\" aria-hidden=\"true\"><svg class=\"agent-mark claude\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><path d=\"m19.6 66.5 19.7-11 .3-1-.3-.5h-1l-3.3-.2-11.2-.3L14 53l-9.5-.5-2.4-.5L0 49l.2-1.5 2-1.3 2.9.2 6.3.5 9.5.6 6.9.4L38 49.1h1.6l.2-.7-.5-.4-.4-.4L29 41l-10.6-7-5.6-4.1-3-2-1.5-2-.6-4.2 2.7-3 3.7.3.9.2 3.7 2.9 8 6.1L37 36l1.5 1.2.6-.4.1-.3-.7-1.1L33 25l-6-10.4-2.7-4.3-.7-2.6c-.3-1-.4-2-.4-3l3-4.2L28 0l4.2.6L33.8 2l2.6 6 4.1 9.3L47 29.9l2 3.8 1 3.4.3 1h.7v-.5l.5-7.2 1-8.7 1-11.2.3-3.2 1.6-3.8 3-2L61 2.6l2 2.9-.3 1.8-1.1 7.7L59 27.1l-1.5 8.2h.9l1-1.1 4.1-5.4 6.9-8.6 3-3.5L77 13l2.3-1.8h4.3l3.1 4.7-1.4 4.9-4.4 5.6-3.7 4.7-5.3 7.1-3.2 5.7.3.4h.7l12-2.6 6.4-1.1 7.6-1.3 3.5 1.6.4 1.6-1.4 3.4-8.2 2-9.6 2-14.3 3.3-.2.1.2.3 6.4.6 2.8.2h6.8l12.6 1 3.3 2 1.9 2.7-.3 2-5.1 2.6-6.8-1.6-16-3.8-5.4-1.3h-.8v.4l4.6 4.5 8.3 7.5L89 80.1l.5 2.4-1.3 2-1.4-.2-9.2-7-3.6-3-8-6.8h-.5v.7l1.8 2.7 9.8 14.7.5 4.5-.7 1.4-2.6 1-2.7-.6-5.8-8-6-9-4.7-8.2-.5.4-2.9 30.2-1.3 1.5-3 1.2-2.5-2-1.4-3 1.4-6.2 1.6-8 1.3-6.4 1.2-7.9.7-2.6v-.2H49L43 72l-9 12.3-7.2 7.6-1.7.7-3-1.5.3-2.8L24 86l10-12.8 6-7.9 4-4.6-.1-.5h-.3L17.2 77.4l-4.7.6-2-2 .2-3 1-1 8-5.5Z\"></path></svg></span>","<span class=\"provider-avatar model_api\" aria-hidden=\"true\"><svg class=\"agent-mark\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" aria-hidden=\"true\"><path d=\"M5 4 1 8l4 4m6-8 4 4-4 4M9.5 2l-3 12\"></path></svg></span>"],paths={"refresh":"M12.5 5A5 5 0 1 0 13 9M13 3v2.4h-2.4","folder":"M2 4.2h4l1.3 1.4H14v6.2H2z","settings":"M13.91 6.96L13.91 9.04L12.44 8.98L11.84 10.44L12.91 11.44L11.44 12.91L10.44 11.84L8.98 12.44L9.04 13.91L6.96 13.91L7.02 12.44L5.56 11.84L4.56 12.91L3.09 11.44L4.16 10.44L3.56 8.98L2.09 9.04L2.09 6.96L3.56 7.02L4.16 5.56L3.09 4.56L4.56 3.09L5.56 4.16L7.02 3.56L6.96 2.09L9.04 2.09L8.98 3.56L10.44 4.16L11.44 3.09L12.91 4.56L11.84 5.56L12.44 7.02ZM6 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z","search":"M7 2.5a4.5 4.5 0 1 0 2.9 7.95L13 13.5M7 2.5a4.5 4.5 0 0 1 2.9 7.95","check":"M3 8.5l3.2 3.2L13 5","clock":"M8 2.6a5.4 5.4 0 1 0 0 10.8 5.4 5.4 0 0 0 0-10.8zM8 5.2V8l2 1.4","plus":"M8 2.5v11M2.5 8h11","up":"M4 9.5 8 5.5l4 4","down":"M4 6.5 8 10.5l4-4","sliders":"M3 4.5h6M11 4.5h2M3 11.5h2M7 11.5h6M9 2.8v3.4M5 9.8v3.4","back":"M14 8H2m5-5L2 8l5 5"};
+const icon=(key,cls='')=>'<svg class="'+cls+'" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
+const workingIcon='<svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 10 6 0 12Z" fill="currentColor"/></svg>';
+Object.assign(paths,{
+ chat:'M3.5 2h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7l-4 2.5V12a2 2 0 0 1-1.5-2V4a2 2 0 0 1 2-2Z',
+ balance:'M2.2 10.8a6 6 0 1 1 11.6 0M8 8l2.6-2.6M3.7 12.4h8.6',
+ order:'M1.5 2l1-.6v3M1.5 7a1 1 0 0 1 2 0c0 .6-.8 1.1-2 2.2h2M1.5 11.6h2l-1.3 1.2a1 1 0 1 1-.7 1.6M6.5 3h8M6.5 8h8M6.5 13h8',
+ off:'M2 2l12 12M6 2.9A5.5 5.5 0 0 1 13 6M13.5 2.8V6h-3.2M3 5.8a5.5 5.5 0 0 0 7.2 7.2',
+ menu:'M2 3.5h12M2 8h12M2 12.5h12', close:'M3 3l10 10M13 3 3 13',
+ edit:'M3 10.5 10.8 2.7a1 1 0 0 1 1.4 0l1.1 1.1a1 1 0 0 1 0 1.4L5.5 13 2.5 13.5zM9.5 4l2.5 2.5',
+ folder:'M1.5 4V3h5l1.7 2H14.5v8H1.5z',
+ folderPlus:'M7 12.8H1.4V3h5L8 5h6.4v2.2M11.5 8.5v6M8.5 11.5h6',
+ trash:'M2 4h12M6 4V2h4v2M4 4l.6 10h6.8L12 4M7 7v4M9 7v4',
+ more:'M3 8h.6M7.7 8h.6M12.4 8h.6'
+});
+const $=s=>document.querySelector(s), main=$('main'), pop=$('#pop'), dialog=$('dialog');
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+// Fixed demo instants. Only their presentation depends on the viewer's locale and time zone.
+const demoReset=(hour,minute)=>Date.UTC(2026,11,27,hour,minute);
+const clock=new Intl.DateTimeFormat(undefined,{timeStyle:'short'});
+const resetTime=timestamp=>clock.format(timestamp);
+const list=['alex','team','design','mobile','web','test','stage','editor','media','news','store','sasha','tools','qa','dev'].map((id,i)=>({
+ email:id+'@example.com', plan:[2,11,13].includes(i)?'Max':'Plus', hour:[73,88,0,0,14,0,0,0,0,0,0,100,84,68,31][i],
+ week:[96,98,70,23,87,41,26,32,14,33,10,100,95,89,80][i],
+ reset:[null,null,demoReset(15,42),demoReset(17,10),null,demoReset(13,19),demoReset(13,34),demoReset(14,12),demoReset(15,14),demoReset(16,20),demoReset(16,41)][i]??null,
+ get chats(){return chats.filter(c=>c.account===this.id&&['running','awaiting_approval'].includes(c.status))},
+ get work(){return this.chats.length>0}
+}));
+list.forEach((a,i)=>a.id=i);
+const groups=[
+ {id:1,name:'Разработка',ids:[0,1,2,3],mode:'balance',reserve:'free'},
+ {id:2,name:'Сайт',ids:[4,5,6,7,8,9,10],mode:'order',reserve:'none'}
+];
+const defaults={mode:'balance'}, modes={balance:'По квоте',order:'По порядку',off:'Выключено'};
+// The selected route may change while a task continues on its original account.
+const chats=[
+ {title:'Проверка кода',target:'g1',account:0,status:'running'},
+ {title:'Вёрстка',target:'g2',account:4,status:'running'},
+ {title:'Тесты',target:'g1',account:1,status:'completed'}
+];
+const currentChat=chats[0];
+function clearTarget(target){
+ for(const chat of chats)if(chat.target===target)chat.target='';
+}
+let groupTab='rotation';
+let page='chat', active=1, nextId=3, query='', filter='', anchor, anchorRect;
+const find=id=>list.find(a=>a.id===id);
+const group=id=>groups.find(g=>g.id===id);
+const owner=id=>groups.find(g=>g.ids.includes(id));
+const free=()=>list.filter(a=>!owner(a.id));
+const current=()=>{
+ const selected=currentChat.target;
+ return selected.startsWith('g')?group(+selected.slice(1)):selected.startsWith('a')?owner(+selected.slice(1)):null;
+};
+const button=(action,body,cls='',title='',attrs='')=>`<button data-action="${action}" class="${cls}" ${title?'title="'+esc(title)+'" aria-label="'+esc(title)+'"':''} ${attrs}>${body}</button>`;
+const tool=(action,key,title,cls='')=>button(action,icon(key),'icon '+cls,title);
+const name=s=>`<span class="name flex" title="${esc(s)}">${esc(s)}</span>`;
+const modeIcon=(mode,title='Автопереключение\n'+modes[mode])=>`<span class="mode-icon ${mode}" title="${esc(title)}" aria-hidden="true">${icon(mode)}</span>`;
+function modeButton(target){
+ const scope=target.name?'группы «'+target.name+'»':'аккаунтов без группы';
+ const title='Изменить стратегию для '+scope+'\n'+modes[target.mode];
+ return button('strategy:'+(target.id||0),modeIcon(target.mode,title),'change-mode',title,'aria-haspopup="dialog" aria-controls="pop"');
+}
+const match=(s,q)=>s.toLowerCase().includes(q.trim().toLowerCase());
+function stats(g){
+ const rows=g.ids.map(find), resets=rows.filter(a=>a.reset).map(a=>a.reset).sort((a,b)=>a-b);
+ const active=rows.filter(a=>a.work);
+ return {rows,ready:rows.filter(a=>!a.reset&&!a.work).length,working:active.length,active,resets};
+}
+function profile(a,context,target){
+ const g=owner(a.id), chat=context==='chat', connections=context==='connections';
+ const chosen=chat&&currentChat.target==='a'+a.id;
+ const state=a.reset?'Лимит до '+resetTime(a.reset):a.work?'В работе — '+a.chats.map(c=>c===currentChat?'этот чат':'«'+c.title+'»').join(', '):a.plan;
+ const hint=`${a.email} (${a.plan})\nОсталось за 5 ч — ${a.hour}%${a.reset?', сброс в '+resetTime(a.reset):''}\nНедельный остаток — ${a.week}%`;
+ const cell=`${chosen?icon('check'):logos[+(a.plan==='Max')]}
+   <span class="flex"><span class="name">${a.email}</span><small class="name ${a.reset?'amber':''}">${esc(state)}</small></span>
+   <span class="num ${!a.hour?'amber':''}">${a.hour}%${connections?'<small>5 ч</small>':''}</span>
+   <span class="num">${a.week}%${connections?'<small>Неделя</small>':''}</span>`;
+ if(context==='add')return button('move:'+a.id+':'+target.id,cell,'acct',hint);
+ const entry=chat?button('select:a'+a.id,cell,'acct',hint,`aria-pressed="${chosen}" ${a.reset?'disabled':''}`)
+    :`<div class="acct" title="${hint}">${cell}</div>`;
+ const order=!chat&&!connections&&g?.mode==='order';
+ const arrows=order?['up','down'].map((key,i)=>button(key+':'+a.id,icon(key),'icon',i?'Переместить ниже':'Переместить выше',
+    g.ids[i?g.ids.length-1:0]===a.id?'disabled':'')).join(''):'';
+ return `<div class="row profile" data-account="${a.id}">${entry}${arrows}
+   ${connections?button('assign:'+a.id,name(g?.name||'Без группы'),'tag','Изменить группу') : ''}
+   ${tool('assign:'+a.id,g?'more':'folderPlus',g?'Изменить группу для '+a.email:'Добавить '+a.email+' в группу')}
+   ${connections?tool('remove:'+a.id,'trash','Удалить аккаунт '+a.email):''}</div>`;
+}
+const columns=(title,quick=false,quotas=true)=>`<div class="cols"><span class="${quick?'ungrouped':''}">${quick?modeButton(defaults):''}${title}</span>${quotas?'<span>5 ч</span><span>Неделя</span>':''}</div>`;
+function memberTable(rows){
+ if(!rows.length)return '';
+ return `<div class="tip-section"><table class="tip-members">
+  <thead><tr><th>Аккаунт</th><th>Тариф</th><th>5 ч</th><th>Неделя</th></tr></thead>
+  <tbody>${rows.map(a=>`<tr>
+   <td><div class="tip-address">${logos[+(a.plan==='Max')]}${name(a.email)}</div></td>
+   <td>${esc(a.plan)}</td><td class="${a.hour?'':'amber'}">${a.hour}%</td><td class="${a.week?'':'amber'}">${a.week}%</td>
+  </tr>`).join('')}</tbody>
+ </table></div>`;
+}
+function groupHint(g,{rows,ready,active,resets},{next,origin,explanation}){
+ const capacity=g.ids.length?'Свободно '+ready+' из '+g.ids.length:'Нет аккаунтов';
+ const line=(label,value)=>`<div class="tip-line"><span>${label}</span><strong>${esc(value)}</strong></div>`;
+ const chatLabel=c=>{
+   const target=c.target.startsWith('g')&&group(Number(c.target.slice(1)));
+   const other=target&&target!==g?`<small>Группа «${esc(target.name)}»</small>`:'';
+   return `<span class="chat-name">${icon('chat')}<span>${esc(c.title)}${other}</span></span>`;
+ };
+ const work=active.length?`<div class="tip-section tip-accounts">
+   <strong>Аккаунты в работе (${active.length})</strong><strong>Чат</strong>
+   ${active.map(a=>`<span>${esc(a.email)}</span><div>${a.chats.map(chatLabel).join('')}</div>`).join('')}
+ </div>`:'';
+ return `<div id="hint-${g.id}" class="group-tip" role="tooltip" hidden>
+  <div class="tip-line tip-title"><strong>${esc(g.name)}</strong><span>${capacity}</span></div>
+  ${resets.length?line('Лимит исчерпан',resets.length)+line('Следующий сброс',resetTime(resets[0])):''}
+  ${work}
+  ${memberTable(rows)}
+  ${origin?`<small class="tip-section">Можно продолжить на аккаунте ${owner(next.id)?'из группы «'+esc(origin)+'»':'без группы'}.</small>`:''}
+  ${explanation?`<small class="tip-section">${esc(explanation)}</small>`:''}
+ </div>`;
+}
+function groupChoice(g){
+ if(!match(g.name,query)&&!g.ids.some(id=>match(find(id).email,query)))return '';
+ const n=g.ids.length, selectedHere=currentChat.target==='g'+g.id;
+ const info=stats(g), {ready,working}=info;
+ const status=groupStatus(g,info), {availability,state=''}=status;
+ const choice=button('select:g'+g.id,`<strong class="name">${esc(g.name)}</strong>
+  ${n?`<span class="capacity">${ready}/${n}</span>`:''}
+  <span class="working-count ${working?'active':''}">${workingIcon}${working}</span>
+  <span class="availability ${state}">${availability}</span>`,
+  'choice','',`aria-label="${esc(g.name)}. ${availability}. Работающих аккаунтов ${working}" aria-describedby="hint-${g.id}" aria-pressed="${selectedHere}" ${n?'':'disabled'}`);
+ return `<div class="group-row">${modeButton(g)}${choice}${groupHint(g,info,status)}</div>`;
+}
+function picker(){
+ const selected=currentChat.target;
+ const visible=groups.map(groupChoice).join('');
+ const ungrouped=free(), singles=ungrouped.filter(a=>match(a.email+' '+a.plan,query));
+ const auto=match('Авто',query)&&list.length;
+ const g=current();
+ const pinned=g&&selected.startsWith('a')?find(+selected.slice(1)):null;
+ $('#picker').innerHTML=`
+  ${pinned?`<div class="pinned">${icon('check')}Выбран ${name(pinned.email)}</div>`:''}
+  ${auto?button('select:auto',icon(selected==='auto'?'check':'refresh')+'<strong class="flex">Авто</strong>','choice','Автоматический выбор аккаунта','aria-pressed="'+(selected==='auto')+'"'):''}
+  ${!selected?'<div class="zero">Выберите аккаунт или группу для чата</div>':''}
+  ${visible.length||!query?`<div class="line">Группы (${groups.length})${button('groups',icon('settings')+'Настроить','link','Настроить группы')}</div>`:''}
+  ${visible}
+  ${columns(`Без группы (${ungrouped.length})`,true,!!singles.length)}
+  ${singles.map(a=>profile(a,'chat')).join('')}
+  ${!auto&&!visible.length&&!singles.length?'<div class="zero">'+(list.length?'Нет совпадений':'Нет аккаунтов')+'</div>':''}`;
+ for(const b of document.querySelectorAll('.group-row .choice'))bindHint(b);
+}
+const searchBar=(placeholder,value)=>`<div class="search">${icon('search')}<input type="search" aria-label="${placeholder}" placeholder="${placeholder}" value="${esc(value)}"></div>`;
+function chat(){
+ main.innerHTML=`<header>${tool('menu','menu','Меню')}<strong class="flex">Аккаунты (${list.length})</strong>${button('connections','Подключения','link')}</header>
+ ${searchBar('Найти группу или аккаунт',query)}
+ <section id="picker" class="scroll"></section>`;
+ picker();
+ $('input').oninput=e=>{query=e.target.value;picker();$('#picker').scrollTop=0};
+}
+function strategy(g){
+ const mode=g.mode;
+ const desc={balance:'При равной загрузке выбирается аккаунт с наибольшим остатком недельной квоты.',
+ order:'При равной загрузке аккаунты выбираются по порядку в списке.',
+ off:'При сбое или лимите чат остановится до повторной отправки.'};
+ return `<h3>Автопереключение</h3><div class="segment">${Object.entries(modes).map(([id,label])=>
+  button('mode:'+id,modeIcon(id)+label,'','','aria-pressed="'+(mode===id)+'"')).join('')}</div>
+  <small>${desc[mode]}</small>`;
+}
+const ordinary=Object.freeze({lend:true,multiple:true,parallel:true,priority:false});
+const rules=g=>g?.advanced?g.custom:ordinary;
+const needsQueue=a=>a.work&&!rules(owner(a.id)).parallel;
+function sharesWith(source,g){
+ return source!==g&&rules(source).lend;
+}
+function sourceState(source){
+ if(!rules(source).lend)return 'Общий доступ запрещён';
+ const {rows,ready,resets}=stats(source);
+ if(!rows.length)return 'Нет аккаунтов';
+ if(source.mode==='off')return 'Автопереключение выключено';
+ if(resets.length===rows.length)return 'Лимиты исчерпаны';
+ if(ready)return 'Свободно '+ready+' из '+rows.length;
+ const busy=rows.length===1?'Аккаунт занят':resets.length?'Нет свободных аккаунтов':'Все заняты';
+ const {multiple,parallel}=rules(source);
+ return busy+(!multiple?', ждём освобождения':parallel?', можно принять ещё задачу':', новые задачи в очередь');
+}
+function choose(rows,mode){
+ if(mode==='off')return;
+ const start=mode==='order'?rows.findIndex(a=>a.id===currentChat.account)+1:0;
+ const available=rows.slice(start).concat(rows.slice(0,start)).filter(a=>!a.reset&&(!a.work||rules(owner(a.id)).multiple));
+ available.sort((a,b)=>Number(needsQueue(a))-Number(needsQueue(b))||a.chats.length-b.chats.length||(mode==='balance'?b.week-a.week:0));
+ return available[0];
+}
+function outsideChoices(g){
+ if(g.mode==='off'||g.reserve==='none')return [];
+ // A specific account is a direct choice, never broaden it to the whole list.
+ if(g.reserve==='free'&&g.reserveAccountId!=null){
+   return free().filter(a=>a.id===g.reserveAccountId&&!a.reset);
+ }
+ const candidates=[];
+ if(g.reserve==='free'||g.reserve==='shared'){
+   const next=choose(free(),defaults.mode);
+   if(next)candidates.push(next);
+ }
+ if(g.reserve==='other'||g.reserve==='shared'){
+   for(const source of groups){
+     if(!sharesWith(source,g))continue;
+     if(g.reserve==='other'&&g.reserveGroupId!=null&&source.id!==g.reserveGroupId)continue;
+     // Only direct members can be lent. Never follow another group's fallback.
+     const next=choose(source.ids.map(find),source.mode);
+     if(next)candidates.push(next);
+   }
+ }
+ return candidates;
+}
+function groupStatus(g,{rows,working,resets,ready}=stats(g)){
+ if(!rows.length)return {availability:'Нет аккаунтов',state:'empty',explanation:'Добавьте аккаунт, чтобы выбрать группу для чата.'};
+ if(g.mode==='off'&&ready)return {availability:'Готов',state:'ready',explanation:'Автопереключение выключено'};
+ const next=choose(resets.length===rows.length?outsideChoices(g):rows,g.mode);
+ if(next){
+   const source=owner(next.id);
+   const origin=source===g?'':source?source.name:'Без группы';
+   if(needsQueue(next))return {availability:'В очередь',queue:next,explanation:'Задача начнётся, когда аккаунт '+next.email+' освободится.'};
+   if(next.work&&!origin)return {availability:'В работе',next,origin};
+   return {availability:'Готов',state:'ready',next,origin};
+ }
+ if(working){
+   return {availability:'В работе',explanation:resets.length?'':'Все аккаунты группы выполняют задачи.'};
+ }
+ return {availability:'Следующий сброс в '+resetTime(resets[0])};
+}
+function settingsStatus(g){
+ const {availability,state,next,origin,queue}=groupStatus(g);
+ if(queue)return 'В очередь на аккаунте '+queue.email;
+ if(state==='empty')return availability;
+ if(g.mode==='off')return 'Автопереключение выключено';
+ if(!next)return availability;
+ const source=origin?(owner(next.id)?' (группа «'+origin+'»)':' (без группы)'):'';
+ return 'Следующий аккаунт — '+next.email+source;
+}
+// Optional, local-only walkthrough. Keep the chosen group separate from the running account.
+const demo=location.hash==='#rotation';
+const parallelDemo=location.hash==='#parallel';
+let taskNumber=3;
+function scheduleDemo(){
+ // Re-evaluate the oldest compatible tasks after an account is released.
+ const pending=chats.filter(c=>c.status==='queued');
+ while(pending.length){
+   const work=[];
+   for(const chat of pending){
+     const target=group(+chat.target.slice(1));
+     if(!target)continue;
+     const {next,queue}=groupStatus(target);
+     // An account can accept a task without starting it. Otherwise it waits for any eligible account.
+     chat.account=queue?.id;
+     if(next)work.push({chat,next,first:owner(next.id)===target&&rules(target).priority});
+   }
+   const candidate=work[0];
+   const job=candidate&&(work.find(row=>row.next===candidate.next&&row.first)||candidate);
+   if(!job)break;
+   Object.assign(job.chat,{account:job.next.id,status:'running'});
+   pending.splice(pending.indexOf(job.chat),1);
+ }
+}
+function parallelExample(g){
+ const account=find(4);
+ if(!account)return '';
+ const queue=chats.filter(c=>c.status==='queued');
+ const tasks=account.chats;
+ const label=c=>esc(c.title)+' ('+esc(group(+c.target.slice(1))?.name||'Без группы')+')';
+ const last=chats.at(-1);
+ const result=last.status==='running'&&find(last.account);
+ return `<section class="example">
+  <div class="row"><strong class="flex">${account.email}</strong><b>В работе ${tasks.length}</b>${button('reset','Сбросить пример','link')}</div>
+  <div role="status">${tasks.length?'Последняя задача — '+label(tasks.at(-1)):''}
+   ${queue.length?'<div class="amber">В очереди — '+queue.map(c=>label(c)+(find(c.account)?' → '+esc(find(c.account).email):' ждёт свободного аккаунта')).join(', ')+'</div>':''}
+   ${result&&result!==account?'<div>'+label(last)+' → '+esc(result.email)+'</div>':''}
+  </div>
+  <div class="row">${button('enqueue','Новая задача — '+esc(g.name),'primary')}
+  ${button('finish','Завершить одну задачу','link','',tasks.length?'':'disabled')}</div>
+ </section>`;
+}
+function demoTask(g){
+ if(!demo||currentChat.target!=='g'+g.id)return '';
+ const running=currentChat.status==='running'&&find(currentChat.account);
+ const restore=running&&owner(running.id)!==g&&g.ids.length&&g.ids.every(id=>find(id).reset);
+ const caption=running?'Задачу выполняет '+running.email:'Пример выбора аккаунта';
+ return `<div class="demo-task"><span class="flex">${esc(caption)}</span>
+  ${restore?button('restoreQuota','Восстановить квоту группы','link'):
+    button('startTask',running?'Завершить и начать следующую задачу':'Начать задачу','link')}
+ </div>`;
+}
+function sourceNote(g,key){
+ if(key==='free'){
+   if(!free().length)return 'Нет аккаунтов без группы.';
+   if(g.reserveAccountId==null)return defaults.mode==='off'?'Для аккаунтов без группы автопереключение выключено. Выберите конкретный аккаунт.':'';
+   const account=find(g.reserveAccountId);
+   if(!account)return 'Выбранный аккаунт удалён. Выберите другой аккаунт.';
+   if(owner(account.id))return 'Выбранный аккаунт перенесён в группу. Выберите другой аккаунт.';
+   if(account.reset)return 'Лимит выбранного аккаунта исчерпан до '+resetTime(account.reset)+'.';
+   return account.work?'Аккаунт занят, но может принять ещё одну задачу.':'';
+ }
+ const sources=groups.filter(item=>sharesWith(item,g));
+ if(groups.length===1)return 'Создайте ещё одну группу.';
+ if(!sources.length&&g.reserveGroupId==null)return 'Другие группы запретили общий доступ.';
+ if(g.reserveGroupId==null)return sources.every(s=>s.mode==='off')?'Во всех группах с общим доступом автопереключение выключено.':'';
+ const source=group(g.reserveGroupId);
+ if(!source)return 'Выбранная группа удалена. Выберите другой источник.';
+ if(!sources.includes(source))return 'Доступ к выбранной группе отключён. Выберите другую группу.';
+ if(source.mode==='off')return 'В выбранной группе автопереключение выключено.';
+ return source.ids.length?'':'В выбранной группе нет аккаунтов.';
+}
+function reserveSource(g,key){
+ const accounts=key==='free';
+ const sources=accounts?free():groups.filter(item=>item!==g);
+ const selected=accounts?g.reserveAccountId:g.reserveGroupId;
+ const note=sourceNote(g,key);
+ const noteId=accounts?'account-note':'source-note';
+ const missing=selected!=null&&!sources.some(item=>item.id===selected);
+ return `<div class="reserve-source" data-mode="${key}" ${g.reserve===key?'':'hidden'}>
+  ${sources.length?`
+  <select aria-label="${accounts?'Аккаунт без группы':'Откуда брать аккаунты'}" aria-describedby="${noteId}">
+   ${missing?`<option hidden disabled selected value="">${accounts?'Выберите аккаунт':'Выберите группу'}</option>`:''}
+   <option value="all" ${!accounts&&!sources.some(item=>sharesWith(item,g))?'disabled':''}>${accounts?'Все аккаунты без группы':'Все группы с общим доступом'}</option>
+   ${sources.map(item=>
+    `<option value="${item.id}" ${!accounts&&!sharesWith(item,g)?'disabled':''} ${item.id===selected?'selected':''}>${esc(accounts?item.email:item.name+' — '+sourceState(item))}</option>`).join('')}
+  </select>`:''}
+  <small class="amber" id="${noteId}" role="status" ${note?'':'hidden'}>${note}</small>
+ </div>`;
+}
+function rotationHelp(g){
+ switch(g.reserve){
+  case 'none':return 'Чат дождётся сброса лимита в этой группе.';
+  case 'free':return g.reserveAccountId==null?'Аккаунты из других групп не участвуют.':'Будет использоваться только выбранный аккаунт.';
+  case 'other':return g.reserveGroupId==null?'Участвуют только группы с общим доступом.':'Чат подождёт, если в выбранной группе нет доступных аккаунтов.';
+  case 'shared':return 'Участвуют аккаунты без группы и из групп с общим доступом.';
+ }
+}
+function reserveOptions(g){
+ const choices=[
+  ['none','Дождаться сброса'],
+  ['free','Использовать аккаунт без группы'],
+  ['other','Использовать другую группу'],
+  ['shared','Использовать любой доступный аккаунт']
+ ];
+ return `<fieldset id="reserve">
+  <legend><span class="row">При исчерпании лимитов группы
+   <button type="button" id="rotation-help" aria-label="Как выбирается аккаунт" aria-describedby="rotation-tip" aria-expanded="false"></button>
+  </span></legend>
+  <div id="rotation-tip" class="group-tip" role="tooltip" hidden>${rotationHelp(g)}</div>
+  ${choices.map(([key,label])=>`<label><input type="radio" name="reserve" value="${key}" ${g.reserve===key?'checked':''}>${label}</label>${key==='free'||key==='other'?reserveSource(g,key):''}`).join('')}
+ </fieldset>`;
+}
+function advancedSettings(g){
+ const {lend,priority,multiple,parallel}=rules(g);
+ const check=(id,title,checked)=>`<label class="sharing"><input type="checkbox" id="${id}" ${checked?'checked':''}>${title}</label>`;
+ return `<div class="block advanced">
+  <label class="advanced-switch">${icon('sliders')}<strong class="flex">Расширенные настройки</strong>
+   <span aria-hidden="true">${g.advanced?'Вкл.':'Выкл.'}</span>
+   <input type="checkbox" role="switch" id="advanced" aria-controls="group-rules" ${g.advanced?'checked':''}>
+  </label>
+  <div id="group-rules" ${g.advanced?'':'hidden'}>
+   ${check('lend','Разрешить другим группам использовать аккаунты этой группы',lend)}
+   ${check('multiple','Разрешить несколько задач на одном аккаунте',multiple)}
+   ${multiple?check('parallel','Разрешить параллельное выполнение задач',parallel):''}
+   ${lend?check('priority','Сначала задачи этой группы',priority):''}
+  </div>
+ </div>`;
+}
+function settingsGroup(g){
+ if(!g)return `<h2>Группы аккаунтов</h2><p>Создайте группу, чтобы выбрать её для чата.</p>${button('new','Создать группу','primary')}`;
+ const {ready,resets,working}=stats(g);
+ return `<div class="top row" title="${esc(settingsStatus(g))}"><div class="flex"><h2 class="name" title="${esc(g.name)}">${esc(g.name)}</h2>
+  ${g.ids.length?`<small class="group-stats">
+   <span>Свободно <strong>${ready}</strong></span>
+   <span>В работе <strong>${working}</strong></span>
+   <span>Лимит исчерпан <strong>${resets.length}/${g.ids.length}</strong></span>
+  </small>`:''}</div>
+  ${tool('rename','edit','Переименовать группу')}${tool('deleteGroup','trash','Удалить группу')}</div>
+  <div class="row group-tabs">
+   ${button('tab:rotation','Ротация','','','aria-pressed="'+(groupTab==='rotation')+'"')}
+   ${button('tab:members','Аккаунты ('+g.ids.length+')','','','aria-pressed="'+(groupTab==='members')+'"')}
+  </div>
+  ${groupTab==='members'?membersPanel(g):`
+   ${demo?`<div class="status" role="status"><span>${esc(settingsStatus(g))}</span></div>${demoTask(g)}`:''}
+   <div class="block">${strategy(g)}${g.mode==='off'?'':reserveOptions(g)}</div>
+   ${advancedSettings(g)}
+   ${parallelDemo?parallelExample(g):''}`}`;
+}
+function membersPanel(g){
+ return `<div class="block members-panel"><div class="row">${searchBar('Найти аккаунт','')}
+   ${button('add',icon('plus')+'Добавить аккаунт','link')}</div>
+   ${g.ids.length?`<div class="quotas ${g.mode}"><span>5 ч</span><span>Неделя</span></div>`+g.ids.map(id=>profile(find(id),'group')).join(''):'<div class="zero">Добавьте аккаунт, чтобы выбрать группу для чата.</div>'}
+  </div>`;
+}
+function settings(){
+ const tabs=[['connections','Подключения'],['groups','Группы'],['defaults','Модели и лимиты']];
+ main.innerHTML=`<header>${tool('chat','back','Вернуться в чат')}<strong class="flex">Настройки</strong>${tool('chat','close','Закрыть настройки')}</header>
+   <nav>${tabs.map(([id,label])=>button(id,label,'','',page===id?'aria-current="page"':'')).join('')}</nav>`;
+ if(page==='groups'){
+   const g=group(active)||groups[0];
+   active=g?.id;
+   main.insertAdjacentHTML('beforeend',`<div class="layout"><aside class="scroll"><div class="line">Группы (${groups.length})</div>
+    ${g?`<select class="compact-groups" aria-label="Выбрать группу для настройки">${groups.map(item=>
+      `<option value="${item.id}" ${item===g?'selected':''}>${esc(item.name)} (${item.ids.length})</option>`).join('')}</select>`:''}
+    ${groups.map(item=>button('group:'+item.id,icon('folder')+`<span class="flex"><strong class="name">${esc(item.name)}</strong><small>${modes[item.mode]}</small></span><span class="hint">${item.ids.length}</span>`,'',item.name,'aria-pressed="'+(item===g)+'"')).join('')}
+    ${button('new',icon('plus')+'Новая группа','link')}</aside>
+    <section class="detail scroll">${settingsGroup(g)}</section></div>`);
+   const reserve=$('#reserve');
+   const field=$('.members-panel input');
+   if(field)field.oninput=()=>{
+     for(const row of main.querySelectorAll('.members-panel .profile'))row.hidden=!match(find(+row.dataset.account).email,field.value);
+   };
+   if(g)$('.compact-groups').onchange=e=>openPage('groups',+e.target.value);
+   if(reserve)bindHint($('#rotation-help'),true);
+   if(reserve)reserve.onchange=e=>{
+     if(e.target.matches('select')){
+       const box=e.target.closest('.reserve-source'), key=box.dataset.mode;
+       const id=e.target.value==='all'?null:Number(e.target.value);
+       if(key==='free')g.reserveAccountId=id;
+       else g.reserveGroupId=id;
+       const note=box.querySelector('small');
+       note.textContent=sourceNote(g,key);
+       note.hidden=!note.textContent;
+     }else{
+       g.reserve=e.target.value;
+       for(const box of reserve.querySelectorAll('.reserve-source'))box.hidden=box.dataset.mode!==g.reserve;
+     }
+     if(parallelDemo){
+       const scroll=$('.detail').scrollTop;
+       const selector=e.target.matches('select')?'.reserve-source[data-mode="'+g.reserve+'"] select':'input[name=reserve]:checked';
+       render();$('.detail').scrollTop=scroll;$(selector)?.focus({preventScroll:true});return;
+     }
+     $('.top').title=settingsStatus(g);
+     if(demo)$('.status span').textContent=settingsStatus(g);
+     $('#rotation-tip').textContent=rotationHelp(g);
+   };
+   const advanced=$('.advanced');
+   if(advanced)advanced.onchange=e=>{
+     const {id,checked}=e.target;
+     if(id==='advanced'){
+       g.custom??={...ordinary};
+       g.advanced=checked;
+     }else g.custom[id]=checked;
+     render(id);
+     if(id==='advanced'&&checked)$('#group-rules').scrollIntoView({block:'nearest'});
+   };
+ }else if(page==='defaults'){
+   main.insertAdjacentHTML('beforeend',`<section class="detail scroll"><h2>Аккаунты без группы</h2>
+    <p class="hint">Эта стратегия действует и в режиме «Авто». У каждой группы своя стратегия.</p>
+    <div class="block">${strategy(defaults)}</div></section>`);
+ }else{
+   main.insertAdjacentHTML('beforeend',`<section class="detail scroll"><div class="top row"><h2 class="flex">Аккаунты (${list.length})</h2>
+     ${button('reset','Сбросить макет','link')}</div>${searchBar('Найти аккаунт',filter)}<div id="rows"></div></section>`);
+   function fill(){
+    $('#rows').innerHTML=list.filter(a=>match(a.email,filter)).map(a=>profile(a,'connections')).join('')||'<div class="zero">Нет аккаунтов</div>';
+   }
+   fill();
+   $('input').oninput=e=>{filter=e.target.value;fill()};
+ }
+}
+const actionEl=key=>main.querySelector('[data-action="'+key+'"]');
+function render(focus){
+ if(parallelDemo)scheduleDemo();
+ const scroll=focus&&$('.detail,#picker')?.scrollTop;
+ const side=focus&&$('aside')?.scrollLeft;
+ hideHint();
+ hidePopup(false);
+ main.classList.toggle('wide',page!=='chat');
+ if(page==='chat')chat();else settings();
+ if(scroll) $('.detail,#picker').scrollTop=scroll;
+ if(side&&$('aside'))$('aside').scrollLeft=side;
+ if($('aside'))$('aside [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+ if(focus)(actionEl(focus)||document.getElementById(focus))?.focus({preventScroll:true});
+}
+function notice(text,undo){
+ const box=document.createElement('div');
+ box.id='notice';box.setAttribute('role','status');
+ box.innerHTML=name(text)+(undo?button('undo','Отменить','link'):'')+tool('dismiss','close','Скрыть');
+ main.append(box);
+ if(undo)actionEl('undo').onclick=()=>{undo();render()};
+ actionEl('dismiss').onclick=()=>box.remove();
+}
+let hintTimer, pinnedHint;
+function bindHint(b,clickable=false){
+ const tip=document.getElementById(b.getAttribute('aria-describedby'));
+ b.onpointerenter=()=>{if(!pinnedHint)showHint(b,tip)};
+ b.onblur=()=>{if(!tip.hidden||!pinnedHint)hideHint()};
+ b.onpointerleave=tip.onpointerleave=()=>{
+   if(pinnedHint)return;
+   clearTimeout(hintTimer);
+   if(!tip.hidden)hintTimer=setTimeout(hideHint,150);
+ };
+ tip.onpointerenter=()=>clearTimeout(hintTimer);
+ b.onfocus=()=>{if(b.matches(':focus-visible'))showHint(b,tip)};
+ if(clickable)b.onclick=()=>{
+   if(pinnedHint===b)hideHint();
+   else showHint(b,tip,true);
+ };
+}
+function hideHint(){
+ clearTimeout(hintTimer);
+ pinnedHint=null;
+ $('#rotation-help')?.setAttribute('aria-expanded','false');
+ const hint=$('.group-tip:not([hidden])');
+ if(hint)hint.hidden=true;
+}
+function showHint(b,tip,pin=false){
+ hideHint();
+ if(anchor)return;
+ const show=()=>{
+   if(!b.isConnected||anchor)return;
+   const r=b.getBoundingClientRect();
+   if(pin)pinnedHint=b;
+   if(b.hasAttribute('aria-expanded'))b.setAttribute('aria-expanded','true');
+   tip.style.maxHeight=Math.max(r.top-10,innerHeight-r.bottom-10)+'px';
+   tip.hidden=false;
+   tip.scrollTop=0;
+   const left=tip.id==='rotation-tip'?r.left-tip.offsetWidth/2:r.right-tip.offsetWidth;
+   placePopup(tip,r,left);
+ };
+ if(pin)show();
+ else hintTimer=setTimeout(show,250);
+}
+function placePopup(panel,r,left){
+ const top=r.bottom+panel.offsetHeight+6<=innerHeight?r.bottom+3:r.top-panel.offsetHeight-3;
+ panel.style.left=Math.max(6,Math.min(innerWidth-panel.offsetWidth-6,left))+'px';
+ panel.style.top=Math.max(6,Math.min(innerHeight-panel.offsetHeight-6,top))+'px';
+}
+function hidePopup(restore=true){
+ pop.removeAttribute('open');
+ pop.replaceChildren();
+ pop.removeAttribute('aria-label');
+ pop.classList.remove('profiles');
+ if(anchor){
+   anchor.removeAttribute('aria-expanded');
+   if(restore)anchor.focus({preventScroll:true});
+   anchor=null;
+ }
+}
+function popup(b,title,body,sub=''){
+ hideHint();
+ if(anchor===b){hidePopup();return}
+ hidePopup(false);
+ anchor=b;b.setAttribute('aria-expanded','true');
+ pop.innerHTML=`<div class="head"><strong>${esc(title)}</strong>${sub?'<small class="name">'+esc(sub)+'</small>':''}</div>`+body;
+ pop.classList.toggle('profiles',!!pop.querySelector('.acct'));
+ pop.setAttribute('aria-label',title);
+ pop.setAttribute('open','');
+ const r=b.getBoundingClientRect(), box=main.getBoundingClientRect();
+ anchorRect=r;
+ const left=r.left<box.left+60?r.left:r.right-pop.offsetWidth;
+ placePopup(pop,r,left);
+ (pop.querySelector('[aria-pressed=true]')||pop.querySelector('button'))?.focus({preventScroll:true});
+}
+function strategyPopup(b,id){
+ const target=id?group(id):defaults;
+ const options=Object.entries(modes).map(([key,label])=>
+   button('applyMode:'+id+':'+key,modeIcon(key)+label,'','','aria-pressed="'+(target.mode===key)+'"')).join('');
+ const settings=id?button('groups:'+id,icon('settings')+'Настройки группы','create')
+   :button('defaults',icon('settings')+'Модели и лимиты','create');
+ popup(b,'Автопереключение',options+settings,target.name||'Без группы и режим «Авто»');
+}
+function promptBox(title,detail,label,submit,initial){
+ const form=initial!==undefined;
+ hidePopup();
+ dialog.innerHTML=`<form><h2 id="prompt">${esc(title)}</h2>
+  ${detail?'<p>'+esc(detail)+'</p>':''}
+  ${form?`<input aria-label="Название группы" placeholder="Название группы" required maxlength="60" value="${esc(initial)}">`:''}
+  <div class="row"><button type="button" class="border">Отмена</button>
+    <button class="${form?'primary':'danger'}">${label}</button></div></form>`;
+ dialog.setAttribute('aria-labelledby','prompt');
+ const input=dialog.querySelector('input');
+ dialog.querySelector('.border').onclick=()=>dialog.close();
+ if(input)input.oninput=()=>input.setCustomValidity('');
+ dialog.querySelector('form').onsubmit=e=>{
+   e.preventDefault();
+   const value=input?.value.trim();
+   if(input&&(!value||groups.some(g=>g.name.toLowerCase()===value.toLowerCase()&&g.name!==initial))){
+     input.setCustomValidity(value?'Такое название уже есть':'Введите название');input.reportValidity();return;
+   }
+   dialog.close();submit(value);
+ };
+ dialog.showModal();
+ input?.select();
+}
+function assign(b,id){
+ const existing=owner(id);
+ const items=groups.filter(g=>g!==existing).map(g=>button('move:'+id+':'+g.id,
+  icon('folder')+name(g.name)+'<span class="hint">'+g.ids.length+'</span>')).join('');
+ popup(b,existing?'Переместить в группу':'Добавить в группу',items+
+   button('new:'+id,icon('plus')+'Новая группа','create')+
+   (existing?button('move:'+id,icon('back')+'Убрать из группы'):''
+   ),find(id).email);
+}
+function move(id,target,created=false){
+ const old=owner(id), pos=old?.ids.indexOf(id);
+ if(old)old.ids.splice(pos,1);
+ if(target)target.ids.push(id);
+ render('assign:'+id);
+ const msg=find(id).email+' → '+(target?.name||'Без группы')+')';
+ notice(msg,()=>{
+   if(target)target.ids.splice(target.ids.indexOf(id),1);
+   if(old)old.ids.splice(pos,0,id);
+   if(created)groups.splice(groups.indexOf(target),1);
+ });
+}
+function removeAccount(id){
+ const g=owner(id);
+ const info=(g?'Аккаунт автоматически исчезнет из группы «'+g.name+'». ':'')+
+  (g?.ids.length===1?'Группа останется пустой. ':'')+'История чатов сохранится.';
+ promptBox('Удалить '+find(id).email+'?',info,'Удалить аккаунт',()=>{
+   if(g)g.ids.splice(g.ids.indexOf(id),1);
+   list.splice(list.findIndex(a=>a.id===id),1);
+   clearTarget('a'+id);
+   render('connections');notice('Аккаунт удалён');
+ });
+}
+function openPage(next,id){
+ if(next==='groups'){active=id||current()?.id||active;groupTab='rotation'}
+ page=next;render();
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-action]');
+ if(anchor&&!pop.contains(e.target)&&b!==anchor)hidePopup(false);
+ if(!b||b.disabled)return;
+ const [action,value,to]=b.dataset.action.split(':'), id=Number(value), g=group(active);
+ switch(action){
+  case 'enqueue':
+    chats.push({title:'№'+(++taskNumber),target:'g'+g.id,status:'queued'});
+    render('enqueue');break;
+  case 'finish':{
+    const running=find(4)?.chats[0];
+    if(running)running.status='completed';
+    render('finish');break;
+  }
+  case 'tab':groupTab=value;render(b.dataset.action);break;
+  case 'restoreQuota':{
+    const {rows,resets}=stats(g);
+    const account=rows.find(a=>a.reset===resets[0]);
+    if(account)Object.assign(account,{hour:100,reset:null});
+    render();break;
+  }
+  case 'startTask':{
+    currentChat.status='completed';
+    const {next}=groupStatus(g);
+    if(next)Object.assign(currentChat,{account:next.id,status:'running'});
+    render();
+    if(!next)notice('Нет доступного аккаунта для автопереключения');
+    break;
+  }
+  case 'menu':popup(b,'Настройки',button('connections',icon('sliders')+'Подключения')+button('groups',icon('folder')+'Группы')+button('defaults',icon('settings')+'Модели и лимиты'));break;
+  case 'chat':case 'defaults':case 'connections':case 'groups':openPage(action,id);break;
+  case 'group':openPage('groups',id);break;
+  case 'select':{
+    currentChat.target=value;query='';
+    render(b.dataset.action);actionEl(b.dataset.action)?.scrollIntoView({block:'nearest'});break;
+  }
+  case 'mode':(page==='groups'?g:defaults).mode=value;render(b.dataset.action);break;
+  case 'strategy':strategyPopup(b,id);break;
+  case 'applyMode':
+    (id?group(id):defaults).mode=to;
+    hidePopup(false);picker();actionEl('strategy:'+id).focus({preventScroll:true});break;
+  case 'assign':assign(b,id);break;
+  case 'add':{
+    const accounts=free();
+    popup(b,'Добавить в «'+g.name+'»',accounts.length
+      ?columns(`Без группы (${accounts.length})`)+accounts.map(a=>profile(a,'add',g)).join('')
+      :'<small>Все аккаунты распределены</small>'+button('connections','Перейти в подключения','link'));break;
+  }
+  case 'move':move(id,group(Number(to)));break;
+  case 'up':case 'down':{
+    const i=g.ids.indexOf(id),j=i+(action==='up'?-1:1);
+    [g.ids[i],g.ids[j]]=[g.ids[j],g.ids[i]];render(b.dataset.action);break;
+  }
+  case 'new':promptBox('Новая группа',find(id)?.email||'','Создать',title=>{
+    const item={id:nextId++,name:title,ids:[],mode:defaults.mode,reserve:'none'};
+    groups.push(item);
+    if(find(id))move(id,item,true);else openPage('groups',item.id);
+  },'');break;
+  case 'rename':promptBox('Переименовать группу','','Сохранить',title=>{g.name=title;render()},g.name);break;
+  case 'deleteGroup':promptBox('Удалить группу «'+g.name+'»?','Аккаунты останутся в «Подключениях» и перейдут в список «Без группы».','Удалить группу',()=>{
+    clearTarget('g'+g.id);
+    groups.splice(groups.indexOf(g),1);render();
+  });break;
+  case 'remove':removeAccount(id);break;
+  case 'reset':location.reload();break;
+ }
+});
+document.addEventListener('keydown',e=>{
+ if(dialog.open||e.key==='Escape'&&CSS.supports('selector(:open)')&&$('select:open'))return;
+ if(anchor){
+   if(e.key==='Escape'){e.preventDefault();hidePopup()}
+   if(['ArrowDown','ArrowUp','Tab'].includes(e.key)){
+     const items=[...pop.querySelectorAll('button')];
+     if(!items.length)return;
+     const step=e.key==='ArrowUp'||e.shiftKey?-1:1;
+     e.preventDefault();items[(items.indexOf(document.activeElement)+step+items.length)%items.length].focus();
+   }
+   return;
+ }
+ const tip=$('.group-tip:not([hidden])');
+ if(tip&&['PageUp','PageDown'].includes(e.key)){
+   e.preventDefault();
+   tip.scrollBy(0,(e.key==='PageUp'?-1:1)*tip.clientHeight*0.9);
+   return;
+ }
+ if(e.key!=='Escape')return;
+ e.preventDefault();
+ if(tip){hideHint();return}
+ const field=main.querySelector('input[type=search]');
+ if(field?.value){field.value='';field.dispatchEvent(new Event('input'));field.focus()}
+ else if(page!=='chat')openPage('chat');
+});
+window.addEventListener('resize',()=>{hideHint();hidePopup()});
+window.addEventListener('hashchange',()=>location.reload());
+document.addEventListener('scroll',e=>{
+ if(e.target.matches?.('.group-tip'))return;
+ hideHint();
+ if(!anchor)return;
+ const rect=anchor.getBoundingClientRect();
+ if(rect.x!==anchorRect.x||rect.y!==anchorRect.y)hidePopup(false);
+},true);
+if(['groups','connections','defaults'].includes(location.hash.slice(1)))page=location.hash.slice(1);
+if(parallelDemo)main.classList.add('walkthrough');
+if(demo||parallelDemo){
+ page='groups';
+ for(const c of chats)c.status='completed';
+ currentChat.account=null;
+ Object.assign(group(1),{mode:'order',reserve:'other',reserveGroupId:2});
+ Object.assign(group(2),{mode:'balance'});
+ for(const id of [0,1])Object.assign(find(id),{hour:0,reset:demoReset(15,42)});
+ [20,90,50].forEach((week,i)=>Object.assign(find(4+i),{hour:56,reset:null,week}));
+}
+if(parallelDemo){
+ group(2).ids=[4];
+ groups.push({id:nextId++,name:'Переводы',ids:[11,12],mode:'balance',reserve:'none'},
+             {id:nextId++,name:'Аналитика',ids:[5,6,7,8,9,10],mode:'order',reserve:'none'});
+ for(const id of [5,6])Object.assign(find(id),{hour:0,reset:demoReset(16,30)});
+ for(let n=1;n<=taskNumber;n++)chats.push({title:'№'+n,target:'g2',status:'running',account:4});
+}
+render();
+</script>
+</html>

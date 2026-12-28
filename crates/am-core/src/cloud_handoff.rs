@@ -1190,6 +1190,7 @@ mod tests {
             switch_back: false,
             handoff_state: "none".into(),
             provider_account_id: None,
+            account_route: None,
             pinned_account_id: None,
             rotate_accounts: None,
             rotation_strategy: Default::default(),

@@ -10,10 +10,13 @@ from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
+MANUAL = sorted((ROOT / "docs/manual").rglob("*.md"))
 ENTRY_POINTS = (
     "AGENTS.md", "CLAUDE.md", "CONTEXT.md", "RULES.md", "ISSUES.md", "PRODUCT.md",
     "prompt-next-session.md", "docs/README.md", "docs/development/README.md", "docs/development/verification.md",
     "docs/listing/README.md", "docs/listing/tribute.md", "docs/project-history.md", "scripts/README.md",
+    "README.md", "docs/development/readthedocs.md", "docs/listing/marketplace.md",
+    "docs/ru/README.md", "docs/ru/usage.md",
     "jetbrains/PRIVACY.md", "jetbrains/README.md", "landing/README.md",
     "docs/listing/jetbrains/description.html", "docs/listing/jetbrains/getting-started.html",
 )
@@ -57,10 +60,11 @@ def check_rotation_copy():
             yield f"{file.relative_to(ROOT)}: check the short description for a provider pair (П16)"
     sources = [
         "README.md", "PRODUCT.md", "docs/README.md", "docs/ru/README.md", "docs/ru/usage.md",
-        "docs/listing/local.md", "docs/listing/marketplace.md", "jetbrains/README.md",
+        "docs/listing/marketplace.md", "jetbrains/README.md",
         "jetbrains/plugin.xml", "landing/src/App.tsx",
     ]
     sources.extend(file.relative_to(ROOT).as_posix() for file in (ROOT / "docs/listing/jetbrains").glob("*.*"))
+    sources.extend(file.relative_to(ROOT).as_posix() for file in MANUAL)
     for name in sources:
         source = read(ROOT / name)
         # Include wrapped sentences and lists below a separate Markdown heading.
@@ -91,6 +95,7 @@ def main():
     parser.add_argument("--release", action="store_true", help="require a completed execution record for package.json")
     args = parser.parse_args()
     files = [ROOT / name for name in ENTRY_POINTS]
+    files.extend(MANUAL)
     files.extend(sorted((ROOT / "docs/listing/jetbrains").glob("*.md")))
     for group in ("rules", "issues", "product", "backlog"):
         files.extend(sorted((ROOT / "docs" / group).glob("*.md")))

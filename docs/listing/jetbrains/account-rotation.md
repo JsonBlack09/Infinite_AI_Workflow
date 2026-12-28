@@ -7,9 +7,11 @@ Each time an account reaches its limit, Infinite AI Workflow automatically picks
 ### Set up rotation
 
 1. In the plugin's **Settings → Connections**, connect at least two eligible accounts. Use only accounts and providers authorized for your project.
-2. In the chat's agent menu, enable **Auto-switch accounts**.
-3. Choose **In order** to follow your list or **Balance limits** to prefer the highest percentage of weekly quota remaining.
+2. Open **Settings → Groups**, create a group and add the accounts.
+3. In **Rotation**, choose **In order** or **Most weekly quota left**. Save the group and select its name in the chat.
 4. Leave the budget unlimited or set a token budget. A percentage of one account's weekly quota pins the task to that account.
+
+[Read the Docs](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/)
 
 ### Follow a switch
 

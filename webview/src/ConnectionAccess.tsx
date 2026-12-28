@@ -6,14 +6,14 @@ export const textOnly: ApiAccess = { rotation: false, files: false, commands: fa
 export const needsAgent = (access: ApiAccess) => access.rotation || access.files || access.commands;
 
 export function accessSummary(access: ApiAccess) {
-  return [access.files && t("Project files"), access.commands && t("Run commands")].filter(Boolean).join(" · ") || t("Text only");
+  return [access.files && t("Project files"), access.commands && t("Run commands")].filter(Boolean).join(", ") || t("Text only");
 }
 
 export function ConnectionAccess({ value, onChange, disabled }: {
   value: ApiAccess; onChange(value: ApiAccess): void; disabled?: boolean;
 }) {
   const options = [
-    ["rotation", "refresh", t("Automatic rotation"), t("This account receives the task summary during rotation.")],
+    ["rotation", "refresh", t("Automatic rotation"), t("When switching, this account may receive the entire conversation.")],
     ["files", "folder", t("Project files"), t("Allow reading and editing project files")],
     ["commands", "terminal", t("Run commands"), t("Require confirmation before each command")],
   ] as const;

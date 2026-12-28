@@ -48,6 +48,10 @@ export class CodingChat {
   get prompts() { return this.pending; }
   get tool() { return this.activity; }
   answer(id:string,option?:string,answers?:Record<string,string>) {
+    if (option === undefined && answers === undefined) {
+      if (!this.pending.some(prompt => prompt.id === id)) return;
+      return this.stop();
+    }
     this.client.answer(id,{option,answers});
   }
   dispose() {

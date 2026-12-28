@@ -38,6 +38,7 @@ async fn future_request_waits_for_done_even_across_account_rotation() {
             &t.id,
             am_proto::AgentThreadUpdate {
                 rotate_accounts: Some(true),
+                account_route: None,
                 pinned_account_id: Some(pool.accounts[0].id.clone()),
                 ..Default::default()
             },
@@ -473,6 +474,7 @@ async fn retry_on_next_account_preserves_the_prompt_and_counts_once() {
             &chat.id,
             am_proto::AgentThreadUpdate {
                 rotate_accounts: Some(true),
+                account_route: None,
                 pinned_account_id: Some(pool.accounts[0].id.clone()),
                 ..Default::default()
             },

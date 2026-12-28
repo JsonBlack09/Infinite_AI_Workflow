@@ -1,4 +1,6 @@
-import type { AgentThreadEvent } from "./types";
+import type { AgentThread, AgentThreadEvent } from "./types";
+import { sessionBranches } from "../sessionBranches";
+import { promptTexts, type PromptCursor, type PromptPage } from "../promptHistory";
 
 /** How many events a view gets when it opens a conversation, and per older page. */
 export const TRANSCRIPT_PAGE = 600;
@@ -14,6 +16,32 @@ export type FetchTranscript = (
   threadId: string,
   page: { limit: number; before?: string | null },
 ) => Promise<AgentThreadEvent[]>;
+
+/** Read outside the visible transcript without moving its scroll position or
+ * sending tool output to the webview. A single turn can span many pages. */
+export async function earlierPrompts(
+  threads: AgentThread[], threadId: string, cursor: PromptCursor, fetch: FetchTranscript,
+): Promise<PromptPage> {
+  const thread = threads.find(t => t.id === threadId);
+  const branch = thread && sessionBranches(threads.filter(t => t.project_id === thread.project_id)).get(threadId);
+  const parts = branch ? [branch.head, ...branch.earlier] : [];
+  let index = parts.findIndex(part => part.id === cursor.partId);
+  let before = cursor.before;
+  const seen = new Set<string>();
+  while (index >= 0 && parts[0].id === threadId) {
+    if (!before) index++;
+    const partId = parts[index]?.id;
+    if (!partId) break;
+    const events = await fetch(partId, { limit: TRANSCRIPT_PAGE + 1, before });
+    const next = events.length > TRANSCRIPT_PAGE ? events[1].id : null;
+    if (next && (next === before || seen.has(next))) break;
+    if (next) seen.add(next);
+    const texts = promptTexts(partId, events.slice(-TRANSCRIPT_PAGE));
+    if (texts.length) return { texts, older: next || parts[index + 1] ? { partId, before: next } : null };
+    before = next;
+  }
+  return { texts: [], older: null };
+}
 
 type Loading = {
   threadId: string;

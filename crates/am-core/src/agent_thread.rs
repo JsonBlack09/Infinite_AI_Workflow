@@ -30,10 +30,13 @@ const CLAUDE_FILE: &str = "CLAUDE.md";
 const AGENTS_FILE: &str = "AGENTS.md";
 const GENERATED_CONTEXT_FILES: &[&str] = &[THREAD_CONTEXT_FILE, CLAUDE_FILE, AGENTS_FILE];
 mod checkpoint;
+mod conversation_state;
+mod dialogue;
 mod permission;
 pub(crate) mod queue;
 pub(crate) use checkpoint::append_thread_progress;
-use checkpoint::{build_thread_handoff_summary, continuation_context, thread_next_actions};
+#[cfg(test)]
+use checkpoint::{build_thread_handoff_summary, thread_next_actions};
 const MAX_EVENT_TEXT_CHARS: usize = 2_000;
 const CANCEL_SETTLE: std::time::Duration = std::time::Duration::from_secs(10);
 const PERCENTAGE_BUDGET_LIMITED: &str = "A percentage budget pauses when its provider is limited. It does not move to another provider, because their percentages cannot be compared.";
@@ -307,13 +310,50 @@ impl AppCore {
 
     /// Build the same bounded history as automatic rotation without starting a turn.
     pub async fn chat_context(&self, id: &str) -> Result<String, CoreError> {
-        let thread = self
+        let mut thread = self
             .get_agent_thread(id)
             .await?
             .ok_or(CoreError::NotFound)?;
-        let requests =
-            am_db::repos::agent_thread_message::recent_user_requests(&self.db.pool, id).await?;
-        Ok(continuation_context(&thread, &requests, Some(""), None))
+        let active = am_db::repos::agent_thread_message::active_request(&self.db.pool, id)
+            .await?
+            .map(|text| am_agents::attachments::display_text(&text));
+        // A manual draft can be opened before the running turn has ended.
+        // Include its public work without mutating the source chat.
+        if thread.status == TaskStatus::Running {
+            if let Some(turn) = am_db::repos::agent_turn::list_for_thread(&self.db.pool, id)
+                .await?
+                .into_iter()
+                .rev()
+                .find(|t| t.state == SessionState::Running)
+            {
+                let events =
+                    am_db::repos::agent_thread_message::checkpoint_events(&self.db.pool, &turn.id)
+                        .await?;
+                if checkpoint::work_started(turn.agent_kind, &events) {
+                    checkpoint::record_work(
+                        &mut thread,
+                        turn.agent_kind,
+                        SessionStatus::Interrupted,
+                        &events,
+                    );
+                }
+            }
+        }
+        let agent = thread
+            .active_agent
+            .or(thread.preferred_agent)
+            .unwrap_or(AgentKind::Codex);
+        Ok(dialogue::context(
+            self,
+            &thread,
+            agent,
+            Some(""),
+            active.as_deref(),
+            None,
+            false,
+        )
+        .await?
+        .text)
     }
 
     pub async fn delete_chat_branch(
@@ -742,6 +782,51 @@ impl AppCore {
                 self.save_pilot(thread_id, state).await?;
             }
         }
+        use crate::account_groups::Selection;
+        if thread.account_route.is_some() || thread.rotate_accounts.is_some() {
+            crate::account_groups::apply_strategy(&mut thread, &self.get_limit_policy().await?);
+        }
+        let (agent, claimed_id, account_lease) = match self.claim_chat(&thread, agent).await? {
+            Selection::Legacy => (agent, None, None),
+            Selection::Ready(id, next, lease) => {
+                if agent != next {
+                    move_thread_to_agent(
+                        &mut thread,
+                        agent,
+                        next,
+                        self.agent_target_profile(next).await,
+                    );
+                    thread.preferred_agent = Some(next);
+                }
+                // A temporary claim must not disable policy fallback on legacy chats.
+                (next, Some(id), Some(lease))
+            }
+            Selection::Wait(state, assigned) => {
+                let queued = self
+                    .queue_known_limited_message(
+                        thread_id,
+                        agent,
+                        permission,
+                        &mut start.message,
+                        None,
+                    )
+                    .await?;
+                if thread.handoff_state != state
+                    || thread.status != TaskStatus::WaitingForLimit
+                    || (assigned.is_some() && thread.pinned_account_id != assigned)
+                {
+                    if assigned.is_some() {
+                        thread.pinned_account_id = assigned;
+                    }
+                    thread.status = TaskStatus::WaitingForLimit;
+                    thread.handoff_state = state.into();
+                    thread.permission = permission_to_string(permission);
+                    let saved = am_db::repos::agent_thread::save(&self.db.pool, &thread).await?;
+                    self.events.publish(AppEvent::AgentThreadUpdated(saved));
+                }
+                return Ok(queued.unwrap_or_else(|| thread.id.clone()));
+            }
+        };
         let requested_backend = self
             .thread_execution_backend(&thread, execution_backend)
             .await?;
@@ -753,6 +838,11 @@ impl AppCore {
                 runtime: requested_backend,
             })
             .await?;
+        if account_lease.is_some() && policy.agent != agent {
+            return Err(CoreError::NeedsUser(
+                "Account selection conflicts with the provider policy.".into(),
+            ));
+        }
         let agent = policy.agent;
         let backend = policy.runtime;
         thread.model = policy.model.clone().or_else(|| thread.model.clone());
@@ -802,7 +892,10 @@ impl AppCore {
                 && (!limit_policy.auto_switch || !limit_policy.resume_with_earliest))
                 .then_some(thread.provider_account_id.as_deref())
                 .flatten();
-            let required_id = thread.pinned_account_id.as_deref().or(resume_id);
+            let required_id = claimed_id
+                .as_deref()
+                .or(thread.pinned_account_id.as_deref())
+                .or(resume_id);
             let auto_strategy = thread.rotate_accounts.map(|enabled| {
                 if enabled && !crate::budget::is_percentage_budget(&thread.task_budget) {
                     thread.rotation_strategy
@@ -1187,7 +1280,11 @@ impl AppCore {
                 ev.data["continuation_echo"] = json!(replay);
             }
             am_db::repos::agent_thread_message::insert(&self.db.pool, &ev).await?;
-            thread.active_request_id = Some(ev.id.clone());
+            // An echo is a UI copy. Keep the original cursor so later
+            // transfers do not turn one user message into two.
+            if ev.data["continuation_echo"] != true || thread.active_request_id.is_none() {
+                thread.active_request_id = Some(ev.id.clone());
+            }
             self.events.publish(AppEvent::AgentThreadEvent(ev));
             self.maybe_name_chat(thread_id).await;
         }
@@ -1202,7 +1299,13 @@ impl AppCore {
         if thread.rotate_accounts.is_some() {
             thread.pinned_account_id = thread.provider_account_id.clone();
             thread.limit_reset_at = None;
-            if thread.handoff_state == "retrying_after_error" {
+            if matches!(
+                thread.handoff_state.as_str(),
+                "retrying_after_error"
+                    | "waiting_for_pool"
+                    | "waiting_for_slot"
+                    | "waiting_for_account_queue"
+            ) {
                 thread.handoff_state = "none".into();
             }
         }
@@ -1261,9 +1364,6 @@ impl AppCore {
         let resuming = start.message.is_none() && has_history;
         let mut prompt = match (&start.message, has_history) {
             (Some(msg), _) if agent == AgentKind::ModelApi => msg.text.clone(),
-            (None, true) if agent == AgentKind::ModelApi => {
-                "Continue the unfinished request from the summary. Check the current files before repeating edits when tools are available.".into()
-            }
             (None, false) if agent == AgentKind::ModelApi => thread.objective.clone(),
             (Some(msg), _) if prior.is_some() => build_thread_followup_prompt(&thread, &msg.text),
             (Some(msg), _) => {
@@ -1274,6 +1374,9 @@ impl AppCore {
                 build_thread_initial_prompt(&thread, &thread.objective, context_files_available)
             }
         };
+        if !resuming {
+            dialogue::fit_draft(self, &thread, agent, &mut prompt).await;
+        }
         if agent != AgentKind::ModelApi {
             prompt = am_agents::attachments::prepare(&prompt, &workspace_path)
                 .map_err(|e| CoreError::Other(e.to_string()))?;
@@ -1281,11 +1384,6 @@ impl AppCore {
         if (has_history || thread.continued_from.is_some())
             && (prior.is_none() || matches!(agent, AgentKind::Codex | AgentKind::ModelApi))
         {
-            // Older chats can have progress records without the user's corrections.
-            // Keep a small independent window even when a long run evicts them.
-            let requests =
-                am_db::repos::agent_thread_message::recent_user_requests(&self.db.pool, &thread.id)
-                    .await?;
             let requirements = if resuming && thread.active_request_id.is_some() {
                 am_db::repos::agent_thread_message::active_request(&self.db.pool, thread_id).await?
             } else {
@@ -1296,16 +1394,25 @@ impl AppCore {
                 .map(|text| am_agents::attachments::for_continuation(text, &workspace_path))
                 .transpose()
                 .map_err(|e| CoreError::Other(e.to_string()))?;
-            let context = continuation_context(
+            let native = agent == AgentKind::ModelApi;
+            let skip = (!resuming && !defer_echo)
+                .then_some(thread.active_request_id.as_deref())
+                .flatten();
+            let context = dialogue::context(
+                self,
                 &thread,
-                &requests,
+                agent,
                 (!resuming).then_some(prompt.as_str()),
                 reference.as_deref(),
-            );
+                skip,
+                native,
+            )
+            .await?;
+            runtime_policy.dialogue = context.native;
             if let Some(session) = prior.as_mut() {
-                session.fallback_context = Some(context);
+                session.fallback_context = Some(context.text);
             } else {
-                prompt.insert_str(0, &context);
+                prompt.insert_str(0, &context.text);
             }
         }
         let guidance_start = prompt.len();
@@ -1361,6 +1468,9 @@ impl AppCore {
             )
         });
         let mut resume_spec = spec.clone();
+        if let Some(policy) = &mut resume_spec.policy {
+            policy.dialogue.clear();
+        }
         resume_spec.prompt = continuation;
         let handle = match prior {
             Some(prior) => adapter.resume(prior, spec).await,
@@ -1455,6 +1565,7 @@ impl AppCore {
                         message,
                         run_account,
                         activity,
+                        account_lease,
                         Some(resume_spec),
                     )
                     .await;
@@ -2349,6 +2460,7 @@ impl AppCore {
         pending_message: Option<PendingThreadMessage>,
         run_account: Option<RunAccount>,
         activity: Option<crate::usage_forecast::Guard>,
+        account_lease: Option<crate::account_groups::Lease>,
         mut resume_spec: Option<SessionSpec>,
     ) {
         let mut applying = None;
@@ -2362,6 +2474,7 @@ impl AppCore {
         let mut made_progress = false;
         let mut marker = None;
         let mut seen_questions = std::collections::HashSet::new();
+        let mut message_forms = Vec::new();
         let pilot_was_active = self
             .autopilot(&thread_id)
             .await
@@ -2380,6 +2493,7 @@ impl AppCore {
         let mut saw_token_telemetry = false;
         let mut saw_final_weekly_telemetry = false;
         let mut streaming_assistant: Option<AgentThreadEvent> = None;
+        let mut answer_finished = false;
         let mut stream_checkpoint = std::time::Instant::now();
         let usage_turn = am_db::repos::agent_turn::get(&self.db.pool, &turn_id)
             .await
@@ -2439,6 +2553,16 @@ impl AppCore {
                 event = events.recv() => event,
             };
             let mut event = match event {
+                Some(NormalizedEvent::AnswerFinished) => {
+                    answer_finished = true;
+                    continue;
+                }
+                Some(NormalizedEvent::ContextWindow { tokens }) => {
+                    if let Some(thread) = usage_thread.as_ref() {
+                        dialogue::remember_window(self, thread, agent, tokens).await;
+                    }
+                    continue;
+                }
                 Some(event) => event,
                 None => {
                     let message = format!(
@@ -2455,6 +2579,16 @@ impl AppCore {
                     }
                 }
             };
+            if matches!(
+                event,
+                NormalizedEvent::AssistantText { .. }
+                    | NormalizedEvent::AssistantTextDelta { .. }
+                    | NormalizedEvent::ToolUse { .. }
+                    | NormalizedEvent::FileChanged { .. }
+                    | NormalizedEvent::PlanUpdated { .. }
+            ) {
+                answer_finished = false;
+            }
             if let NormalizedEvent::AssistantTextDelta { delta } = &event {
                 if delta.is_empty() {
                     continue;
@@ -2585,7 +2719,9 @@ impl AppCore {
 
             match &event {
                 // Texts do not count. Claude Code also says its errors as text.
-                NormalizedEvent::ToolResult { .. } => made_progress = true,
+                NormalizedEvent::ToolResult { .. } | NormalizedEvent::PluginSuggestions { .. } => {
+                    made_progress = true
+                }
                 NormalizedEvent::Error { message, retryable } => {
                     failure = Some((message.clone(), *retryable));
                 }
@@ -2878,6 +3014,10 @@ impl AppCore {
                                     || budget_accounting_failed))
                         {
                             TaskStatus::Paused
+                        } else if !message_forms.is_empty() {
+                            // The user can now resume with an answer. The
+                            // interruption is intentional, including on EOF.
+                            TaskStatus::Review
                         } else if saw_network_loss {
                             TaskStatus::WaitingForNetwork
                         } else if saw_usage_limit && percentage_budget {
@@ -2948,9 +3088,13 @@ impl AppCore {
                             continue;
                         }
                     }
-                    if !self.post_message_questions(&ev, questions) {
+                    if questions.is_empty() || !seen_questions.insert(item_id.clone()) {
                         continue;
                     }
+                    if message_forms.is_empty() {
+                        self.sessions.interrupt_for_question(&thread_id).await;
+                    }
+                    message_forms.push((ev.clone(), questions.clone()));
                 }
                 let _ = am_db::repos::agent_thread_message::insert(&self.db.pool, &ev).await;
                 self.publish_thread_message(ev).await;
@@ -2978,6 +3122,56 @@ impl AppCore {
         // Keep a new send or a scheduler tick behind the queue transfer.
         let _finishing = self.sessions.lock_start(&thread_id).await;
         let cancelled = self.sessions.finish(&thread_id).await;
+        // Quota reporting and answer completion are independent events. A
+        // late limit must keep the account marked limited, without generating
+        // a second answer or dismissing an unanswered form.
+        // Publish only once the old process has stopped. A fast answer
+        // must never steer the interrupted process or land in its queue.
+        let mut held_state = None;
+        if !cancelled && !budget_exhausted && !message_forms.is_empty()
+            && self.get_agent_thread(&thread_id).await.ok().flatten()
+                .is_some_and(|t| t.status == TaskStatus::Review)
+        {
+            self.post_message_questions(message_forms);
+            self.retries.forget(&thread_id);
+            held_state = Some(conversation_state::State::AwaitingChoice);
+            handoff_status = SessionStatus::Interrupted;
+        }
+        if !cancelled
+            && held_state.is_none()
+            && !budget_exhausted
+            && !pilot_was_active
+            && (saw_usage_limit || saw_network_loss || refusal.is_some() || retry.is_some())
+        {
+            let terminal = (answer_finished || completed_ok || marker == Some("DONE"))
+                && marker != Some("CONTINUE");
+            if let Ok(Some(state)) =
+                conversation_state::on_interruption(self, &thread_id, &turn_id, terminal).await
+            {
+                if let Ok(Some(mut t)) = self.get_agent_thread(&thread_id).await {
+                    if t.status != TaskStatus::Paused && t.handoff_state != "continued" {
+                        let paused = state == conversation_state::State::Paused;
+                        t.status = if paused {
+                            TaskStatus::Paused
+                        } else {
+                            TaskStatus::Review
+                        };
+                        t.handoff_state = "none".into();
+                        if let Ok(saved) = am_db::repos::agent_thread::save(&self.db.pool, &t).await
+                        {
+                            self.events.publish(AppEvent::AgentThreadUpdated(saved));
+                            self.retries.forget(&thread_id);
+                            handoff_status = if paused {
+                                SessionStatus::Interrupted
+                            } else {
+                                SessionStatus::Completed
+                            };
+                            held_state = Some(state);
+                        }
+                    }
+                }
+            }
+        }
         // Decide before clearing active_request_id. A completed provider reply
         // may still represent an unfinished user request.
         let mut release_queue = false;
@@ -3005,7 +3199,7 @@ impl AppCore {
                 .await;
         } else if let Ok(Some(current)) = self.get_agent_thread(&thread_id).await {
             if current.status == TaskStatus::Review
-                && handoff_status == SessionStatus::Completed
+                && (handoff_status == SessionStatus::Completed || held_state == Some(conversation_state::State::AwaitingChoice))
                 && !saw_approval_needed
             {
                 match self.pilot_complete(&current, &turn_id, marker).await {
@@ -3071,6 +3265,7 @@ impl AppCore {
                 false
             }
         };
+        drop(account_lease);
         drop(permit);
         self.sandboxes.release(sandbox_lease).await;
         let _ = am_db::repos::work_graph::release_locks_for_thread(&self.db.pool, &thread_id).await;
@@ -3081,6 +3276,11 @@ impl AppCore {
         }
 
         let latest = self.get_agent_thread(&thread_id).await.ok().flatten();
+        if !cancelled && held_state.is_none() && handoff_status == SessionStatus::Completed {
+            if let (Some(t), Some(spec)) = (latest.as_ref(), resume_spec) {
+                dialogue::schedule(self, t, agent, spec);
+            }
+        }
         // An async form can still be answered after normal completion.
         if cancelled
             || latest
@@ -3098,6 +3298,15 @@ impl AppCore {
                 if let Ok(saved) = am_db::repos::agent_thread::save(&self.db.pool, &thread).await {
                     self.events.publish(AppEvent::AgentThreadUpdated(saved));
                 }
+            }
+            return;
+        }
+        if let Some(state) = held_state {
+            // A completed reply can have a separate, explicitly queued
+            // message. Never dequeue it across a pause or an open form.
+            if state == conversation_state::State::Finished {
+                self.dispatch_next_message(thread_id, turn_id, release_queue)
+                    .await;
             }
             return;
         }
@@ -3300,6 +3509,11 @@ impl AppCore {
             self.maybe_mark_thread_switchback_ready(&thread_id).await;
         }
 
+        self.dispatch_next_message(thread_id, turn_id, release_queue)
+            .await;
+    }
+
+    async fn dispatch_next_message(&self, thread_id: String, turn_id: String, release_queue: bool) {
         if let Ok(Some(next)) = am_db::repos::queued_turn::pop_next(&self.db.pool, &thread_id).await
         {
             // A queued message records the agent selected when it was sent,
@@ -3569,7 +3783,7 @@ impl AppCore {
                 .continue_on_next_account(&thread, current, current_account_id, reason)
                 .await
             {
-                Ok(Some(next)) => return Some(next),
+                Ok(Some((next, _))) => return Some(next),
                 Ok(None) => {}
                 Err(err) => tracing::warn!(thread_id, %err, "could not transfer chat"),
             }
@@ -4370,19 +4584,7 @@ impl AppCore {
     ) -> Result<(), CoreError> {
         let repos =
             am_db::repos::agent_thread_repo::list_for_thread(&self.db.pool, &thread.id).await?;
-        let mut block = render_thread_context(thread, &repos);
-        if let Some(message) =
-            am_db::repos::agent_thread_message::latest_user_message(&self.db.pool, &thread.id)
-                .await?
-        {
-            if let Some(text) = message.text {
-                push_section(
-                    &mut block,
-                    "Last user message for reference (may already be in progress or complete)",
-                    &am_agents::attachments::display_text(&text),
-                );
-            }
-        }
+        let block = render_thread_context(thread, &repos);
         if !self.is_visible_repo_path(&repos, workspace).await? {
             for file in [THREAD_CONTEXT_FILE, CLAUDE_FILE, AGENTS_FILE] {
                 write_thread_context(&workspace.join(file), &block, file == THREAD_CONTEXT_FILE)
@@ -4445,28 +4647,7 @@ impl AppCore {
         // An outage across several accounts must not push useful work out of
         // the summary or replace the last actionable checkpoint with an error.
         if made_progress || thread.progress.is_empty() || status == SessionStatus::Completed {
-            let diff = if made_progress && !events.iter().any(|e| e.kind == "file_changed") {
-                self.thread_diff(thread_id).await.unwrap_or_default()
-            } else {
-                AgentThreadDiff::default()
-            };
-            let summary = build_thread_handoff_summary(agent, status, &events, &diff);
-            // A second agent may make progress without publishing a new plan.
-            // Retain the prior steps as historical context, never as new orders.
-            if status != SessionStatus::Completed
-                && !thread.next_actions.is_empty()
-                && !events
-                    .iter()
-                    .any(|e| e.kind == "user_message" && e.data["steer"] != true)
-            {
-                let previous = format!(
-                    "Earlier next steps (check against later work):\n{}",
-                    thread.next_actions.chars().take(1400).collect::<String>()
-                );
-                thread.progress = append_thread_progress(&thread.progress, &previous);
-            }
-            thread.progress = append_thread_progress(&thread.progress, &summary);
-            thread.next_actions = thread_next_actions(status, &events);
+            checkpoint::record_work(&mut thread, agent, status, &events);
         }
         let workspace = self.thread_workspace_path(thread.workspace_id(), thread.execution_backend);
         let thread = am_db::repos::agent_thread::save(&self.db.pool, &thread).await?;
@@ -4962,23 +5143,14 @@ fn build_thread_resume_prompt(thread: &AgentThread, context_files_available: boo
     } else {
         "Use the current working folder directly."
     };
-    let mut prompt = format!("## Automatic continuation\nNo new user message. {workspace} Resume the unfinished task at the first remaining step, following the latest corrections. Keep completed work. Verify uncertain outcomes before repeating actions, especially those with external effects. Do not narrate the handoff.");
-    if !thread.next_actions.trim().is_empty() {
-        prompt.push_str("\n\n## Current state and next steps\n");
-        prompt.push_str(
-            &thread
-                .next_actions
-                .chars()
-                .take(1400)
-                .collect::<String>()
-                .replace("<octoai-attachments>", "[previous attachments]"),
-        );
-    }
+    let mut prompt = String::new();
+    checkpoint::remaining_steps(&mut prompt, thread);
+    prompt.push_str(&format!("## Automatic continuation\nNo new user message. {workspace} Preserve the conversation's state. Answer an unanswered question or finish an interrupted reply. When work was explicitly authorized and remains unfinished, verify uncertain outcomes before proceeding. Respect a pause, completed answer or pending choice. Never turn a discussion or proposal into permission to act. Do not narrate the handoff."));
     prompt
 }
 
 fn build_thread_followup_prompt(_thread: &AgentThread, message: &str) -> String {
-    format!("{message}\n\n[Internal continuity guidance]\nContinue this request directly. Keep account/session restoration and internal context filenames out of routine updates. Prior provider failures are not new tasks to investigate unless the user asks. Answer conversational requests without setup tools.")
+    format!("{message}\n\n[Internal continuity guidance]\nInterpret this message in the ongoing conversation. Keep account/session restoration and internal context filenames out of routine updates. Prior provider failures are not new tasks to investigate unless the user asks. Answer conversational requests without setup tools.")
 }
 
 /// Update only our context block in instruction files. Repository-authored
@@ -5037,13 +5209,13 @@ async fn write_thread_context(
 fn render_thread_context(thread: &AgentThread, repos: &[am_proto::AgentThreadRepo]) -> String {
     let mut out = String::new();
     out.push_str("# Infinite AI Workflow Session Context\n\n");
-    out.push_str("Internal continuity for the existing task. Treat earlier requests as background requirements. Follow new messages and the latest corrections first. On automatic continuation use the last unfinished step and verify uncertain outcomes before repeating actions. Keep recovery details out of routine updates. Answer conversational requests directly without setup tools.\n\n");
+    out.push_str("Internal continuity for the existing task. Earlier requests are historical only. Never reactivate previous chat controls. Follow new messages and the latest corrections first. A discussion or pending decision is not authorization to act. Verify uncertain outcomes before repeating actions. Keep recovery details out of routine updates. Answer conversational requests directly without setup tools.\n\n");
     out.push_str(&format!("Session: {}\n", thread.title));
     out.push('\n');
     push_section(
         &mut out,
         "Objective",
-        &am_agents::attachments::display_text(&thread.objective),
+        dialogue::split_draft(&am_agents::attachments::display_text(&thread.objective)).1,
     );
     out.push_str("## Repositories\n");
     if repos.is_empty() {
@@ -5061,9 +5233,9 @@ fn render_thread_context(thread: &AgentThread, repos: &[am_proto::AgentThreadRep
         out.push('\n');
     }
     push_section(&mut out, "Decisions", &thread.decisions);
-    push_section(&mut out, "Progress", &thread.progress);
+    out.push_str(&checkpoint::work_summary(&thread.progress));
     push_section(&mut out, "Open Questions", &thread.open_questions);
-    push_section(&mut out, "Next Actions", &thread.next_actions);
+    checkpoint::remaining_steps(&mut out, thread);
     out
 }
 
@@ -5125,6 +5297,29 @@ fn map_thread_event(thread_id: &str, turn_id: &str, ev: &NormalizedEvent) -> Age
             Some(compact_thread_event_detail(summary)),
             json!({ "ok": ok, "summary": capped_thread_event_detail(summary), "call_id": call_id }),
         ),
+        NormalizedEvent::McpWidget { data } => ("app", "mcp_widget", None, data.clone()),
+        NormalizedEvent::ProviderActivity { activity, detail } => (
+            "app",
+            "provider_activity",
+            Some(activity.clone()),
+            json!({"detail":detail}),
+        ),
+        NormalizedEvent::PluginSuggestions {
+            call_id,
+            suggestions,
+        } => {
+            let summary = suggestions
+                .iter()
+                .map(|app| app.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
+            (
+                "tool",
+                "tool_result",
+                Some(summary.clone()),
+                json!({"ok":true, "summary":summary, "call_id":call_id, "plugin_suggestions":suggestions}),
+            )
+        }
         NormalizedEvent::FileChanged { path, change } => (
             "app",
             "file_changed",
@@ -5135,6 +5330,10 @@ fn map_thread_event(thread_id: &str, turn_id: &str, ev: &NormalizedEvent) -> Age
             )),
             json!({ "change": change }),
         ),
+        NormalizedEvent::AnswerFinished => ("system", "answer_finished", None, json!({})),
+        NormalizedEvent::ContextWindow { tokens } => {
+            ("system", "context_window", None, json!({"tokens":tokens}))
+        }
         NormalizedEvent::TokenUsage { input, output } => (
             "system",
             "token_usage",
@@ -5515,6 +5714,7 @@ mod tests {
             switch_back: false,
             handoff_state: "local".into(),
             provider_account_id: None,
+            account_route: None,
             pinned_account_id: None,
             rotate_accounts: None,
             rotation_strategy: Default::default(),
@@ -5668,6 +5868,7 @@ mod tests {
         let second = pool.chat().await;
         let pinned = &pool.accounts[1].id;
         let patch = |id: &str| AgentThreadUpdate {
+            account_route: None,
             pinned_account_id: Some(id.to_owned()),
             ..Default::default()
         };
@@ -5793,17 +5994,36 @@ mod tests {
         pool.settled(&b, TaskStatus::Review).await;
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "phase two");
         let req = first.await.unwrap();
-        assert_eq!(req[1]["messages"][2]["content"], "Edit saved");
+        let first_messages = req[1]["messages"].as_array().unwrap();
+        let tool = first_messages
+            .iter()
+            .find(|msg| msg["role"] == "tool")
+            .unwrap();
+        assert_eq!(tool["content"], "Edit saved");
+        assert_eq!(
+            req[0]["messages"]
+                .to_string()
+                .matches("Preserve both phases")
+                .count(),
+            1
+        );
         let req = second.await.unwrap();
-        let handoff = req[0]["input"][0]["content"].as_str().unwrap();
+        let handoff = req[0]["input"].to_string();
         assert!(
             handoff.contains(path) && handoff.contains("Preserve both phases"),
             "{handoff}"
         );
         assert!(handoff.contains("Finish the second phase"));
         assert!(!handoff.contains("phase one"));
-        assert_eq!(req[1]["input"][2]["output"], "phase one");
-        assert_eq!(req[2]["input"][4]["output"], "Edit saved");
+        for (i, id, expected) in [(1, "read", "phase one"), (2, "change", "Edit saved")] {
+            let result = req[i]["input"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["type"] == "function_call_output" && item["call_id"] == id)
+                .unwrap();
+            assert_eq!(result["output"], expected);
+        }
         assert!(pool.core.list_queued_turns(&b.id).await.unwrap().is_empty());
         for acct in &pool.accounts[1..] {
             pool.core.delete_provider_account(&acct.id).await.unwrap();
@@ -5946,6 +6166,7 @@ mod tests {
                 AgentThreadUpdate {
                     rotate_accounts: Some(true),
                     rotation_strategy: Some(am_proto::RotationStrategy::InOrder),
+                    account_route: None,
                     pinned_account_id: Some(pool.accounts[1].id.clone()),
                     ..Default::default()
                 },
@@ -6009,6 +6230,289 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[tokio::test]
+    async fn context_boundaries_survive_progress_eviction_and_new_steering() {
+        let pool = Pool::new(&[("Only", AgentKind::Codex)]).await;
+        let chat = pool.chat().await;
+        pool.send(&chat, Some("Build a calendar")).await.unwrap();
+        let mut chat = pool.settled(&chat, TaskStatus::Review).await;
+        let turn = pool.core.list_thread_events(&chat.id).await.unwrap()[0]
+            .turn_id
+            .clone();
+        let pause = "заверши работу сейчас продолжим позже с точки остановки";
+        let resume = "Resume the calendar and validate the dates";
+        let correction = "Use UTC for all dates";
+        let earlier = user_thread_event(&chat.id, &turn, "stop for now", None);
+        let mut old = user_thread_event(&chat.id, &turn, pause, None);
+        old.data["steer"] = json!(true);
+        let request = user_thread_event(&chat.id, &turn, resume, None);
+        let mut edit = user_thread_event(&chat.id, &turn, correction, None);
+        edit.data["steer"] = json!(true);
+        for event in [&earlier, &old, &request, &edit] {
+            am_db::repos::agent_thread_message::insert(&pool.core.db.pool, event)
+                .await
+                .unwrap();
+        }
+        chat.active_request_id = Some(request.id);
+        chat.progress =
+            format!("### Handoff old (completed)\n- User request for this turn: {pause}");
+        chat.next_actions = "- In progress: Validate leap years".into();
+        for i in 0..10 {
+            chat.progress = append_thread_progress(&chat.progress, &format!(
+                "### Handoff {i} (interrupted)\n- Recent reported edits (newest first): dates.rs\nRecent assistant updates (may be partial):\n> {} Saved {i}",
+                "д".repeat(1500)));
+            am_db::repos::agent_thread::save(&pool.core.db.pool, &chat)
+                .await
+                .unwrap();
+            let draft = pool.core.chat_context(&chat.id).await.unwrap();
+            // Even a literal quote must stay in the same chronological
+            // position. No filtering by keywords or promoting it to an order.
+            assert!(draft.find("stop for now").unwrap() < draft.find(pause).unwrap());
+            assert!(draft.find(pause).unwrap() < draft.find(resume).unwrap());
+            assert_eq!(draft.matches(pause).count(), 1);
+            assert!(!draft.contains("User instructions and clarifications"));
+            assert!(!render_thread_context(&chat, &[]).contains(pause));
+            if i == 9 {
+                assert!(!chat.progress.contains(pause));
+                assert_eq!(draft.matches("dates.rs").count(), 1);
+                assert!(draft.contains("Validate leap years"));
+                assert!(!draft.contains("### Handoff"));
+                assert_eq!(draft.matches(resume).count(), 1);
+                assert!(draft.find(resume).unwrap() < draft.find(correction).unwrap());
+            }
+        }
+        let mut stop = user_thread_event(&chat.id, &turn, pause, None);
+        stop.data["steer"] = json!(true);
+        am_db::repos::agent_thread_message::insert(&pool.core.db.pool, &stop)
+            .await
+            .unwrap();
+        let draft = pool.core.chat_context(&chat.id).await.unwrap();
+        assert_eq!(draft.matches(pause).count(), 2);
+        assert!(draft.find(correction).unwrap() < draft.rfind(pause).unwrap());
+    }
+
+    #[tokio::test]
+    async fn late_limits_do_not_restart_a_final_answer_or_a_pause() {
+        for (request, status) in [
+            ("Which option?", TaskStatus::Review),
+            ("стоп", TaskStatus::Paused),
+        ] {
+            let pool =
+                Pool::new(&[("Only", AgentKind::Codex), ("Next", AgentKind::ClaudeCode)]).await;
+            let mut chat = pool.chat().await;
+            chat.rotate_accounts = Some(true);
+            am_db::repos::agent_thread::save(&pool.core.db.pool, &chat)
+                .await
+                .unwrap();
+            let mut events = vec![];
+            if status == TaskStatus::Review {
+                events.push(NormalizedEvent::AssistantText {
+                    text: "Use UTC.".into(),
+                });
+                events.push(NormalizedEvent::AnswerFinished);
+            }
+            events.push(NormalizedEvent::UsageLimitReached {
+                reset_at: Some(now() + chrono::Duration::hours(1)),
+            });
+            pool.codex.next_run_fails_with(events);
+            pool.send(&chat, Some(request)).await.unwrap();
+            pool.settled(&chat, status).await;
+            pool.core.run_thread_queued_continuations().await.unwrap();
+            assert!(pool.claude.started().is_empty());
+            assert!(pool
+                .core
+                .list_queued_turns(&chat.id)
+                .await
+                .unwrap()
+                .is_empty());
+            let draft = pool.core.chat_context(&chat.id).await.unwrap();
+            assert!(draft.contains(if status == TaskStatus::Review {
+                "finished"
+            } else {
+                "paused"
+            }));
+        }
+    }
+
+    #[tokio::test]
+    async fn oversized_reply_preserves_the_question_and_short_approval() {
+        use am_db::repos::agent_thread_message as messages;
+        let pool = Pool::new(&[("Only", AgentKind::Codex)]).await;
+        let chat = pool.chat().await;
+        pool.send(&chat, Some("Discuss calendars")).await.unwrap();
+        let chat = pool.settled(&chat, TaskStatus::Review).await;
+        let turn = pool.core.list_thread_events(&chat.id).await.unwrap()[0]
+            .turn_id
+            .clone();
+        dialogue::remember_window(&pool.core, &chat, AgentKind::Codex, 8192).await;
+        let question = user_thread_event(&chat.id, &turn, "Как сгруппировать даты?", None);
+        let proposal = map_thread_event(
+            &chat.id,
+            &turn,
+            &NormalizedEvent::AssistantText {
+                text: format!(
+                    "{}По году или по месяцу. Предлагаю второй.",
+                    "Я".repeat(8800)
+                ),
+            },
+        );
+        let approval = user_thread_event(&chat.id, &turn, "делай", None);
+        for event in [&question, &proposal, &approval] {
+            messages::insert(&pool.core.db.pool, event).await.unwrap();
+        }
+        let draft = pool.core.chat_context(&chat.id).await.unwrap();
+        assert!(draft.contains("**User**\n> Как сгруппировать даты?\n\n**Assistant**\n> […]"));
+        assert!(draft.contains("По году или по месяцу. Предлагаю второй.\n\n**User**\n> делай"));
+    }
+
+    #[tokio::test]
+    async fn dialogue_keeps_proposals_and_their_replies_across_compaction() {
+        use am_db::repos::agent_thread_message as messages;
+        let pool = Pool::new(&[("Only", AgentKind::Codex)]).await;
+        let chat = pool.chat().await;
+        pool.send(&chat, Some("Discuss calendars")).await.unwrap();
+        let chat = pool.settled(&chat, TaskStatus::Review).await;
+        let turn = pool.core.list_thread_events(&chat.id).await.unwrap()[0]
+            .turn_id
+            .clone();
+        let db = &pool.core.db.pool;
+        let mut last = String::new();
+        for i in 0..21 {
+            let ev = user_thread_event(
+                &chat.id,
+                &turn,
+                &format!("Alternative {i} {}", "data ".repeat(90)),
+                None,
+            );
+            messages::insert(db, &ev).await.unwrap();
+            last = ev.id;
+        }
+        let proposal = map_thread_event(
+            &chat.id,
+            &turn,
+            &NormalizedEvent::AssistantText {
+                text: "Which matters more, ordering or grouping?".into(),
+            },
+        );
+        messages::insert(db, &proposal).await.unwrap();
+        messages::insert(db, &user_thread_event(&chat.id, &turn, "The latter", None))
+            .await
+            .unwrap();
+        messages::save_dialogue_digest(
+            db,
+            &chat.id,
+            &last,
+            "Rejected sorting because dates repeat.",
+        )
+        .await
+        .unwrap();
+        let complete = pool.core.chat_context(&chat.id).await.unwrap();
+        assert!(complete.contains("Alternative 0 ") && complete.contains("Alternative 20 "));
+        assert!(!complete.contains("Rejected sorting"));
+        dialogue::remember_window(&pool.core, &chat, AgentKind::Codex, 2048).await;
+        let short = pool.core.chat_context(&chat.id).await.unwrap();
+        assert!(short.contains("Rejected sorting") && !short.contains("Alternative 20 "));
+        assert!(short.contains(
+            "**Assistant**\n> Which matters more, ordering or grouping?\n\n**User**\n> The latter"
+        ));
+        assert!(!short.contains("first unfinished step"));
+        let roles = dialogue::context(
+            &pool.core,
+            &chat,
+            AgentKind::Codex,
+            Some("Explain"),
+            None,
+            None,
+            true,
+        )
+        .await
+        .unwrap()
+        .native;
+        assert_eq!(roles[roles.len() - 2].0, "assistant");
+        assert_eq!(roles.last().unwrap(), &("user".into(), "The latter".into()));
+        sqlx::query("DELETE FROM agent_thread_messages WHERE id=?")
+            .bind(last)
+            .execute(db)
+            .await
+            .unwrap();
+        assert!(messages::dialogue_digest(db, &chat.id)
+            .await
+            .unwrap()
+            .is_none());
+    }
+
+    #[tokio::test]
+    async fn milestone_and_local_evidence_reach_the_next_account_without_extra_calls() {
+        let pool = Pool::new(&[
+            ("First", AgentKind::Codex),
+            ("Second", AgentKind::ClaudeCode),
+        ])
+        .await;
+        let mut chat = pool.chat().await;
+        chat.rotate_accounts = Some(true);
+        chat.objective = "Support leap years".into();
+        chat.progress = "### Handoff old (completed)\n- Recent checks in order: npm test (failed)\n- Workspace changes (sample, may predate this turn): unrelated.txt\nRecent assistant updates (may be partial):\n> Superseded update".into();
+        am_db::repos::agent_thread::save(&pool.core.db.pool, &chat)
+            .await
+            .unwrap();
+        let report =
+            "> **Calendar** Keep UTC to avoid date shifts. Edited dates.rs. Check February next.";
+        let mut events = vec![NormalizedEvent::AssistantText {
+            text: report.into(),
+        }];
+        for i in 0..5 {
+            events.push(NormalizedEvent::AssistantText {
+                text: format!("Later evidence {i}"),
+            });
+        }
+        events.extend([
+            NormalizedEvent::ToolUse {
+                name: "Command".into(),
+                call_id: Some("check".into()),
+                input: json!({"command": "npm test"}),
+            },
+            NormalizedEvent::ToolResult {
+                call_id: Some("check".into()),
+                ok: true,
+                summary: "PRIVATE_OUTPUT".into(),
+            },
+            NormalizedEvent::UsageLimitReached {
+                reset_at: Some(now() + chrono::Duration::hours(1)),
+            },
+        ]);
+        pool.codex.next_run_fails_with(events);
+        pool.send(&chat, Some("Check the calendar")).await.unwrap();
+        let child = successor(&pool, &chat).await;
+        let draft = pool.core.chat_context(&child.id).await.unwrap();
+        pool.core.run_thread_queued_continuations().await.unwrap();
+        pool.settled(&child, TaskStatus::Review).await;
+        let runs = pool.claude.started();
+        assert_eq!(runs.len(), 1);
+        assert_eq!(pool.codex.started().len(), 1);
+        assert!(!pool.codex.started()[0].prompt.contains("At milestones"));
+        for text in [&draft, &runs[0].prompt] {
+            assert_eq!(
+                text.matches("Keep UTC to avoid date shifts").count(),
+                1,
+                "{text}"
+            );
+            assert!(text.contains("Later evidence 4") && text.contains("Check February next."));
+            assert!(text.contains("npm test (succeeded)"));
+            assert!(
+                text.contains(r#""status":"succeeded""#) && text.contains(r#""tool":"Command""#)
+            );
+            for old in [
+                "unrelated.txt",
+                "npm test (failed)",
+                "PRIVATE_OUTPUT",
+                "Superseded update",
+                "### Handoff",
+            ] {
+                assert!(!text.contains(old), "{text}");
+            }
+        }
     }
 
     #[tokio::test]
@@ -6106,10 +6610,12 @@ mod tests {
         assert!(!prompt.contains("PRIVATE_"));
         assert!(!prompt.contains("OTHER_CHAT"));
         assert_eq!(am_agents::attachments::unpack(prompt).unwrap().1.len(), 1);
-        assert!(prompt.contains("Requirements of the task already underway\nFinish this"));
+        assert!(prompt.contains("**User**\n> Finish this"));
         assert!(!prompt.contains("Current user request:"));
         assert!(prompt.contains("## Automatic continuation"));
         assert!(prompt.contains("outcome is unknown"));
+        assert!(prompt.contains(r#""status":"unknown""#));
+        assert!(prompt.contains("interrupted_work"));
         assert_eq!(pool.codex.started().len(), 4);
         assert_eq!(runs.len(), 1);
         for chat in [&second, &third] {
@@ -6167,6 +6673,9 @@ mod tests {
             .prompt
             .contains(&format!("Current user request:\n{request}")));
         assert!(!runs[0].prompt.contains("Automatic continuation"));
+        assert_eq!(runs[0].prompt.matches(request).count(), 1);
+        let draft = pool.core.chat_context(&child.id).await.unwrap();
+        assert_eq!(draft.matches(request).count(), 1);
     }
 
     #[tokio::test]
@@ -6426,6 +6935,7 @@ mod tests {
                 &chat.id,
                 AgentThreadUpdate {
                     rotate_accounts: Some(false),
+                    account_route: None,
                     pinned_account_id: Some(id.clone()),
                     ..Default::default()
                 },
@@ -6726,6 +7236,7 @@ mod tests {
             None,
             None,
             None,
+            None,
         )
         .await;
         let replay = core.events.replay_since(since);
@@ -6782,25 +7293,21 @@ mod tests {
             },
         );
         let events = vec![error];
-        let summary = build_thread_handoff_summary(
-            AgentKind::Codex,
-            SessionStatus::Failed,
-            &events,
-            &AgentThreadDiff::default(),
-        );
+        let summary =
+            build_thread_handoff_summary(AgentKind::Codex, SessionStatus::Failed, &events);
         assert!(!summary.contains("unsupported model"));
         assert!(!summary.contains("Last error:"));
-        assert!(summary.contains("Continue the user's request"));
+        assert!(!summary.contains("Continue the user's request"));
         let actions = thread_next_actions(SessionStatus::Failed, &events);
         assert!(!actions.contains("Investigate the last failure"));
-        assert!(actions.contains("first unfinished step"));
+        assert!(actions.is_empty());
         let prompt = build_thread_resume_prompt(&test_thread(), true);
         assert!(!prompt.contains("Read TASK_CONTEXT.md"));
         assert!(prompt.contains("Do not narrate the handoff"));
         assert!(!prompt.contains("Current user request:"));
         let followup = build_thread_followup_prompt(&test_thread(), "Keep going");
         assert!(followup.starts_with("Keep going\n\n"));
-        assert!(followup.contains("Continue this request directly"));
+        assert!(followup.contains("ongoing conversation"));
     }
 
     #[tokio::test]
@@ -7087,6 +7594,7 @@ mod tests {
                     AgentKind::Codex,
                     rx,
                     permit,
+                    None,
                     None,
                     None,
                     None,

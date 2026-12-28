@@ -535,6 +535,10 @@ export class DaemonClient extends EventEmitter implements DaemonApi {
     expectUnit(await this.requestRaw(variant("answer_questions", { thread_id: threadId, id, answers })));
   }
 
+  async dismissQuestions(threadId: string, id: string) {
+    expectUnit(await this.requestRaw(variant("dismiss_questions", { thread_id: threadId, id })));
+  }
+
   async resolveApproval(id: string, decision: Parameters<DaemonApi["resolveApproval"]>[1]) {
     expectUnit(await this.requestRaw(variant("resolve_approval", { id, decision })));
   }

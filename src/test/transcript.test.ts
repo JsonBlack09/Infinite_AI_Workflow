@@ -549,6 +549,34 @@ test("first-turn optimistic bubble stays stable until assistant output begins", 
   );
 });
 
+test("public form answers appear once in order, even when the tool is reported after the answer", async () => {
+  const { buildTranscriptItems } = await loadTranscriptModule();
+  const reply = { id:"answer", role:"system", kind:"question_answered", turn_id:"turn",
+    ts:"2026-07-12T00:00:02Z", data:{ answers:[{ question:"Sections?", values:["East, West","Totals"] }] } };
+  const tool = { id:"tool", turn_id:"turn", role:"tool", kind:"tool_use", text:"request_user_input",
+    ts:"2026-07-12T00:00:03Z", data:{input:{questions:[
+      {question:"Sections?",options:[{label:"Totals"}]}, {question:"Private",isSecret:true},
+    ]}} };
+  const history = (events: unknown[]) => buildTranscriptItems({
+    thread:null, activities:[], queued:[], cloudRuns:[], events,
+  });
+  const events = [
+    { ...reply, id:"asked", role:"assistant", kind:"question_asked", text:"Sections?", data:null },
+    { ...reply, id:"done", role:"assistant", kind:"assistant_text", text:"Done", ts:"2026-07-12T00:00:04Z" },
+    { ...reply, id:"hidden", kind:"provider_prompt" },
+  ];
+  assert.deepEqual(history([reply,...events]).map(item => item.type), ["answers","event"]);
+  for (const pair of [[reply,tool], [tool,reply]]) {
+    const items = history([...events,...pair]);
+    assert.deepEqual(items.map(i => i.type), ["answers","event"]);
+    assert.deepEqual(items[0].rows, [{ question:"Sections?", values:["East, West","Totals"],
+      options:[{label:"Totals",description:""}] }]);
+  }
+  assert.equal(history([reply,{...tool,turn_id:"another"}]).length,2);
+  assert.equal(history([reply,{...tool,text:"request_user_input_async"}]).length,2);
+  assert.equal(history([{...reply,data:null,text:"unknown system payload"}]).length,0);
+});
+
 test("transcript never renders system envelopes and restores slash command text", async () => {
   const { buildTranscriptItems } = await loadTranscriptModule();
   const items = buildTranscriptItems({

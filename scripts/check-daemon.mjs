@@ -85,6 +85,7 @@ function requiredDaemonMarkers() {
     "Run a program in the project root. Provide argv as an array",
     "list_pending_questions",
     "answer_questions",
+    "dismiss_questions",
     "request_user_input_async",
     "Working folder is unavailable",
     "rotation_strategy",

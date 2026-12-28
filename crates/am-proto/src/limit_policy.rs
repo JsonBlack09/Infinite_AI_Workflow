@@ -139,8 +139,65 @@ pub struct AgentTargetProfile {
 /// bound the wait when a limit reports no reset time. `keep_awake` is retained
 /// for wire compatibility; machine power behavior is controlled by the cloud
 /// continuity policy in this extension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GroupStrategy {
+    Off,
+    InOrder,
+    WeeklyBalance,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AccountGroup {
+    pub id: String,
+    pub name: String,
+    pub accounts: Vec<String>,
+    #[serde(default)]
+    pub reserve: String,
+    #[serde(default)]
+    pub lend: bool,
+    /// Absent on older groups, whose stored restrictions must remain in effect.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advanced: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_multiple: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_parallel: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_first: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strategy: Option<GroupStrategy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reserve_account_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reserve_group_id: Option<String>,
+}
+
+impl AccountGroup {
+    pub fn shares_accounts(&self) -> bool {
+        self.advanced == Some(false) || self.lend
+    }
+
+    pub fn prioritizes_owner(&self) -> bool {
+        self.advanced != Some(false) && self.lend && self.own_first != Some(false)
+    }
+
+    pub fn accepts_multiple(&self) -> bool {
+        self.advanced == Some(false) || self.allow_multiple.or(self.allow_parallel) == Some(true)
+    }
+
+    pub fn runs_parallel(&self) -> bool {
+        self.advanced == Some(false)
+            || (self.accepts_multiple() && self.allow_parallel == Some(true))
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LimitPolicy {
+    #[serde(default)]
+    pub account_groups: Vec<AccountGroup>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ungrouped_strategy: Option<GroupStrategy>,
     /// Immediately switch to another ready agent when the active one is limited.
     #[serde(default = "default_true")]
     pub auto_switch: bool,
@@ -192,6 +249,8 @@ fn default_unknown_retry() -> u64 {
 impl Default for LimitPolicy {
     fn default() -> Self {
         Self {
+            account_groups: Vec::new(),
+            ungrouped_strategy: None,
             auto_switch: true,
             switch_back: true,
             agent_priority: default_priority(),

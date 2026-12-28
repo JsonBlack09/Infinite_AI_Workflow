@@ -15,7 +15,7 @@ const startedAt = Date.now();
 runNpm(["run", "build"]);
 runNpm(["run", "build:daemon", "--", `--target=${target}`]);
 runNpm(["run", "copy-daemon", "--", `--target=${target}`]);
-runNpm(["run", `package:${target}`, "--", "--local"]);
+runNpm(["run", `package:${target}`]);
 
 const vsix = await newestVsix(startedAt);
 run(editorCommand, ["--install-extension", vsix, "--force"], { viaCmd: isWindowsCommandScript(editorCommand) });

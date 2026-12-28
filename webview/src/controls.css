@@ -42,6 +42,27 @@
 .approval-btn { min-height: 28px; height: 28px; padding: 4px 8px; border-radius: 6px; font-size: 12px; }
 .user-question-option { padding: 7px 9px; border-radius: 6px; }
 .user-question-header { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.prompt-controls { display: flex; flex: none; gap: 2px; margin-inline-start: auto; }
+.prompt-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.prompt-header > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.prompt-header.collapsed { font-size: 12px; color: var(--am-muted); }
+.prompt-summary { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.prompt-summary::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 10px;
+  margin-inline: 2px 9px;
+  border-inline: 2px solid var(--vscode-editorWarning-foreground, #dba863);
+  box-sizing: content-box;
+}
+/* Preserve the uncontrolled MCP fields, scroll position and current page. */
+:is(.approval-card, .user-question-card):has(> .prompt-header.collapsed) {
+  grid-template-rows: auto;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 4px;
+}
+:is(.approval-card, .user-question-card) > .prompt-header.collapsed ~ * { display: none; }
 .user-question-option.active { border-color: color-mix(in srgb, var(--vscode-foreground) 35%, transparent); }
 .approval-btn.allow { border: 0; background: var(--vscode-foreground); color: var(--vscode-editor-background); }
 .approval-btn.allow:hover { background: color-mix(in srgb, var(--vscode-foreground) 85%, var(--vscode-editor-background)); }
@@ -124,6 +145,15 @@
 .account-order-note { margin: 10px 0; font-size: 11px; line-height: 1.5; }
 .account-form { padding: 14px; gap: 10px; margin-top: 12px; border: 0; background: var(--am-surface); }
 .account-form input, .account-form select { padding: 6px 8px; min-height: 30px; }
+.account-confirmation {
+  width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  margin: auto; padding: 0; overflow: auto; overflow-wrap: anywhere;
+  color: var(--vscode-foreground); background: var(--vscode-editor-background);
+  border: 1px solid var(--am-border); border-radius: 10px; box-shadow: 0 15px 44px #0005;
+}
+.account-confirmation::backdrop { background: #0008; }
+.account-confirmation .account-form { margin: 0; padding: 18px; }
+.account-confirmation .account-form > div:last-child { flex-wrap: wrap; }
 .sheet.settings-sheet > header { padding: 12px 16px; }
 .settings-heading strong { font-size: 14px; }
 .settings-sheet > header .icon-btn { width: 28px; height: 28px; border: 0; box-shadow: none; }
@@ -448,3 +478,22 @@ body.vscode-high-contrast .action-menu, body.vscode-high-contrast .account-list 
 .model-studio-list::-webkit-scrollbar-track { background: transparent; }
 @container (max-width: 340px) { .model-choice-trigger > small { display: none; } }
 @media (prefers-reduced-motion: reduce) { .model-studio { animation: none; } .effort-rail-thumb, .effort-rail-track > span { transition: none; } }
+
+.pool-row { display: flex; align-items: center; gap: 3px; }
+.pool-row .action-menu-item:first-child { flex: 1; min-width: 0; }
+.pool-info { flex: 1; min-width: 0; }
+.pool-heading { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.pool-heading strong { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.pool-heading svg { width: 14px; height: 14px; color: var(--am-muted); }
+.pool-limit { margin-inline-start: auto; font-size: 11px; color: var(--am-muted); white-space: nowrap; }
+.pool-limit.low { color: var(--am-warn); }
+.pool-info small { display: block; color: var(--am-muted); font-size: 11px; }
+.pool-editor { width: min(366px, calc(100vw - 42px)); max-width: 100%; }
+.pool-editor .pool-row [role="menuitemcheckbox"]::before { content: "☐"; font-size: 14px; }
+.pool-editor .pool-row [role="menuitemcheckbox"][aria-checked="true"]::before { content: "☑"; }
+.pool-editor .pool-row [role="menuitemcheckbox"] { overflow-wrap: anywhere; gap: 6px; }
+.pool-editor .pool-row .account-option:only-child { margin-inline-end: 26px; }
+.pool-editor input { box-sizing: border-box; width: 100%; padding: 6px; border: 1px solid var(--am-border); border-radius: 5px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); }
+.pool-editor [role="alert"] { color: var(--vscode-errorForeground); padding: 5px; }
+.pool-actions { position: sticky; bottom: 0; flex-wrap: wrap; background: var(--am-elevated); border-top: 1px solid var(--am-border); }
+.pool-actions .action-menu-item:first-child { color: var(--vscode-textLink-foreground); }

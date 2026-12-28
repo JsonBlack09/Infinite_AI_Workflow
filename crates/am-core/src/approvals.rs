@@ -159,7 +159,14 @@ impl AppCore {
             }
         }
 
-        match tokio::time::timeout(APPROVAL_TIMEOUT, rx).await {
+        // Interactive chats wait for an explicit choice or provider teardown.
+        // Detached project jobs retain their existing auto-deny deadline.
+        let result = if request.thread_id.is_some() {
+            Ok(rx.await)
+        } else {
+            tokio::time::timeout(APPROVAL_TIMEOUT, rx).await
+        };
+        match result {
             // `resolve_approval` already published the resolution + activity.
             Ok(Ok(decision)) => decision,
             // Sender dropped without a decision (run ended); the canceller
@@ -238,6 +245,26 @@ impl AppCore {
         id: &str,
         decision: ApprovalDecision,
     ) -> Result<(), CoreError> {
+        if decision == ApprovalDecision::Abort {
+            let thread = self
+                .approvals
+                .lock()
+                .await
+                .get(id)
+                .and_then(|p| p.request.thread_id.clone());
+            if let Some(thread) = thread {
+                let _launch = self.sessions.lock_start(&thread).await;
+                let pending = self.approvals.lock().await;
+                if !pending.contains_key(id) {
+                    return Ok(());
+                }
+                // Do not turn close into Deny. The provider may immediately
+                // try another operation on Deny. Teardown clears all prompts.
+                if self.sessions.cancel(&thread).await {
+                    return Ok(());
+                }
+            }
+        }
         let pending = self.approvals.lock().await.remove(id);
         let Some(pending) = pending else {
             let request =

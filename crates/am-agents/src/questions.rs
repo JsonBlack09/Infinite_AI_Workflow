@@ -21,6 +21,17 @@ type AnswerFuture = Pin<Box<dyn Future<Output = Option<QuestionAnswers>> + Send>
 pub(super) type AskQuestions = dyn Fn(Vec<UserQuestion>) -> AnswerFuture + Send + Sync;
 
 impl ApprovalResponder {
+    pub(crate) fn waiting_for_input(&self) -> impl Drop + '_ {
+        struct Waiting<'a>(&'a tokio::sync::watch::Sender<usize>);
+        impl Drop for Waiting<'_> {
+            fn drop(&mut self) {
+                self.0.send_modify(|count| *count -= 1);
+            }
+        }
+        self.input.send_modify(|count| *count += 1);
+        Waiting(&self.input)
+    }
+
     pub fn with_questions<F, Fut>(mut self, handler: F) -> Self
     where
         F: Fn(Vec<UserQuestion>) -> Fut + Send + Sync + 'static,
@@ -67,7 +78,43 @@ impl ApprovalResponder {
         if questions.is_empty() {
             return None;
         }
+        let _waiting = self.waiting_for_input();
         ask(questions).await
+    }
+}
+
+/// Provider heartbeats and user input are independent. Exclude the union of
+/// all outstanding prompts from the run limit, and restart the idle timer
+/// once the last prompt is answered or withdrawn.
+pub(crate) struct InputClock {
+    count: tokio::sync::watch::Receiver<usize>,
+    since: Option<tokio::time::Instant>,
+}
+
+impl InputClock {
+    pub fn new(responder: Option<&ApprovalResponder>) -> Self {
+        Self {
+            count: responder
+                .map(|r| r.input.subscribe())
+                .unwrap_or_else(|| tokio::sync::watch::channel(0).1),
+            since: None,
+        }
+    }
+
+    pub fn running(&self) -> bool {
+        self.since.is_none() && *self.count.borrow() == 0
+    }
+
+    pub async fn changed(&mut self) -> Option<std::time::Duration> {
+        if self.count.changed().await.is_err() {
+            return std::future::pending().await;
+        }
+        if *self.count.borrow_and_update() > 0 {
+            self.since.get_or_insert_with(tokio::time::Instant::now);
+            None
+        } else {
+            self.since.take().map(|start| start.elapsed())
+        }
     }
 }
 
@@ -96,4 +143,20 @@ impl Drop for QuestionTasks {
             task.abort();
         }
     }
+}
+
+#[tokio::test]
+async fn overlapping_prompts_keep_provider_timers_suspended_until_the_last_withdrawal() {
+    let responder = ApprovalResponder::new(|_| unreachable!());
+    let mut timer = InputClock::new(Some(&responder));
+    assert!(timer.running());
+    let first = responder.waiting_for_input();
+    assert_eq!(timer.changed().await, None);
+    let second = responder.waiting_for_input();
+    drop(first);
+    assert_eq!(timer.changed().await, None);
+    assert!(!timer.running());
+    drop(second);
+    assert!(timer.changed().await.is_some());
+    assert!(timer.running());
 }

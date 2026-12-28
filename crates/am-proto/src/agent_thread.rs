@@ -121,6 +121,8 @@ pub struct AgentThread {
     /// Explicit routing for this conversation, independent of the last run.
     #[serde(default)]
     pub pinned_account_id: Option<String>,
+    #[serde(default)]
+    pub account_route: Option<String>,
     /// Per-chat override. Internal jobs without a chat keep the pool policy.
     #[serde(default)]
     pub rotate_accounts: Option<bool>,
@@ -200,6 +202,8 @@ pub struct NewAgentThread {
     /// Empty string in an update returns this chat to automatic selection.
     #[serde(default)]
     pub pinned_account_id: Option<String>,
+    #[serde(default)]
+    pub account_route: Option<String>,
     /// Per-chat override. Internal jobs without a chat keep the pool policy.
     #[serde(default)]
     pub rotate_accounts: Option<bool>,
@@ -250,6 +254,8 @@ pub struct AgentThreadUpdate {
     /// Empty string in an update returns this chat to automatic selection.
     #[serde(default)]
     pub pinned_account_id: Option<String>,
+    #[serde(default)]
+    pub account_route: Option<String>,
     /// Per-chat override. Internal jobs without a chat keep the pool policy.
     #[serde(default)]
     pub rotate_accounts: Option<bool>,

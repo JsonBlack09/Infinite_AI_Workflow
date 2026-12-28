@@ -186,6 +186,7 @@ export interface DaemonApi {
   editAutopilot(threadId: string, editing: boolean): Promise<void>;
   setAutopilot(threadId: string, config: import("./types").AutopilotConfig, resume: boolean): Promise<void>;
   answerQuestions(threadId: string, id: string, answers: Record<string, string[]>): Promise<void>;
+  dismissQuestions(threadId: string, id: string): Promise<void>;
   resolveApproval(id: string, decision: ApprovalDecision): Promise<void>;
   /** All events, or with `page` only the newest ones, optionally older than `before`. */
   listThreadEvents(

@@ -288,6 +288,8 @@ export interface LocalModelPolicy {
 }
 
 export interface LimitPolicy {
+  ungrouped_strategy?: import("../accountGroups").GroupMode;
+  account_groups?: import("../accountGroups").AccountGroup[];
   auto_switch: boolean;
   switch_back: boolean;
   agent_priority: AgentKind[];
@@ -489,6 +491,7 @@ export interface AgentThread {
   switch_back: boolean;
   handoff_state: string;
   provider_account_id?: string | null;
+  account_route?: string | null;
   pinned_account_id?: string | null;
   rotate_accounts?: boolean | null;
   rotation_strategy?: RotationStrategy;
@@ -511,6 +514,7 @@ export interface NewAgentThread {
   objective?: string | null;
   repo_ids?: string[];
   preferred_agent?: AgentKind | null;
+  account_route?: string | null;
   pinned_account_id?: string | null;
   rotate_accounts?: boolean | null;
   rotation_strategy?: RotationStrategy;
@@ -529,6 +533,7 @@ export interface AgentThreadUpdate {
   status?: TaskStatus | null;
   active_agent?: AgentKind | null;
   preferred_agent?: AgentKind | null;
+  account_route?: string | null;
   pinned_account_id?: string | null;
   rotate_accounts?: boolean | null;
   rotation_strategy?: RotationStrategy;
@@ -804,11 +809,35 @@ export type ApprovalKind = "command" | "file_change" | "tool";
 export type ApprovalDecision = "allow" | "allow_for_session" | "deny" | "abort";
 export type ApprovalResolution = "decided" | "cancelled" | "timed_out";
 
+export interface McpField {
+  type: "string" | "number" | "integer" | "boolean" | "array";
+  title?: string;
+  description?: string;
+  default?: string | number | boolean | string[];
+  format?: "date" | "date-time" | "email" | "uri";
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  minItems?: number;
+  maxItems?: number;
+  enum?: string[];
+  enumNames?: string[];
+  oneOf?: {const: string; title: string}[];
+  items?: {enum?: string[]; anyOf?: {const: string; title: string}[]};
+}
+
+export interface McpPrompt {
+  url?: string;
+  schema?: {properties: Record<string, McpField>; required?: string[]};
+}
+
 export interface QuestionRequest {
   id: string;
   thread_id: string;
   questions: {
     id: string; header: string; question: string; multiSelect: boolean; isSecret: boolean;
+    mcp?: McpPrompt;
     options: { label: string; description: string }[] | null;
   }[];
 }
@@ -903,6 +932,7 @@ export interface WorkbenchSnapshot {
   limitPolicy: LimitPolicy | null;
   providerAccounts: ProviderAccountStatus[];
   authPendingAccountIds?: string[];
+  loginLinkAccountId?: string | null;
   sandboxPolicy: SandboxPolicy | null;
   sandboxRuntime: SandboxRuntimeStatus | null;
   cloudPolicy: CloudPolicy | null;

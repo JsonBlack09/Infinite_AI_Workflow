@@ -28,8 +28,13 @@ pub use am_proto::ExecutionBackend;
 pub use am_proto::{ProviderUsage, ProviderUsageWindow};
 
 mod detect;
+mod elicitation;
 mod failure;
 mod limits;
+mod mcp;
+mod widgets;
+pub use mcp::PluginSuggestion;
+mod memory;
 mod network;
 mod process;
 mod questions;
@@ -46,6 +51,7 @@ pub use codex::CodexAdapter;
 pub use codex_app_server::redeem_codex_reset;
 pub use detect::{binary_version, find_binary};
 pub use failure::is_provider_notice;
+pub use memory::Compaction;
 pub use network::detect_network_error;
 pub use process::ManagedChild;
 pub use runtime::{
@@ -94,6 +100,7 @@ pub type ApprovalFuture = Pin<Box<dyn Future<Output = ApprovalDecision> + Send>>
 pub struct ApprovalResponder {
     approval: Arc<dyn Fn(ApprovalAsk) -> ApprovalFuture + Send + Sync>,
     questions: Option<Arc<questions::AskQuestions>>,
+    input: tokio::sync::watch::Sender<usize>,
     skip_question_guidance: bool,
 }
 
@@ -105,6 +112,7 @@ impl ApprovalResponder {
         Self {
             approval: Arc::new(f),
             questions: None,
+            input: tokio::sync::watch::channel(0).0,
             skip_question_guidance: false,
         }
     }
@@ -112,6 +120,7 @@ impl ApprovalResponder {
     /// Ask the user; resolves to their decision (or a default-deny on timeout /
     /// run end, decided by the responder implementation).
     pub async fn ask(&self, ask: ApprovalAsk) -> ApprovalDecision {
+        let _waiting = self.waiting_for_input();
         (self.approval)(ask).await
     }
 }
@@ -148,6 +157,9 @@ pub struct SessionSpec {
 
 #[derive(Clone, Default, PartialEq)]
 pub struct AgentPolicyRuntime {
+    /// Public conversation turns for adapters with a native message array.
+    /// Excluded from debug output and from subsequent permission resumes.
+    pub dialogue: Vec<(String, String)>,
     pub allowed_tools: Vec<String>,
     pub denied_tools: Vec<String>,
     pub allowed_mcp_servers: Vec<String>,
@@ -266,6 +278,9 @@ pub enum NormalizedEvent {
     AssistantText {
         text: String,
     },
+    /// A provider explicitly marked the preceding answer as terminal.
+    /// Progress messages and the end of a streaming chunk are not evidence.
+    AnswerFinished,
     /// An incremental assistant-text fragment. Consumers that persist a
     /// transcript should coalesce consecutive deltas into one message and use
     /// the following `AssistantText` event as the authoritative final value.
@@ -294,9 +309,23 @@ pub enum NormalizedEvent {
         ok: bool,
         summary: String,
     },
+    McpWidget {
+        data: serde_json::Value,
+    },
+    ProviderActivity {
+        activity: String,
+        detail: String,
+    },
+    PluginSuggestions {
+        call_id: Option<String>,
+        suggestions: Vec<PluginSuggestion>,
+    },
     FileChanged {
         path: PathBuf,
         change: ChangeKind,
+    },
+    ContextWindow {
+        tokens: u64,
     },
     TokenUsage {
         input: u64,
@@ -469,6 +498,12 @@ pub struct AccountLimits {
 #[async_trait]
 pub trait AgentAdapter: Send + Sync {
     fn kind(&self) -> AgentKind;
+
+    /// Optional side-effect-free text compaction on the very same target.
+    /// Never fall back to another provider for this private operation.
+    async fn compact_dialogue(&self, _spec: &SessionSpec, _text: &str) -> Option<Compaction> {
+        None
+    }
 
     /// Probe install/auth/version (resolving the binary from standard install
     /// locations, not just `$PATH`).

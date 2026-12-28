@@ -52,6 +52,9 @@ available.
 by approximately five percentage points.” It does not mean “stop when the
 account reaches five percent.” The account window is provider-level, so other
 Codex activity on the same account can make a session stop early.
+This includes work from another chat running in parallel on that account
+in a [local VS Code group](README.md#account-groups). A percentage budget
+keeps the task on one account even if the group allows switching.
 
 Codex must report a usable 7-day quota window before a weekly-budgeted prompt
 is sent. If that telemetry is missing or malformed, Infinite AI Workflow fails closed and

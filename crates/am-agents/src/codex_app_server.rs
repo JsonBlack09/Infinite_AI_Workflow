@@ -155,6 +155,7 @@ async fn drive(
     let next_id = Arc::new(AtomicU64::new(1));
     let (terminal_tx, mut terminal_rx) = oneshot::channel::<SessionStatus>();
     let signals = Arc::new(Signals::default());
+    let mut input = crate::questions::InputClock::new(Some(&approver));
 
     // Reader dispatches responses, notifications, and server→client requests.
     let reader_task = tokio::spawn(reader(
@@ -202,8 +203,15 @@ async fn drive(
                             rpc.notify_or_request_interrupt(&thread_id, &turn_id).await;
                             break Err(SessionStatus::Interrupted);
                         }
-                        _ = &mut hard => break Ok(limits.run_message()),
-                        _ = &mut silence => break Ok(limits.idle_message(AgentKind::Codex)),
+                        elapsed = input.changed() => {
+                            if let Some(elapsed) = elapsed {
+                                let deadline = hard.deadline() + elapsed;
+                                hard.as_mut().reset(deadline);
+                                silence.as_mut().reset(tokio::time::Instant::now() + limits.idle_timeout);
+                            }
+                        }
+                        _ = &mut hard, if input.running() => break Ok(limits.run_message()),
+                        _ = &mut silence, if input.running() => break Ok(limits.idle_message(AgentKind::Codex)),
                     }
                 };
                 match timeout_message {
@@ -667,7 +675,35 @@ async fn reader(
     let mut questions = QuestionTasks::default();
     let mut usage = TurnUsage::default();
     let mut lines = BufReader::new(stdout).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
+    let mut widgets = crate::widgets::Widgets::default();
+    let mut finish = None;
+    // Keep consuming RPC responses after the final notification. Never hold
+    // the turn open indefinitely for an optional UI resource.
+    loop {
+        let line = if let Some((status, deadline)) = finish {
+            let line = if widgets.pending() {
+                tokio::time::timeout_at(deadline, lines.next_line())
+                    .await
+                    .ok()
+            } else {
+                None
+            };
+            if !matches!(line, Some(Ok(Some(_)))) {
+                if let Some(tx) = terminal_tx.take() {
+                    let _ = tx.send(status);
+                }
+                finish = None;
+            }
+            let Some(line) = line else {
+                continue;
+            };
+            line
+        } else {
+            lines.next_line().await
+        };
+        let Ok(Some(line)) = line else {
+            break;
+        };
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
@@ -691,17 +727,21 @@ async fn reader(
         match (has_id, method) {
             // Response to one of our requests.
             (true, None) => {
+                if let Some(event) = widgets.response(&value) {
+                    let _ = events_tx.send(event).await;
+                }
                 if let Some(id) = value.get("id").and_then(Value::as_u64) {
                     if let Some(tx) = pending.lock().await.waiting.remove(&id) {
-                        let result = if let Some(err) = value.get("error") {
-                            Err(err
-                                .get("message")
-                                .and_then(Value::as_str)
-                                .unwrap_or("app-server error")
-                                .to_string())
-                        } else {
-                            Ok(value.get("result").cloned().unwrap_or(Value::Null))
-                        };
+                        let result =
+                            if let Some(err) = value.get("error").filter(|err| !err.is_null()) {
+                                Err(err
+                                    .get("message")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("app-server error")
+                                    .to_string())
+                            } else {
+                                Ok(value.get("result").cloned().unwrap_or(Value::Null))
+                            };
                         let _ = tx.send(result);
                     }
                 }
@@ -720,6 +760,11 @@ async fn reader(
             }
             // Notification.
             (false, Some(method)) => {
+                if method == "item/completed" {
+                    if let Some(request) = widgets.request(&value["params"]) {
+                        let _ = out_tx.send(request).await;
+                    }
+                }
                 if method == "serverRequest/resolved" {
                     if let Some(id) = value.pointer("/params/requestId") {
                         questions.cancel(&id.to_string());
@@ -728,7 +773,10 @@ async fn reader(
                 if let Some(status) =
                     handle_notification(method, &value, &events_tx, &mut usage).await
                 {
-                    if let Some(tx) = terminal_tx.take() {
+                    if widgets.pending() {
+                        finish =
+                            Some((status, tokio::time::Instant::now() + Duration::from_secs(3)));
+                    } else if let Some(tx) = terminal_tx.take() {
                         let _ = tx.send(status);
                     }
                 }
@@ -849,20 +897,24 @@ async fn handle_server_request(
             let _ = out_tx.send(reply.to_string()).await;
         });
     } else if method == "mcpServer/elicitation/request" {
-        // Form and URL elicitations can request arbitrary data or navigation.
-        // The current workbench does not yet have a correlated form response
-        // channel, so surface the request and cancel it explicitly. An empty
-        // success object is not valid for this protocol and can leave remote
-        // MCP servers in an ambiguous state.
-        let _ = events_tx
-            .send(NormalizedEvent::ToolUse {
-                call_id: None,
-                name: "mcp_elicitation".to_string(),
-                input: params,
-            })
-            .await;
-        let reply = json!({ "id": id, "result": { "action": "cancel" } });
-        let _ = out_tx.send(reply.to_string()).await;
+        let responder = approver.clone();
+        let writer = out_tx.clone();
+        let events = events_tx.clone();
+        questions.start(id.to_string(), async move {
+            let result = crate::elicitation::respond(&responder, &params).await;
+            if result.is_none() {
+                let _ = events
+                    .send(NormalizedEvent::ToolUse {
+                        call_id: None,
+                        name: "mcp_elicitation".into(),
+                        input: json!({"server":params["serverName"]}),
+                    })
+                    .await;
+            }
+            let reply =
+                json!({"id":id,"result":result.unwrap_or_else(||json!({"action":"cancel"}))});
+            let _ = writer.send(reply.to_string()).await;
+        });
     } else if let Some(ask) = approval_ask_for(method, &params) {
         let approver = approver.clone();
         let out_tx = out_tx.clone();
@@ -1051,6 +1103,11 @@ async fn handle_notification(
             None
         }
         "thread/tokenUsage/updated" => {
+            if let Some(tokens) = params["tokenUsage"]["modelContextWindow"].as_u64() {
+                let _ = events_tx
+                    .send(NormalizedEvent::ContextWindow { tokens })
+                    .await;
+            }
             if let Some(delta) = usage.update(params) {
                 let _ = events_tx.send(delta).await;
             }
@@ -1239,6 +1296,7 @@ fn message_questions(item: &Value) -> Option<NormalizedEvent> {
                 options,
                 multi_select: false,
                 is_secret: false,
+                mcp: None,
             })
         })
         .collect();
@@ -1259,6 +1317,11 @@ fn map_item(item: &Value, completed: bool) -> Vec<NormalizedEvent> {
                     out.push(NormalizedEvent::AssistantText {
                         text: text.to_string(),
                     });
+                    if item["phase"] == "final_answer"
+                        && !crate::is_provider_notice(AgentKind::Codex, text)
+                    {
+                        out.push(NormalizedEvent::AnswerFinished);
+                    }
                 }
             }
             out.extend(form);
@@ -1302,7 +1365,11 @@ fn map_item(item: &Value, completed: bool) -> Vec<NormalizedEvent> {
                     let Some(path) = change.get("path").and_then(Value::as_str) else {
                         continue;
                     };
-                    let kind = match change.get("kind").and_then(Value::as_str) {
+                    let kind = match change
+                        .pointer("/kind/type")
+                        .or_else(|| change.get("kind"))
+                        .and_then(Value::as_str)
+                    {
                         Some("add") => ChangeKind::Created,
                         Some("delete") => ChangeKind::Deleted,
                         _ => ChangeKind::Modified,
@@ -1323,6 +1390,25 @@ fn map_item(item: &Value, completed: bool) -> Vec<NormalizedEvent> {
                 });
             }
         }
+        Some("subAgentActivity") if completed => {
+            if let Some(kind @ ("started" | "completed" | "interrupted" | "interacted")) =
+                item["kind"].as_str()
+            {
+                let detail = item["agentPath"].as_str().unwrap_or_default();
+                out.push(NormalizedEvent::ProviderActivity {
+                    activity: format!("agent.{kind}"),
+                    detail: truncate(detail, 120),
+                });
+            }
+        }
+        Some(kind @ ("contextCompaction" | "enteredReviewMode" | "exitedReviewMode"))
+            if completed =>
+        {
+            out.push(NormalizedEvent::ProviderActivity {
+                activity: kind.into(),
+                detail: String::new(),
+            });
+        }
         Some("mcpToolCall") => {
             let tool = item.get("tool").and_then(Value::as_str).unwrap_or("tool");
             let server = item.get("server").and_then(Value::as_str).unwrap_or("");
@@ -1332,18 +1418,7 @@ fn map_item(item: &Value, completed: bool) -> Vec<NormalizedEvent> {
                 format!("{server}/{tool}")
             };
             if completed {
-                let ok = item.get("status").and_then(Value::as_str) == Some("completed")
-                    && item.get("error").is_none();
-                out.push(NormalizedEvent::ToolResult {
-                    call_id: call_id.clone(),
-                    ok,
-                    summary: item
-                        .pointer("/error/message")
-                        .and_then(Value::as_str)
-                        .map(ToString::to_string)
-                        .or_else(|| item.get("result").map(summarize_value))
-                        .unwrap_or_else(|| name.clone()),
-                });
+                out.push(crate::mcp::result(item, call_id));
             } else {
                 out.push(NormalizedEvent::ToolUse {
                     call_id: call_id.clone(),
@@ -2101,6 +2176,7 @@ mod tests {
 
     #[tokio::test]
     async fn mcp_elicitation_is_surfaced_and_safely_cancelled() {
+        let mut tasks = QuestionTasks::default();
         let (out_tx, mut out_rx) = mpsc::channel(2);
         let (events_tx, mut events_rx) = mpsc::channel(2);
         let approver = ApprovalResponder::new(|_| Box::pin(async { ApprovalDecision::Deny }));
@@ -2110,7 +2186,7 @@ mod tests {
             &approver,
             &out_tx,
             &events_tx,
-            &mut QuestionTasks::default(),
+            &mut tasks,
         )
         .await;
         assert!(matches!(
@@ -2141,6 +2217,22 @@ mod tests {
         let response: Value = serde_json::from_str(&out_rx.recv().await.unwrap()).unwrap();
         assert_eq!(response["error"]["code"], -32601);
         assert!(response.get("result").is_none());
+    }
+
+    #[test]
+    fn terminal_answer_requires_an_explicit_final_phase() {
+        for phase in ["commentary", "partial_answer", "final_answer"] {
+            let events = map_item(
+                &json!({"type":"agentMessage","phase":phase,"text":"Answer"}),
+                true,
+            );
+            assert_eq!(
+                events
+                    .iter()
+                    .any(|e| matches!(e, NormalizedEvent::AnswerFinished)),
+                phase == "final_answer"
+            );
+        }
     }
 
     #[test]
@@ -2349,6 +2441,73 @@ mod tests {
         assert!(matches!(
             &done[0],
             NormalizedEvent::ToolResult { ok: true, .. }
+        ));
+    }
+
+    #[test]
+    fn mcp_null_error_is_success_and_failures_stay_visible() {
+        let mut item = json!({
+            "type":"mcpToolCall", "id":"a", "status":"completed", "error":null,
+            "server":"codex_apps", "tool":"plugin_management.get_app_permissions",
+            "result":{"structuredContent":{"status":"not_installed"},"isError":false}
+        });
+        assert!(matches!(&map_item(&item,true)[0],
+            NormalizedEvent::ToolResult{ok:true,summary,..} if summary == "not_installed"));
+        item["result"]["isError"] = json!(true);
+        assert!(matches!(
+            &map_item(&item, true)[0],
+            NormalizedEvent::ToolResult { ok: false, .. }
+        ));
+        item["result"] = Value::Null;
+        item["error"] = json!({"message":"Access denied"});
+        assert!(matches!(&map_item(&item,true)[0],
+            NormalizedEvent::ToolResult{ok:false,summary,..} if summary == "Access denied"));
+        item["error"] = Value::Null;
+        item["status"] = json!("failed");
+        assert!(matches!(
+            &map_item(&item, true)[0],
+            NormalizedEvent::ToolResult { ok: false, .. }
+        ));
+    }
+
+    #[test]
+    fn activity_only_reported_at_completion() {
+        for kind in [
+            "subAgentActivity",
+            "contextCompaction",
+            "enteredReviewMode",
+            "exitedReviewMode",
+        ] {
+            let item =
+                json!({"type":kind,"kind":"started","agentPath":"demo","review":"private review"});
+            assert!(map_item(&item, false).is_empty());
+            assert!(
+                matches!(&map_item(&item,true)[..],[NormalizedEvent::ProviderActivity{activity,detail}]
+                if (activity==kind && detail.is_empty()) || (activity=="agent.started" && detail=="demo"))
+            );
+        }
+    }
+
+    #[test]
+    fn app_server_patch_kinds() {
+        let events = map_item(
+            &json!({"type":"fileChange", "status":"completed",
+            "changes":[{"path":"new","kind":{"type":"add"}},{"path":"old","kind":{"type":"delete"}}]}),
+            true,
+        );
+        assert!(matches!(
+            events[0],
+            NormalizedEvent::FileChanged {
+                change: ChangeKind::Created,
+                ..
+            }
+        ));
+        assert!(matches!(
+            events[1],
+            NormalizedEvent::FileChanged {
+                change: ChangeKind::Deleted,
+                ..
+            }
         ));
     }
 

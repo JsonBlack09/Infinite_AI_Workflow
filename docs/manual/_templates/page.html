@@ -1,0 +1,6 @@
+{% extends "layout.html" %}
+{% block body %}
+  <div lang="{{ language }}" dir="{{ 'rtl' if rtl else 'ltr' }}">
+    {{ body }}
+  </div>
+{% endblock %}

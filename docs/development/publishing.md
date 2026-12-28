@@ -28,6 +28,12 @@ GitHub Actions publishes the same six files to GitHub Releases and the Marketpla
 
 ## Cutting a release
 
+The [0.9.24 release](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.24)
+comes from tag `v0.9.24` at `21f7eac`. The [later local VS Code build](verification.md#локальная-сборка-с-расширенными-настройками-групп)
+still reports 0.9.24. Give the next release its own version and execution
+record. Check remote tags first and verify the actual packages in both IDEs.
+The previous execution record covers the published tag only.
+
 ```sh
 # 1. Bump the version locally.
 npm version patch --no-git-tag-version
@@ -130,9 +136,46 @@ npm run package:win32-x64
 
 ## Verifying a VSIX
 
-For a local build, use `npm run package:win32-x64 -- --local` with the
-appropriate target. This selects `docs/listing/local.md` so the Details page works
-offline. The release build uses `docs/listing/marketplace.md` with hosted screenshots.
+Use the package for the target OS and architecture. Confirm that the CLI
+belongs to the intended editor. The manifest requires VS Code 1.99.0 or
+later in the 1.x series. Use a fresh profile and extensions directory and
+record the package hash. For a Windows x64 test from the project root, check
+the executable and the exact VSIX first. The example uses the local groups build.
+Replace the path with your package when testing another build.
+
+```powershell
+$vsix = (Resolve-Path -LiteralPath 'dist/local-groups.vsix').Path
+$editor = (Get-Command code.cmd -ErrorAction Stop).Source
+$editor
+& $editor --version
+Get-FileHash -Algorithm SHA256 -LiteralPath $vsix
+```
+
+If `code.cmd` points to another installation, set `$editor` to the intended
+CLI path and check its version again. Use an editor that honors both directory
+options. In [portable mode](https://code.visualstudio.com/docs/setup/portable), the
+`data` folder overrides both [CLI options](https://code.visualstudio.com/docs/configure/command-line).
+
+```powershell
+$testRoot = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+$isolated = @('--user-data-dir', "$testRoot/profile", '--extensions-dir', "$testRoot/extensions")
+& $editor @isolated --install-extension $vsix
+& $editor @isolated --list-extensions --show-versions
+```
+
+Confirm the extension appears under `$testRoot/extensions`. Open a test
+workspace with the same arguments, use demonstration accounts and follow the
+[verification scenarios](verification.md). Compare installed files with the
+archive, allowing for the editor's `__metadata` in `package.json`. Compare
+`.vsixmanifest` separately with the archive entry `extension.vsixmanifest`. Before
+any update to the working profile, follow the [backup procedure](../rules/safety.md#резервная-копия-перед-обновлением).
+
+New local and release packages use [the same listing](../listing/marketplace.md).
+The published 0.9.24 listing predates the new links. In the installed
+extension’s **Details** tab, check that **Project website** is the first link
+below the slogan. Verify the support banner, the three buttons and the four
+screenshots with network access. The text link to Tribute also works when
+images are blocked.
 
 ```sh
 unzip -l Infinite-AI-Workflow-win32-x64-<version>.vsix

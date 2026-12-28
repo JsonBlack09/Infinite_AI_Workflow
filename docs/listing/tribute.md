@@ -6,7 +6,7 @@
 
 ## В чате
 
-В версии 0.9.23 для VS Code и JetBrains пункт **☰ → Поддержать автора**
+Начиная с 0.9.23 в VS Code и JetBrains пункт **☰ → Поддержать автора**
 расположен под последним разделителем в чате с агентом и в текстовом чате.
 [Меню](../../webview/src/ExtensionMenu.tsx) берёт адрес из `sponsor.url`
 [манифеста](../../package.json). Только при выборе пункта расширение передаёт
@@ -26,6 +26,10 @@ Your donation helps me test integrations and fix bugs. Thank you!
 Free for individuals. Organizations need a separate license.
 
 ## Проверка
+
+27 декабря 2026 года [публичная страница](https://web.tribute.tg/d/Xmp)
+без авторизации ответила HTTP 200. Платёж и зачисление на карту при этой
+проверке не выполнялись.
 
 В Chrome без входа заголовок совпал с `og:title`. В `og:description`
 сервис сокращает текст, поэтому условие для организаций проверяй на странице.

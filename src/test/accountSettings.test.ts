@@ -4,6 +4,7 @@ import { decodeAccountSettings, decodeBundle, encodeAccountSettings, encodeBundl
 import { decryptSettings, encryptSettings, isEncrypted } from "../node/settingsEncryption";
 import type { LimitPolicy, ProviderAccount } from "../node/types";
 import { bundle } from "./support";
+import { changesQueueTarget, groupRules, moveGroupAccount, removeGroup } from "../accountGroups";
 
 const codex: ProviderAccount = {
   id: "codex-work", label: "Работа", agent: "codex", enabled: true, use_credits: true, auth_mode: "isolated_cli",
@@ -266,4 +267,83 @@ test("encrypted dialog flow supports cancelled password prompts and import on a 
   calls.inputs = ["password one"];
   assert.equal(await importAccountSettings(client), "accounts");
   assert.deepEqual(calls.saved[0].accounts, [codex]);
+});
+
+test("groups round-trip without sessions, conflicts preserve existing membership", () => {
+  const group = { id: "group-123", name: "Site", accounts: [claude.id, codex.id], reserve: "free" as const, lend: false };
+  const bundle = { accounts: [codex, claude], preferences: {}, profiles: [], account_groups: [group] };
+  assert.deepEqual(decodeBundle(encodeBundle(bundle)), bundle);
+  assert.throws(() => encodeBundle({ ...bundle, accounts: [codex] }));
+  assert.throws(() => encodeBundle({ ...bundle, account_groups: [group, { ...group, name: "Other", id: "another1" }] }));
+  const plan = mergeAccountSettings(policy, bundle.accounts, [group]);
+  assert.deepEqual(plan.merged.account_groups, [group]);
+  assert.deepEqual(mergeAccountSettings(plan.merged, bundle.accounts, [group]).addedGroups, []);
+});
+
+test("exporting provider preferences alone omits both empty and populated groups", async () => {
+  const { calls, exportAccountSettings } = await setup();
+  calls.settings = { defaultAgent: "codex" };
+  calls.select = (i: { label: string }) => i.label === "Provider and model defaults";
+  const empty = { id: "group-123", name: "Private", accounts: [], reserve: "none", lend: false };
+  await exportAccountSettings({ getLimitPolicy: async () => ({ ...policy,
+    account_groups: [empty, { ...empty, id: "group-456", name: "Team", accounts: [codex.id] }] }) });
+  assert.deepEqual(decodeBundle(calls.data), { accounts: [], profiles: [], preferences: { defaultAgent: "codex" } });
+  assert.doesNotMatch(calls.data.toString(), /Private|Team/);
+});
+
+test("moving an account retains the saved order and leaves the original groups available for undo", () => {
+  const a = { id: "group-123", name: "A", accounts: ["Z", "C", "A"], reserve: "none" as const, lend: false };
+  const b = { ...a, id: "group-456", name: "B", accounts: ["D", "B"] };
+  const before = [a, b];
+  const moved = moveGroupAccount(before, "C", b.id);
+  assert.deepEqual(moved.map(g => g.accounts), [["Z", "A"], ["D", "B", "C"]]);
+  assert.deepEqual(moveGroupAccount(moved, "C", b.id), moved);
+  assert.equal(moveGroupAccount(moved, "C", "missing"), moved);
+  assert.deepEqual(moveGroupAccount(moved, "C")[1].accounts, ["D", "B"]);
+  assert.deepEqual(before.map(g => g.accounts), [["Z", "C", "A"], ["D", "B"]]);
+  assert.deepEqual(moveGroupAccount([{ ...a, accounts: ["C"] }], "C"), [{ ...a, accounts: [] }]);
+});
+
+test("confirming a deletion rebases pending edits and never saves a new draft", () => {
+  const a = { id: "group-123", name: "A", accounts: [], reserve: "none" as const, lend: false };
+  const b = { ...a, id: "group-456", name: "B" };
+  const draft = { ...a, allow_multiple: true };
+  const rebased = { before: [a], after: [draft] };
+  assert.deepEqual(removeGroup([a, b], [draft, b], b.id), { persist: true, saved: [a], edit: rebased });
+  assert.deepEqual(removeGroup([a], [draft, b], b.id), { persist: false, saved: [a], edit: rebased });
+  assert.equal(removeGroup([a], [a, b], b.id).edit, undefined);
+});
+
+test("queue submissions preserve the active route and explicit account", () => {
+  const active = { account_route: "team@codex", pinned_account_id: "A" };
+  assert.equal(changesQueueTarget(active, "other", null), true);
+  assert.equal(changesQueueTarget(active, "team@codex", "B"), true);
+  assert.equal(changesQueueTarget(active, "team@codex", "A"), false);
+  assert.equal(changesQueueTarget(active, undefined), false);
+  assert.equal(changesQueueTarget(active, ""), true);
+});
+
+test("ordinary mode overrides stored restrictions without changing older groups", () => {
+  const g = { id: "group-123", name: "A", accounts: [], reserve: "none" as const, lend: false };
+  assert.equal(groupRules(g).multiple, false);
+  assert.equal(groupRules({ ...g, allow_parallel: true }).multiple, true);
+  const serial = { ...g, allow_multiple: true, allow_parallel: false };
+  assert.deepEqual(groupRules({ ...serial, advanced: false }),
+    { advanced: false, multiple: true, parallel: true, lend: true, priority: false });
+  assert.deepEqual(groupRules({ ...serial, advanced: true }),
+    { advanced: true, multiple: true, parallel: false, lend: false, priority: false });
+  assert.equal(groupRules({ ...g, allow_parallel: true, allow_multiple: false }).parallel, false);
+});
+
+test("empty groups, independent strategies and both reserve selections survive a settings transfer", () => {
+  const bundle = {
+    accounts: [codex, claude], preferences: {}, profiles: [], ungrouped_strategy: "off" as const,
+    account_groups: [
+      { id: "group-123", name: "Site", accounts: [], strategy: "in_order" as const,
+        reserve: "other" as const, reserve_account_id: codex.id, reserve_group_id: "group-456", lend: false, own_first: false, allow_parallel: true },
+      { id: "group-456", name: "Design", accounts: [claude.id], strategy: "weekly_balance" as const,
+        reserve: "none" as const, lend: true, advanced: false, allow_multiple: true, allow_parallel: false },
+    ],
+  };
+  assert.deepEqual(decodeBundle(encodeBundle(bundle)), bundle);
 });

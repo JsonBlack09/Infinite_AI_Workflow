@@ -1,3 +1,4 @@
+import { validMode, type GroupMode, accountGroups, type AccountGroup } from "../accountGroups";
 import { isAccountProvider } from "../accountProviders";
 import { t } from "../i18n";
 import type { AutopilotConfig, LimitPolicy, ProviderAccount } from "./types";
@@ -87,6 +88,8 @@ export const preferenceGroups = [
 const validators = new Map(preferenceGroups.flatMap(group => Object.entries(group.fields)));
 
 export interface SettingsBundle {
+  account_groups?: AccountGroup[];
+  ungrouped_strategy?: GroupMode;
   accounts: ProviderAccount[];
   preferences: Record<string, unknown>;
   profiles: AutopilotConfig[];
@@ -136,12 +139,14 @@ function validateBundle(file: Record<string, unknown>): SettingsBundle {
     preferences[key] = value;
   }
   if (!accounts.length && !profiles.length && !Object.keys(preferences).length) throw invalidFile();
-  return { accounts, preferences, profiles };
+  const groups = accountGroups(file.account_groups ?? [], accounts);
+  if (file.ungrouped_strategy !== undefined && !validMode(file.ungrouped_strategy)) throw invalidFile();
+  return { accounts, preferences, profiles, ...(file.ungrouped_strategy && { ungrouped_strategy: file.ungrouped_strategy }), ...(groups.length && { account_groups: groups }) };
 }
 
 export function encodeBundle(bundle: SettingsBundle): Uint8Array {
   const selected = validateBundle({ ...bundle });
-  if (!selected.profiles.length && !Object.keys(selected.preferences).length) return encodeAccountSettings(selected.accounts);
+  if (!selected.ungrouped_strategy && !selected.account_groups?.length && !selected.profiles.length && !Object.keys(selected.preferences).length) return encodeAccountSettings(selected.accounts);
   const data = Buffer.from(JSON.stringify({ format: FORMAT, version: 2, ...selected }, null, 2) + "\n");
   if (data.byteLength > MAX_BUNDLE_BYTES) throw new Error(t("Settings exceed the 8 MB export limit."));
   return data;
@@ -188,7 +193,7 @@ export function rotationDefaults(accounts: readonly ProviderAccount[]) {
 }
 
 /** Local identities and their order take precedence, even on another import. */
-export function mergeAccountSettings(policy: LimitPolicy, incoming: ProviderAccount[]) {
+export function mergeAccountSettings(policy: LimitPolicy, incoming: ProviderAccount[], groups: AccountGroup[] = []) {
   const current = policy.accounts ?? [];
   const ids = new Set(current.map(account => account.id.toLowerCase()));
   const system = new Set(current.filter(a => a.auth_mode === "system").map(a => a.agent));
@@ -198,5 +203,10 @@ export function mergeAccountSettings(policy: LimitPolicy, incoming: ProviderAcco
     merged.dismissed_system_accounts = policy.dismissed_system_accounts.filter(agent =>
       !added.some(a => a.agent === agent && a.auth_mode === "system"));
   }
-  return { merged, added, skipped: incoming.length - added.length };
+  const local = policy.account_groups ?? [];
+  const addedGroups = groups.filter(g => !local.some(other => other.id === g.id ||
+    other.name.toLowerCase() === g.name.toLowerCase() || other.accounts.some(id => g.accounts.includes(id)))
+    && g.accounts.every(id => merged.accounts.some(a => a.id === id && a.agent === incoming.find(i => i.id === id)?.agent)));
+  if (addedGroups.length) merged.account_groups = accountGroups([...local, ...addedGroups], merged.accounts);
+  return { merged, addedGroups, added, skipped: incoming.length - added.length };
 }

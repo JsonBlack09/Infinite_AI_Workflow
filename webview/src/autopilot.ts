@@ -147,11 +147,14 @@ const paused: Record<string, string> = {
   stalled: "No progress", expired: "Time reached", paused: "Paused", review: "Review result", stopped: "Stopped", failed: "Run failed",
 };
 
+import { groupLabel } from "../../src/accountGroups";
 export function pilotStatus(thread: AgentThread | null, state: AutopilotState | undefined, now: number) {
   if (!state) return "";
   if (!state.config.enabled) return t(paused[state.phase] ?? "");
   if (thread?.needs_approval || thread?.status === "awaiting_approval") return t("Waiting for approval");
   if (thread?.needs_answer) return t("Waiting for answer");
+  if (thread?.handoff_state === "waiting_for_slot") return groupLabel("slot");
+  if (thread?.handoff_state === "waiting_for_account_queue") return groupLabel("queuedAccount");
   if (thread?.status === "waiting_for_limit") return thread.handoff_state === "waiting_for_sign_in" ? t("Sign in needed") : t("Waiting for quota");
   if (thread?.status === "waiting_for_network") return t("Waiting for network");
   if (state.phase === "help_wait") return state.config.guard && state.stalls >= state.config.stop_after

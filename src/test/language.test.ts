@@ -56,7 +56,7 @@ test("the public listing uses the English description and language-neutral links
   assert.match(description, /coding agents/i);
   assert.match(description, /300\+ API/);
   assert.doesNotMatch(description, /Codex|Claude/i);
-  for (const name of ["README.md", "docs/listing/local.md", "docs/listing/marketplace.md", "CHANGELOG.md"]) {
+  for (const name of ["README.md", "docs/listing/marketplace.md", "CHANGELOG.md"]) {
     const text = readFileSync(path.resolve(__dirname, "../..", name), "utf8");
     if (name !== "CHANGELOG.md") {
       const intro = text.split("\n## ")[0];
@@ -67,13 +67,24 @@ test("the public listing uses the English description and language-neutral links
     }
     assert.doesNotMatch(text, /README\.[a-z]{2}(?:-[a-z]{2})?\.md|\p{Script=Cyrillic}/iu, name);
   }
-  for (const name of ["README.md", "docs/README.md", "docs/listing/local.md", "docs/listing/marketplace.md", "jetbrains/README.md", "jetbrains/plugin.xml"]) {
+  for (const name of ["README.md", "docs/README.md", "docs/listing/marketplace.md", "jetbrains/README.md", "jetbrains/plugin.xml"]) {
     const text = readFileSync(path.resolve(__dirname, "../..", name), "utf8");
     const intro = text.split("\n## ")[0].replace(/\s+/g, " ");
     assert.ok(intro.includes(slogan), name);
     assert.match(intro, /Each time .*account reaches its usage limit, .*automatically switches to the next available account/, name);
     assert.match(intro, /Your task continues in the same tab/, name);
   }
+});
+
+test("the VSIX listing leads with the project website and includes the support banner and links", () => {
+  const listing = readFileSync(path.resolve(__dirname, "../../docs/listing/marketplace.md"), "utf8");
+  const intro = listing.split("\n## ")[0];
+  const firstLink = intro.split("Each time")[0].match(/\[([^\]]+)\]\(([^)]+)\)/);
+  assert.deepEqual(firstLink?.slice(1), ["Project website", "https://jsonblack09.github.io/Infinite_AI_Workflow/"]);
+  for (const image of ["banner", "donate", "report-bug", "suggest-feature"]) {
+    assert.ok(intro.includes(`<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/${image}.png"`));
+  }
+  assert.ok(listing.includes(`[donate]: ${require("../../package.json").sponsor.url}`));
 });
 
 test("every locale covers the interface, commands and settings and preserves interpolation", () => {

@@ -7,6 +7,7 @@ import { QueueSwitch, QueueTray, useQueueCommand } from "./QueueTray";
 import { pilotEvents } from "./autopilot";
 import type { AutopilotConfig } from "../../src/node/types";
 import type { ComposerDrafts, SendMessage } from "./composerDrafts";
+import { recallPrompt } from "./promptHistory";
 import {
   Fragment,
   memo,
@@ -48,7 +49,9 @@ import type {
 } from "./types";
 import { BrandMark, Icon, ProviderLogo as AgentMark } from "./icons";
 import { limitedUntil } from "./usageData";
-import { accountState, connectionList, chatRoute, fixedModel, type ChatRoute } from "./connections";
+import { groupWaitMessage, accountState, connectionList, scopedRoute, fixedModel, type ChatRoute } from "./connections";
+import { changesQueueTarget, groupLabel } from "../../src/accountGroups";
+import { AccountGroupEditor } from "./AccountGroupEditor";
 import { Accounts, AccountAlert, AccountSwitcher, DEFAULT_ROTATION_STRATEGY, activeAccount, currentUsage, accountName, providerName } from "./accounts";
 import { SessionSidebar, threadStatusLabel, WAITING_STATUSES } from "./navigation";
 import { ModelComposer } from "./ModelChats";
@@ -87,7 +90,9 @@ import {
   type TranscriptItem,
 } from "./transcript";
 import { questionsFromEvent } from "./userQuestions";
-import { UserQuestionCard } from "./UserQuestionCard";
+import { UserQuestionCards } from "./UserQuestionCard";
+import { PromptHeader } from "./PromptHeader";
+import { McpWidget } from "./McpWidget";
 
 type PendingMessage = PendingTranscriptMessage;
 
@@ -103,6 +108,7 @@ type PersistedState = {
   foldedChats?: string[];
   chatLocation?: "local" | "cloud";
   followContinuation?: boolean;
+  accountRoute?: string;
   pinnedAccountId?: string | null;
   rotateAccounts?: boolean;
   rotationStrategy?: RotationStrategy;
@@ -154,6 +160,7 @@ function writePersistedState(state: PersistedState): void {
 export default function App({ drafts }: { drafts: ComposerDrafts }) {
   const language = useLanguage();
   const [dialog, setDialog] = useState<Extract<ExtensionMessage, { type: "dialog" }> | null>(null);
+  const [editGroupId, setEditGroupId] = useState<string>();
   const [settingsStart, setSettingsStart] = useState<SettingsSection>("general");
   const persisted = useMemo(() => readPersistedState(), []);
   const modelSelectionsRef = useRef(readModelSelections(persisted));
@@ -168,6 +175,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
   const [pickedAgent, setPickedAgent] = useState<AgentKind | undefined>(
     persisted.pinnedAccountId === undefined ? undefined : persisted.lastAgent,
   );
+  const [pickedRoute, setPickedRoute] = useState(persisted.accountRoute);
   const [pickedAccount, setPickedAccount] = useState<string | null | undefined>(persisted.pinnedAccountId);
   const [rotationChoice, setRotationChoice] = useState(persisted.rotateAccounts);
   const [strategyChoice, setStrategyChoice] = useState<RotationStrategy | undefined>(persisted.rotationStrategy);
@@ -274,6 +282,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       setPending((pending) => reconcilePendingMessages({ pending, selectedStatus: current.threads.find((thread) => thread.id === current.selectedThreadId)?.status, events, queued: current.details!.queued }));
     }, (callback) => window.requestAnimationFrame(callback), (frame) => window.cancelAnimationFrame(frame));
     const onMessage = (event: MessageEvent<ExtensionMessage>) => {
+      if (event.source && event.source !== window && (event.origin === "null" || event.origin !== window.origin)) return;
       const incoming = event.data;
       if (incoming.type === "detectionUpdate") {
         if (!snapshotRef.current) return;
@@ -329,6 +338,12 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         snapshotRef.current = next; setSnapshot(next);
         return;
       }
+      if (incoming.type === "readContextDraft") {
+        const matches = !sidebar && snapshotRef.current?.selectedThreadId === incoming.threadId;
+        vscode.postMessage({ type: "contextDraftText", requestId: incoming.requestId,
+          text: matches && !submissionLock.current ? drafts.get(incoming.threadId).text : undefined });
+        return;
+      }
       if (incoming.type === "contextDraft") {
         if (!snapshotRef.current?.selectedThreadId && !drafts.threadIds().has(null)) {
           drafts.setText(null, incoming.text);
@@ -352,6 +367,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           if (continued) {
             setPickedAgent(undefined);
             setPickedAccount(undefined);
+            setPickedRoute(undefined);
             setReviewOpen(null);
             earlierAnchorRef.current = null;
             pendingRepoAssignmentRef.current = null;
@@ -360,6 +376,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           writePersistedState({
             ...saved, threadId: incoming.snapshot.selectedThreadId,
             followContinuation: selected?.handoff_state !== "continued",
+            accountRoute: continued ? undefined : saved.accountRoute,
             pinnedAccountId: continued ? undefined : saved.pinnedAccountId,
           });
         }
@@ -478,13 +495,22 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
     const timer = window.setTimeout(() => refreshAvailability(n => n + 1), Math.min(2147483647, Math.max(1, reset - Date.now() + 1)));
     return () => clearTimeout(timer);
   }, [reset]);
-  const route = chatRoute(snapshot, connections, selectedThread, pickedAgent, pickedAccount);
+
   const initialPin = !selectedThread && pickedAccount === undefined ? snapshot?.initialAccountId : undefined;
   // Only legacy threads without a saved choice still use the daemon fallback.
-  const rotateAccounts = selectedThread
+  const legacyRotate = selectedThread
     ? selectedThread.rotate_accounts ?? snapshot?.limitPolicy?.auto_switch ?? false
     : rotationChoice ?? true;
-  const rotationStrategy = (selectedThread ? selectedThread.rotation_strategy : strategyChoice) ?? DEFAULT_ROTATION_STRATEGY;
+  const legacyStrategy = (selectedThread ? selectedThread.rotation_strategy : strategyChoice) ?? DEFAULT_ROTATION_STRATEGY;
+  const preview = (enabled: boolean, mode: RotationStrategy) => scopedRoute(snapshot, selectedThread, pickedAgent, pickedAccount, pickedRoute,
+    enabled && taskBudget.mode !== "weekly_percent" ? mode : "in_order", enabled && taskBudget.mode !== "weekly_percent");
+  const initialRoute = preview(legacyRotate, legacyStrategy);
+  const routeId = initialRoute.scope?.split("@")[0];
+  const mode = !routeId || routeId === "auto" ? snapshot?.limitPolicy?.ungrouped_strategy
+    : snapshot?.limitPolicy?.account_groups?.find(g => g.id === routeId)?.strategy;
+  const rotateAccounts = mode ? mode !== "off" : legacyRotate;
+  const rotationStrategy = mode && mode !== "off" ? mode : legacyStrategy;
+  const route = mode ? preview(rotateAccounts, rotationStrategy) : initialRoute;
   const archived = selectedThread?.handoff_state === "continued";
   const currentChat = useMemo(() => {
     if (!archived || !snapshot || !selectedThread) return;
@@ -771,9 +797,14 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
     !!selectedThread && !!details?.repos.some((repo) => !!repo.worktree_path);
   const activeCloudRuns =
     details?.cloudRuns.filter((run) => isActiveCloudRun(run.status)) ?? [];
+  const position = selectedThread?.handoff_state === "waiting_for_slot" ? 1 + (snapshot?.threads.filter(t =>
+    t.handoff_state === "waiting_for_slot" && t.account_route === selectedThread.account_route &&
+    t.updated_at < selectedThread.updated_at).length ?? 0) : undefined;
+  const groupWait = groupWaitMessage(snapshot, selectedThread);
   const transcriptItems = useMemo(
     () =>
       buildTranscriptItems({
+        position, groupWait,
         thread: selectedThread,
         events: details?.events ?? [],
         questions: details?.questions,
@@ -785,6 +816,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       }),
     [
       selectedThread,
+      position, groupWait,
       language,
       details?.hasEarlierEvents,
       details?.events,
@@ -993,6 +1025,13 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
     }
     const clientMessageId = newClientMessageId();
     const firstTurn = !selectedThread;
+    const accountRoute = route.locked && route.scope !== selectedThread?.account_route ? route.scope : pickedRoute ?? (firstTurn ? route.scope : undefined);
+    if (selectedThread && !editingEventId && (queue || interrupt || activeTurn) &&
+        changesQueueTarget(selectedThread, accountRoute, pickedAccount)) {
+      const currentGroup = snapshot.limitPolicy?.account_groups?.find(g => g.id === selectedThread.account_route?.split("@")[0]);
+      setNotice([currentGroup?.name, groupLabel("queueTarget")].filter(Boolean).join(" · "));
+      return false;
+    }
     if (firstTurn) {
       firstTurnMessageIdsRef.current.add(clientMessageId);
       setWelcomeLeaving(true);
@@ -1023,7 +1062,8 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       threadId: selectedThread?.id ?? null,
       // Bind a single visible identity on the first turn. Later turns follow
       // the service, which may have switched accounts during a refresh.
-      pinnedAccountId: pickedAccount === undefined ? initialPin ?? (firstTurn ? route.account?.id : undefined) : pickedAccount,
+      accountRoute,
+      pinnedAccountId: pickedAccount === undefined ? initialPin ?? (firstTurn && !route.scope ? route.account?.id : undefined) : pickedAccount,
       autopilot: firstTurn ? pilotDraft : undefined,
       rotateAccounts,
       rotationStrategy,
@@ -1039,10 +1079,11 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       deviceId: executionDeviceId,
     }).then(() => {
       const saved = readPersistedState();
-      if (!queue && pickedAccount !== undefined && saved.pinnedAccountId === pickedAccount && saved.lastAgent === agent) {
+      if (!queue && (pickedAccount !== undefined || pickedRoute !== undefined) && saved.pinnedAccountId === pickedAccount && saved.accountRoute === pickedRoute) {
         setPickedAccount(undefined);
         setPickedAgent(undefined);
-        writePersistedState({ ...saved, pinnedAccountId: undefined });
+        setPickedRoute(undefined);
+        writePersistedState({ ...saved, pinnedAccountId: undefined, accountRoute: undefined });
       }
       if (editingEventId) drafts.finishEdit(effectiveSelectedId);
     }).catch((error) => {
@@ -1078,14 +1119,23 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
     setReasoning(resolved.reasoning);
     writePersistedState({ ...readPersistedState(), lastAgent: agent, modelSelections: modelSelectionsRef.current });
   };
-  const chooseModel = (nextModel: string) => saveModelSelection(nextModel, "");
+  const chooseModel = (nextModel: string) => {
+    if (route.scope) {
+      const accountRoute = route.scope.split("@")[0] + (nextModel ? "@" + agent : "");
+      setPickedRoute(accountRoute);
+      writePersistedState({ ...readPersistedState(), accountRoute });
+    }
+    saveModelSelection(nextModel, "");
+  };
   const chooseReasoning = (nextReasoning: string) => saveModelSelection(model, nextReasoning);
 
-  const pickAgent = (nextAgent: AgentKind, accountId?: string | null) => {
+  const pickAgent = (nextAgent: AgentKind, accountId?: string | null, scope?: string) => {
     if (accountId === undefined && nextAgent === agent) return;
     accountId ??= null;
+    const accountRoute = scope ?? (snapshot?.limitPolicy?.account_groups ? (route.locked ?? "") : undefined);
+    setPickedRoute(accountRoute);
     setPickedAccount(accountId);
-    writePersistedState({ ...readPersistedState(), lastAgent: nextAgent, pinnedAccountId: accountId });
+    writePersistedState({ ...readPersistedState(), lastAgent: nextAgent, pinnedAccountId: accountId, accountRoute });
     setPickedAgent(nextAgent);
     if (nextAgent === agent) return;
     setAgent(nextAgent);
@@ -1324,22 +1374,8 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
           hasEarlier={!!details?.hasEarlierEvents} loadingEarlier={loadingEarlier} onEarlier={showEarlier} />
       </section>
 
-      {!!details?.questions?.length && !archived && <section className="pending-questions" aria-label={t("Questions")} aria-live="polite">
-        {details.questions.map(prompt => prompt.thread_id === effectiveSelectedId &&
-          <UserQuestionCard key={prompt.id} prompt={prompt} />)}
-      </section>}
-      {selectedThread && !selectedThread.modelChat && (completed || archived || atLimit) && snapshot?.trusted &&
-        <div className="context-actions">
-          {atLimit && !archived && <span role="status">{canDefer
-            ? rotateAccounts && connections.automatic.length
-              ? t("Limit reached. Send to continue on the next available account.")
-              : t("Limit reached. Send to wait for a reset, or choose another account.")
-            : t("Usage limit reached")}</span>}
-          <button type="button" className="continuation-link" disabled={submitting}
-            title={t("Review the summary before sending. Attachments are not copied.")}
-            onClick={() => vscode.postMessage({ type: "newSessionWithContext", threadId: selectedThread.id,
-              draft: drafts.get(selectedThread.id).text })}>{t("New chat with context")}</button>
-        </div>}
+      {!!details?.questions?.length && !archived && <UserQuestionCards key={`questions:${effectiveSelectedId}`}
+        prompts={details.questions.filter(prompt => prompt.thread_id === effectiveSelectedId)} />}
       {snapshot && selectedThread?.modelChat ? <ModelComposer key={selectedThread.id} thread={selectedThread} snapshot={snapshot} drafts={drafts}
         open={() => { setSettingsStart("accounts"); setSettingsOpen(true); }} />
       : archived ? <footer className="archived-chat">
@@ -1365,6 +1401,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         setAgent={pickAgent}
         route={route}
         canDefer={canDefer}
+        canRotateOnSend={rotateAccounts && connections.automatic.length > 0}
         rotateAccounts={rotateAccounts}
         rotationStrategy={rotationStrategy}
         setRotation={setRotation}
@@ -1408,6 +1445,7 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
         onNewSession={newSession}
         onRefresh={() => vscode.postMessage({ type: "refresh" })}
         onReviewChanges={reviewChanges}
+        onGroups={id => { setEditGroupId(id); setSettingsStart("groups"); setSettingsOpen(true); }}
         onOpenSettings={() => { setSettingsStart("accounts"); setSettingsOpen(true); }}
         onNotice={setNotice}
       />
@@ -1450,9 +1488,9 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
       {settingsOpen && !snapshot && <div className="sheet-backdrop" onClick={() => setSettingsOpen(false)}><section className="sheet settings-sheet settings-pending-sheet" role="dialog" aria-modal="true" aria-label={t("Settings")} onClick={(event) => event.stopPropagation()}><header><strong>{t("Settings")}</strong><IconButton title={t("Close")} onClick={() => setSettingsOpen(false)}><Icon name="close" /></IconButton></header><ResourceState state="loading" label={t("settings")} /></section></div>}
       {settingsOpen && snapshot && (
         <SettingsSheet
-          start={settingsStart}
+          start={settingsStart} editGroupId={editGroupId}
           snapshot={snapshot}
-          onClose={() => { setSettingsOpen(false); setSettingsStart("general"); }}
+          onClose={() => { setSettingsOpen(false); setEditGroupId(undefined); setSettingsStart("general"); }}
           onApply={(
             limitPolicy,
             sandboxPolicy,
@@ -1585,6 +1623,8 @@ export default function App({ drafts }: { drafts: ComposerDrafts }) {
  * element made there would share the scope of that render, and the first DOM node
  * to hold on to it would keep the whole snapshot of that moment in memory.
  */
+const openPluginPage = (url: string) => vscode.postMessage({ type: "openExternal", url });
+
 const TranscriptRows = memo(function TranscriptRows(props: {
   blocks: TranscriptBlock[];
   running: boolean;
@@ -1605,6 +1645,7 @@ const TranscriptRows = memo(function TranscriptRows(props: {
               events={item.events}
               live={props.running && index === last}
               onOpenFiles={props.onReview}
+              onOpenExternal={openPluginPage}
             />
           );
         }
@@ -1634,6 +1675,21 @@ function TranscriptItemView({
   firstTurn?: boolean;
   onEdit?: (event: AgentThreadEvent) => void;
 }) {
+  if (item.type === "answers") {
+    const text = item.rows.map(row => [row.question, ...row.values].join("\n")).join("\n\n");
+    return <article className="msg user form-answers" aria-label={t("Your answer")}>
+      <div className="msg-body">
+        {item.rows.map(({ question, values, options }, index) => <div key={index} className="form-answer">
+          {options?.length ? <details>
+            <summary dir="auto">{question}</summary>
+            {options.map((option, i) => <div key={i} dir="auto">{option.label}{option.description && " — " + option.description}</div>)}
+          </details> : <div className="form-answer-question" dir="auto">{question}</div>}
+          {values.map((value, i) => <div key={i} dir="auto" className="form-answer-value">{value}</div>)}
+        </div>)}
+      </div>
+      <div className="message-actions"><CopyButton kind="message" text={text} /></div>
+    </article>;
+  }
   if (item.type === "event") {
     return (
       <MessageView
@@ -1713,6 +1769,22 @@ const MessageView = memo(function MessageView({
   onEdit?: (event: AgentThreadEvent) => void;
 }) {
   useLanguage();
+  if (event.kind === "mcp_widget") return <McpWidget data={event.data} />;
+  if (event.kind === "provider_activity") {
+    const path = asRecord(event.data)?.detail;
+    const agent = typeof path === "string" && path ? path : t("Agent");
+    const labels = new Map([
+      ["agent.started", [agent, t("Running")]],
+      ["agent.interacted", [agent, t("Recent activity")]],
+      ["agent.interrupted", [agent, t("Interrupted")]],
+      ["agent.completed", [agent, t("Completed")]],
+      ["contextCompaction", [t("Context compacted")]],
+      ["enteredReviewMode", [t("Review"), t("In progress")]],
+      ["exitedReviewMode", [t("Review"), t("Completed")]],
+    ]);
+    const label = labels.get(event.text ?? "");
+    return label ? <div className="activity-row provider-activity">{label.join(" · ")}</div> : null;
+  }
   if (event.kind === "autopilot") return <details className="question-history">
     <summary>{t("Autopilot ·")} {t(pilotEvents[String(asRecord(event.data)?.reason)] ?? "Automatic action")}</summary>
     <p>{event.text}</p>
@@ -2373,8 +2445,13 @@ function ApprovalCard(props: {
         ? t("Apply file change")
         : t("Use {0}", approval.tool_name);
   return (
-    <article className="approval-card">
-      <div className="approval-head">
+    <article className="approval-card" onKeyDown={event => {
+      if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      props.onResolve("abort");
+    }}>
+      <PromptHeader approval summary={title} onStop={() => props.onResolve("abort")}>
         <div className="approval-title">
           <span className="approval-kicker">
             <Icon name={APPROVAL_ICON[approval.kind]} />
@@ -2383,7 +2460,7 @@ function ApprovalCard(props: {
           <strong>{title}</strong>
           <small>{labelAgent(approval.agent)} {t("needs your approval")}</small>
         </div>
-      </div>
+      </PromptHeader>
       {commandText && (
         <pre className="approval-cmd">
           <code>{commandText}</code>
@@ -2414,7 +2491,6 @@ function ApprovalCard(props: {
           title={t("Deny this request")}
           onClick={() => props.onResolve("deny")}
         >
-          <Icon name="close" />
           <span>{t("Deny")}</span>
         </button>
       </div>
@@ -2424,6 +2500,7 @@ function ApprovalCard(props: {
 
 type ComposerProps = {
   canDefer: boolean;
+  canRotateOnSend: boolean;
   queueDraft: boolean;
   setQueueDraft(value: boolean): void;
   turn: string | null;
@@ -2436,7 +2513,7 @@ type ComposerProps = {
   snapshot: WorkbenchSnapshot | null;
   selectedThread: AgentThread | null;
   agent: AgentKind;
-  setAgent(value: AgentKind, accountId?: string | null): void;
+  setAgent(value: AgentKind, accountId?: string | null, scope?: string): void;
   route: ChatRoute;
   rotateAccounts: boolean;
   rotationStrategy: RotationStrategy;
@@ -2472,6 +2549,7 @@ type ComposerProps = {
   onNewSession(): void;
   onRefresh(): void;
   onReviewChanges(): void;
+  onGroups(id?: string): void;
   onOpenSettings(): void;
   onNotice(message: string): void;
 };
@@ -2624,9 +2702,7 @@ function Composer(props: ComposerProps) {
   const reposTitle = reposState !== "ready" ? (reposState === "loading" ? t("Loading folders") : t("Folders unavailable")) : selectedRepos.length
     ? t("Working folders: {0}", selectedRepos.map((repo) => repo.name).join(", "))
     : t("Choose working folders for this chat");
-  const perm =
-    PERMISSIONS.find((item) => item.value === props.permission) ??
-    PERMISSIONS[1];
+  const perm = permissionDisplay(props.permission);
   const budgetLabel = taskBudgetComposerLabel(props.taskBudget);
   const optionsActive =
     sandboxOn ||
@@ -2729,6 +2805,7 @@ function Composer(props: ComposerProps) {
           }
           onInput={(event) => autoGrow(event.currentTarget)}
           onKeyDown={(event) => {
+            recallPrompt(event, drafts, threadId, props.snapshot);
             // Enter sends; Shift+Enter (or ⌘/Ctrl+Enter) inserts a newline.
             if (
               event.key === "Enter" &&
@@ -2770,9 +2847,9 @@ function Composer(props: ComposerProps) {
               shared={sharedRepoMember} onSelect={props.setRepoIds} onClose={() => setReposOpen(false)} />}
 
             <AccountSwitcher snapshot={props.snapshot} route={props.route} onNotice={props.onNotice}
-              currentAccountId={props.selectedThread?.provider_account_id}
+              currentAccountId={props.selectedThread?.provider_account_id} currentModel={props.model}
               rotate={props.rotateAccounts} strategy={props.rotationStrategy} weeklyBudget={props.taskBudget.mode === "weekly_percent"}
-              busy={props.submitting} onRotate={props.setRotation} onManage={props.onOpenSettings} onPickAgent={props.setAgent} />
+              busy={props.submitting} onRotate={props.setRotation} onGroups={props.onGroups} onManage={props.onOpenSettings} onPickAgent={props.setAgent} />
             {props.route.ready && props.agent === props.route.agent && (props.agent === "model_api"
               ? props.route.account && <span className="fixed-model" title={props.route.account.detail ?? ""}>{fixedModel(props.route.account)}</span>
               : <ModelControls key={props.agent} agent={props.agent} snapshot={props.snapshot} model={props.model} reasoning={props.reasoning}
@@ -3067,6 +3144,10 @@ function Composer(props: ComposerProps) {
                 ? props.isRunning ? t("Stop the agent") : t("Stop waiting")
                 : sendDisabledReason
                   ? sendDisabledReason
+                : props.canDefer && !isAppOnlyCommand
+                  ? props.canRotateOnSend
+                    ? t("Limit reached. Send to continue on the next available account.")
+                    : t("Limit reached. Send to wait for a reset, or choose another account.")
                 : queueing
                   ? t("Queue after this task (Enter) · Send now (Alt+Enter)")
                 : props.canSteer
@@ -3823,8 +3904,14 @@ const PERMISSIONS: {
   { value: "autonomous", label: "Full access", icon: "bolt" },
 ];
 
+function permissionDisplay(permission: string) {
+  // The daemon can also return "ask" for a chat created outside this picker.
+  return PERMISSIONS.find(option => option.value === permission) ??
+    { label: permission === "ask" ? "Ask me" : "Unknown", icon: "shield" as const };
+}
+
 function permissionComposerLabel(permission: PermissionPolicy): string {
-  return t(PERMISSIONS.find((option) => option.value === permission)!.label);
+  return t(permissionDisplay(permission).label);
 }
 
 function taskBudgetComposerLabel(budget: TaskBudget): string {
@@ -4558,6 +4645,7 @@ function routeLabel(thread: AgentThread | null, cloud: CloudRun | undefined): st
 const ALL_SETTINGS_SECTIONS = [
   ["general", "General", "Chat defaults"],
   ["accounts", "Connections", "Manage sign-ins"],
+  ["groups", "Groups", "Account groups"],
   ["switching", "Models & limits", "Defaults and routing"],
   ["local", "Local models", "Offline fallback"],
   ["sandbox", "Sandbox", "Isolated execution"],
@@ -4575,6 +4663,7 @@ export function providerAccountDisplayName(account: ProviderAccount, status?: { 
 
 function SettingsSheet(props: {
   start: SettingsSection;
+  editGroupId?: string;
   snapshot: WorkbenchSnapshot;
   onClose(): void;
   onApply(
@@ -4594,6 +4683,13 @@ function SettingsSheet(props: {
 }) {
   // Imports and account updates can arrive while the sheet is open.
   // Overlay only fields the user has edited on the latest saved policy.
+  const [savingTokens, setSavingTokens] = useState(false);
+  async function toggleChatTokens() {
+    setSavingTokens(true);
+    try { await request({ type: "setShowChatTokens", enabled: !props.snapshot.showChatTokens }); }
+    catch { /* The host reports the failed settings update. */ }
+    finally { setSavingTokens(false); }
+  }
   const [resumeEdit, setResumeEdit] = useState<boolean>();
   type ProfileEdit = { model?: string | null; reasoning?: string | null };
   const [profileEdits, setProfileEdits] = useState<Partial<Record<AgentKind, ProfileEdit>>>({});
@@ -4654,6 +4750,18 @@ function SettingsSheet(props: {
             <strong>{t("Settings")}</strong>
 
           </div>
+            <div className="settings-transfer">
+              <button type="button" aria-label={t("Export")} disabled={saving || !props.snapshot.trusted}
+                title={props.snapshot.trusted ? t("Export accounts and settings") : t("Trust the workspace to transfer settings.")}
+                onClick={() => vscode.postMessage({ type: "paletteCommand", command: "octoaiInfinite.exportAccountSettings" })}>
+                <Icon name="download" />{t("Export")}
+              </button>
+              <button type="button" aria-label={t("Import")} disabled={saving || !props.snapshot.trusted}
+                title={props.snapshot.trusted ? t("Import accounts and settings") : t("Trust the workspace to transfer settings.")}
+                onClick={() => vscode.postMessage({ type: "paletteCommand", command: "octoaiInfinite.importAccountSettings" })}>
+                <Icon name="upload" />{t("Import")}
+              </button>
+            </div>
           <IconButton title={t("Close")} onClick={() => { if (!saving) props.onClose(); }}>
             <Icon name="close" />
           </IconButton>
@@ -4670,23 +4778,15 @@ function SettingsSheet(props: {
                 <span className="settings-nav-copy">{t(label)}</span>
               </button>
             ))}
-            <div className="settings-transfer">
-              <button type="button" disabled={saving || !props.snapshot.trusted}
-                title={props.snapshot.trusted ? t("Export accounts and settings") : t("Trust the workspace to transfer settings.")}
-                onClick={() => vscode.postMessage({ type: "paletteCommand", command: "octoaiInfinite.exportAccountSettings" })}>
-                <Icon name="download" />{t("Export")}
-              </button>
-              <button type="button" disabled={saving || !props.snapshot.trusted}
-                title={props.snapshot.trusted ? t("Import accounts and settings") : t("Trust the workspace to transfer settings.")}
-                onClick={() => vscode.postMessage({ type: "paletteCommand", command: "octoaiInfinite.importAccountSettings" })}>
-                <Icon name="upload" />{t("Import")}
-              </button>
-            </div>
           </nav>
           <div className="settings-content" key={section}>
           <div className="settings-group" data-settings-section="general" id="settings-panel-general" role="region" aria-labelledby="settings-nav-general" hidden={section !== "general"}>
             <div className="group-title">{t("General")}</div>
             <div className="general-language">{t("Interface language")}<LanguageSwitch /></div>
+            <button type="button" className="general-chat-tokens" role="switch"
+              aria-checked={!!props.snapshot.showChatTokens} disabled={savingTokens} onClick={() => void toggleChatTokens()}>
+              {t("Show tokens in the chat list")}<span className="connection-switch" aria-hidden="true" />
+            </button>
             {!available && <p role="status">{props.snapshot.trusted ? t("Additional settings require the background service.") : t("Trust this workspace to edit chat settings.")}</p>}
             {automatic.length > 1 && <label className="field"><span>{t("Default provider for new chats")}</span>
               <select disabled={!props.snapshot.trusted} value={automatic.includes(defaultAgent) ? defaultAgent : automatic[0]} onChange={event => setDefaultAgent(event.target.value as AgentKind)}>
@@ -4700,6 +4800,9 @@ function SettingsSheet(props: {
               </select>
             </label>
           </div>
+          {section === "groups" && <div className="settings-group" data-settings-section="groups" id="settings-panel-groups" role="region" aria-labelledby="settings-nav-groups">
+            <AccountGroupEditor snapshot={props.snapshot} initial={props.editGroupId} />
+          </div>}
           <div className="settings-group" data-settings-section="accounts" id="settings-panel-accounts" role="region" aria-labelledby="settings-nav-accounts" hidden={section !== "accounts"}>
             {section === "accounts" && <Accounts snapshot={props.snapshot} close={props.onClose} />}
             {configurable.length > 0 && <details className="service-settings provider-checks">
@@ -5242,7 +5345,7 @@ function SettingsSheet(props: {
         </div>
 
         {saveError && <p className="inline-error" role="alert">{saveError}</p>}
-        {(section !== "accounts" || limitChanged || defaultAgent !== defaults.agent || permission !== defaults.permission) && <footer>
+        {((section !== "accounts" && section !== "groups") || limitChanged || defaultAgent !== defaults.agent || permission !== defaults.permission) && <footer>
           <button type="button" className="secondary-btn" disabled={saving} onClick={props.onClose}>{t("Cancel")}</button>
           <button
             type="button"

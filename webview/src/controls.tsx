@@ -23,11 +23,11 @@ export function MenuItem({ danger, children, ...props }: ComponentProps<typeof D
 export function MenuLabel({ children }: { children: ReactNode }) { return <Dropdown.Label className="action-menu-label">{children}</Dropdown.Label>; }
 export function MenuSeparator() { return <Dropdown.Separator className="action-menu-separator" />; }
 
-export type RowAction = { label: string; icon?: ReactNode; disabled?: boolean; danger?: boolean; separated?: boolean; onSelect(): void };
+export type RowAction = { label: string; title?: string; icon?: ReactNode; disabled?: boolean; danger?: boolean; separated?: boolean; onSelect(): void };
 export function RowActions({ actions, context = false }: { actions: RowAction[]; context?: boolean }) {
   const Item = context ? Context.Item : Dropdown.Item;
   const Separator = context ? Context.Separator : Dropdown.Separator;
-  return <>{actions.map((action) => <Fragment key={action.label}>{action.separated && <Separator className="action-menu-separator" />}<Item disabled={action.disabled} onSelect={action.onSelect} className={`action-menu-item${action.danger ? " danger-text" : ""}`}>{action.icon}{action.label}</Item></Fragment>)}</>;
+  return <>{actions.map((action) => <Fragment key={action.label}>{action.separated && <Separator className="action-menu-separator" />}<Item title={action.title} disabled={action.disabled} onSelect={action.onSelect} className={`action-menu-item${action.danger ? " danger-text" : ""}`}>{action.icon}{action.label}</Item></Fragment>)}</>;
 }
 export function ContextActions({ actions, children, address }: { actions: RowAction[]; children: ReactNode; address?: string }) {
   return <Context.Root dir={direction(getLanguage())} modal={false}>

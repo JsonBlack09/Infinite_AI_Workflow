@@ -166,6 +166,15 @@ impl SessionManager {
         }
     }
 
+    /// An embedded question has no RPC waiting for the user's answer. End
+    /// the provider turn before showing it, keeping the task resumable.
+    pub(crate) async fn interrupt_for_question(&self, id: &str) {
+        if let Some(session) = self.active.lock().await.get_mut(id) {
+            session.change = None;
+            session.control.cancel();
+        }
+    }
+
     /// Request cancellation of a running session. The entry remains active
     /// until the driver emits its terminal event and the consumer calls
     /// [`Self::remove`], preventing a replacement run from overlapping the

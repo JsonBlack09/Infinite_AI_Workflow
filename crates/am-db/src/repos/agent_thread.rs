@@ -45,6 +45,7 @@ struct AgentThreadRow {
     handoff_state: String,
     provider_account_id: Option<String>,
     pinned_account_id: Option<String>,
+    account_route: Option<String>,
     rotate_accounts: Option<bool>,
     rotation_strategy: String,
     continued_from: Option<String>,
@@ -144,6 +145,7 @@ impl TryFrom<AgentThreadRow> for AgentThread {
             switch_back: r.switch_back,
             handoff_state: r.handoff_state,
             provider_account_id: r.provider_account_id,
+            account_route: r.account_route,
             pinned_account_id: r.pinned_account_id,
             rotate_accounts: r.rotate_accounts,
             rotation_strategy: match r.rotation_strategy.as_str() {
@@ -196,7 +198,7 @@ const SELECT: &str = "SELECT id, project_id, group_id, title, status, active_age
     model_target, compute_lease_id, compute_provider, estimated_compute_cost_usd, fallback_model_target, \
     original_agent, fallback_agent, original_model, fallback_model, original_reasoning, fallback_reasoning, original_local_provider, \
     fallback_local_provider, original_local_base_url, fallback_local_base_url, \
-    switch_back_pending, limit_reset_at, switch_back, handoff_state, provider_account_id, pinned_account_id, rotate_accounts, rotation_strategy, continued_from, workspace_thread_id, objective, decisions, \
+    switch_back_pending, limit_reset_at, switch_back, handoff_state, provider_account_id, pinned_account_id, account_route, rotate_accounts, rotation_strategy, continued_from, workspace_thread_id, objective, decisions, \
     progress, open_questions, next_actions, active_request_id, task_budget, sort_order, created_at, updated_at FROM agent_threads";
 
 pub async fn create(pool: &SqlitePool, input: NewAgentThread) -> Result<AgentThread, DbError> {
@@ -247,6 +249,7 @@ pub async fn create(pool: &SqlitePool, input: NewAgentThread) -> Result<AgentThr
         switch_back: true,
         handoff_state: "none".to_string(),
         provider_account_id: None,
+        account_route: input.account_route.filter(|s| !s.is_empty()),
         pinned_account_id: input.pinned_account_id.filter(|id| !id.is_empty()),
         rotate_accounts: input.rotate_accounts,
         rotation_strategy: input.rotation_strategy,
@@ -279,9 +282,9 @@ async fn insert(
          model_target, compute_lease_id, compute_provider, estimated_compute_cost_usd, fallback_model_target, \
          original_agent, fallback_agent, original_model, fallback_model, original_reasoning, fallback_reasoning, original_local_provider, \
          fallback_local_provider, original_local_base_url, fallback_local_base_url, \
-         switch_back_pending, limit_reset_at, switch_back, handoff_state, pinned_account_id, rotate_accounts, rotation_strategy, continued_from, workspace_thread_id, objective, decisions, \
+         switch_back_pending, limit_reset_at, switch_back, handoff_state, pinned_account_id, account_route, rotate_accounts, rotation_strategy, continued_from, workspace_thread_id, objective, decisions, \
          progress, open_questions, next_actions, active_request_id, task_budget, sort_order, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&thread.id)
     .bind(&thread.project_id)
@@ -318,6 +321,7 @@ async fn insert(
     .bind(thread.switch_back)
     .bind(&thread.handoff_state)
     .bind(&thread.pinned_account_id)
+    .bind(&thread.account_route)
     .bind(thread.rotate_accounts)
     .bind(thread.rotation_strategy.as_str())
     .bind(&thread.continued_from)
@@ -367,13 +371,13 @@ pub async fn continue_chat(
     let previous_row: Option<(String, bool)> = sqlx::query_as(
         "UPDATE agent_threads SET status = 'paused', handoff_state = 'continued', \
             limit_reset_at = NULL, updated_at = ? WHERE id = ? AND rotate_accounts = 1 \
-            AND handoff_state != 'continued' AND status = ? AND rotation_strategy = ? \
+            AND handoff_state != 'continued' AND status = ? AND rotation_strategy = ? AND account_route IS ? \
             RETURNING title, coalesce(title_pending, 0)",
     )
     .bind(now())
     .bind(&previous.id)
     .bind(previous.status.as_str())
-    .bind(previous.rotation_strategy.as_str())
+    .bind(previous.rotation_strategy.as_str()).bind(&previous.account_route)
     .fetch_optional(&mut *tx)
     .await?;
     let Some((title, pending)) = previous_row else {
@@ -565,12 +569,13 @@ pub async fn update(
         patch.title.as_deref(),
         patch.rotate_accounts.is_some(),
         patch.rotation_strategy,
+        patch.account_route.as_deref(),
     )
     .await
 }
 
 pub async fn save(pool: &SqlitePool, thread: &AgentThread) -> Result<AgentThread, DbError> {
-    save_inner(pool, thread, None, false, None).await
+    save_inner(pool, thread, None, false, None, None).await
 }
 
 async fn save_inner(
@@ -579,6 +584,7 @@ async fn save_inner(
     rename: Option<&str>,
     change_rotation: bool,
     strategy: Option<RotationStrategy>,
+    route: Option<&str>,
 ) -> Result<AgentThread, DbError> {
     let updated_at = now();
     let update = sqlx::query(
@@ -590,7 +596,7 @@ async fn save_inner(
          original_agent = ?, fallback_agent = ?, original_model = ?, \
          fallback_model = ?, original_reasoning = ?, fallback_reasoning = ?, original_local_provider = ?, fallback_local_provider = ?, \
          original_local_base_url = ?, fallback_local_base_url = ?, switch_back_pending = ?, \
-         limit_reset_at = ?, switch_back = ?, handoff_state = ?, provider_account_id = ?, pinned_account_id = ?, rotate_accounts = CASE WHEN ? THEN ? ELSE coalesce(rotate_accounts, ?) END, \
+         limit_reset_at = ?, switch_back = ?, handoff_state = ?, provider_account_id = ?, pinned_account_id = ?, account_route = CASE WHEN ? IS NULL THEN account_route ELSE nullif(?, '') END, rotate_accounts = CASE WHEN ? THEN ? ELSE coalesce(rotate_accounts, ?) END, \
          rotation_strategy = coalesce(?, rotation_strategy), objective = ?, decisions = ?, \
          progress = ?, open_questions = ?, next_actions = ?, active_request_id = ?, task_budget = ?, sort_order = ?, updated_at = ? WHERE id = ? AND (handoff_state != 'continued' OR ? = 'continued')",
     )
@@ -633,7 +639,7 @@ async fn save_inner(
     .bind(&thread.handoff_state)
     .bind(&thread.provider_account_id)
     .bind(&thread.pinned_account_id)
-    .bind(change_rotation)
+    .bind(route).bind(route).bind(change_rotation)
     .bind(thread.rotate_accounts)
     .bind(thread.rotate_accounts)
     .bind(strategy.map(RotationStrategy::as_str))

@@ -22,6 +22,19 @@ async function loadModule(): Promise<any> {
   return mod;
 }
 
+test("older public answers retain punctuation, quotes, spaces and multiline input", async () => {
+  const { answersFromEvent } = await loadModule();
+  const text = [
+    'Clarification "Format?" — "CSV, PDF"',
+    'Clarification "Title?" — "A\\nB\\u{a0}\\\"file\\\"\\\\path"',
+  ].join("\n");
+  assert.deepEqual(answersFromEvent({kind:"question_answered",data:null,text}), [
+    { question:"Format?", values:["CSV, PDF"] },
+    { question:"Title?", values:['A\nB\u00a0"file"\\path'] },
+  ]);
+  assert.deepEqual(answersFromEvent({kind:"provider_prompt",text}), []);
+});
+
 test("normalizes Claude AskUserQuestion options", async () => {
   const { questionsFromEvent } = await loadModule();
   const questions = questionsFromEvent({

@@ -1,6 +1,9 @@
+import { isDeepStrictEqual } from "node:util";
+import { validMode, type GroupMode, accountGroups, changesQueueTarget, groupLabel, type AccountGroup } from "../accountGroups";
 import type { AskDialog } from "../dialogs";
 import { t } from "../i18n";
 import { preferences } from "./preferences";
+import { codexLoginLink } from "./codexLoginLink";
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -10,7 +13,8 @@ import { apiConnection, CONNECTION, SECRET } from "./modelApi";
 import { linkedAccountId, type ApiAccess, type ModelConnection, type ApiSettings } from "../modelChat";
 import { CLOUD_CONTINUITY_ENABLED, LAN_COLLABORATION_ENABLED, LOCAL_MODELS_ENABLED, DOCKER_SANDBOX_ENABLED } from "./featureFlags";
 import type { DaemonApi } from "./protocol";
-import { TranscriptCache } from "./transcriptCache";
+import { earlierPrompts, TranscriptCache } from "./transcriptCache";
+import type { PromptCursor, PromptPage } from "../promptHistory";
 import { rotationDefaults } from "./accountSettings";
 import { exportAccountSettings, importAccountSettings } from "./accountSettingsFiles";
 import { exportChat } from "./chatExport";
@@ -50,6 +54,7 @@ import type {
 } from "./types";
 
 const execFileAsync = promisify(execFile);
+const SHOW_CHAT_TOKENS = "multiagent.showChatTokens";
 const SELECTED_THREAD_KEY = "multiagent.selectedThreadId";
 
 export type WebviewReply = (message: unknown) => void;
@@ -68,6 +73,7 @@ type SubmitMessage = {
   threadId?: string | null;
   repoIds?: string[];
   agent?: AgentKind;
+  accountRoute?: string;
   pinnedAccountId?: string | null;
   rotateAccounts?: boolean;
   rotationStrategy?: RotationStrategy;
@@ -115,6 +121,7 @@ type WebviewMessage = (
   | { type: "applyThreadChanges"; threadId: string }
   | { type: "deleteRepo"; repoId: string }
   | { type: "clearRepos" }
+  | { type: "setAccountGroups"; groups: AccountGroup[]; previous: AccountGroup[]; mode?: GroupMode; previousMode?: GroupMode }
   | { type: "setLimitPolicy"; policy: LimitPolicy; preserveAccounts?: boolean }
   | { type: "activateProviderAccount"; accountId: string }
   | { type: "addSystemProviderAccount"; agent: AgentKind }
@@ -131,6 +138,7 @@ type WebviewMessage = (
   | { type: "sandboxLogin"; codex?: boolean }
   | { type: "signInAgent"; agent: AgentKind }
   | { type: "signInProviderAccount"; accountId: string }
+  | { type: "copyProviderLoginLink" | "cancelProviderLoginLink"; accountId: string }
   | { type: "openProviderAccountCli"; accountId: string }
   | { type: "setProviderAccountToken"; accountId: string; token: string }
   | { type: "deleteProviderAccount"; accountId: string }
@@ -144,12 +152,14 @@ type WebviewMessage = (
   | { type: "openSettings" | "openPanel" }
   | { type: "exportAccountSettings" | "importAccountSettings" }
   | { type: "loadEarlierEvents"; threadId: string; beforeId: string }
+  | { type: "earlierPrompts"; threadId: string; cursor: PromptCursor }
   | { type: "webviewError"; message: string }
   | { type: "deleteQueuedTurn"; id: string }
   | { type: "updateQueuedTurn"; id: string; message: string }
   | { type: "reorderQueuedTurns"; threadId: string; orderedIds: string[] }
   | { type: "resolveApproval"; id: string; decision: ApprovalDecision }
   | { type: "answerQuestions"; threadId: string; id: string; answers: Record<string, string[]> }
+  | { type: "dismissQuestions"; threadId: string; id: string }
   | { type: "hostCollaboration" | "copyCollaborationInvite" }
   | { type: "joinCollaboration"; invite: string }
   | { type: "leaveCollaboration" }
@@ -292,6 +302,8 @@ export class WorkbenchController implements vscode.Disposable {
   private disposed = false;
   private detectionCache: DetectionCache | null = null;
   private readonly authPendingAccounts = new Set<string>();
+  private readonly signInProcesses = new Set<{ accountId: string; cancel(): void; closed: Promise<void> }>();
+  private loginLink?: { accountId: string; session: ReturnType<typeof codexLoginLink> };
   private readonly authWatchTimers = new Map<string, NodeJS.Timeout>();
   private readonly reviews = new Set<string>();
   private gitSubscriptions: vscode.Disposable[] = [];
@@ -351,6 +363,8 @@ export class WorkbenchController implements vscode.Disposable {
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     for (const timer of this.authWatchTimers.values()) clearTimeout(timer);
     this.authWatchTimers.clear();
+    this.loginLink?.session.cancel();
+    this.loginLink = undefined;
     this.snapshots.dispose();
     this.threadEvents.dispose();
     this.detectionUpdates.dispose();
@@ -367,10 +381,10 @@ export class WorkbenchController implements vscode.Disposable {
     editor?: ChatEditor,
   ): Promise<void> {
     // Permission changes wait for the CLI. Keep Stop available during this wait.
-    if (message.type === "changeTurnPermission") return this.handleMessageNow(message, reply, editor);
+    if (message.type === "changeTurnPermission" || message.type === "earlierPrompts") return this.handleMessageNow(message, reply, editor);
     // Run each editor's actions in order without blocking other conversations.
     // Pool and workspace operations still share a queue across all views.
-    if (editor && ["submit", "chatQueue", "stopThread", "setAutopilot", "editAutopilot", "saveAutopilotProfiles", "setAccountRotation", "setModelSelection", "assignRepos", "resolveApproval", "answerQuestions"].includes(message.type)) {
+    if (editor && ["submit", "chatQueue", "stopThread", "setAutopilot", "editAutopilot", "saveAutopilotProfiles", "setAccountRotation", "setModelSelection", "assignRepos", "resolveApproval", "answerQuestions", "dismissQuestions"].includes(message.type)) {
       const next = editor.queue.then(() => this.handleMessageNow(message, reply, editor));
       editor.queue = withDeadline(next, ACTION_DEADLINE_MS).then(() => undefined, () => undefined);
       return next;
@@ -394,7 +408,7 @@ export class WorkbenchController implements vscode.Disposable {
     editor?: ChatEditor,
   ): Promise<void> {
     let operationError: string | null = null;
-    let result: Repo | import("../chatStatistics").ChatStatistics[] | undefined;
+    let result: Repo | import("../chatStatistics").ChatStatistics[] | PromptPage | undefined;
     try {
       if (!LAN_COLLABORATION_ENABLED && COLLABORATION_MESSAGE_TYPES.has(message.type)) {
         throw new Error(t("Shared workspaces are temporarily unavailable."));
@@ -477,7 +491,7 @@ export class WorkbenchController implements vscode.Disposable {
         }
         case "setShowChatTokens": {
           const showChatTokens = message.enabled === true;
-          await this.context.workspaceState.update("multiagent.showChatTokens", showChatTokens);
+          await this.context.globalState.update(SHOW_CHAT_TOKENS, showChatTokens);
           if (this.lastSnapshot) this.lastSnapshot = { ...this.lastSnapshot, showChatTokens };
           this.detectionUpdates.fire({ showChatTokens });
           return;
@@ -518,6 +532,14 @@ export class WorkbenchController implements vscode.Disposable {
           if (this.lastSnapshot?.trusted === vscode.workspace.isTrusted) reply?.({ type: "snapshot", snapshot: this.lastSnapshot });
           await this.refresh();
           return;
+        case "earlierPrompts": {
+          if (!editor?.threadId || editor.threadId !== message.threadId) return;
+          result = await this.withClient(client => earlierPrompts(
+            this.lastSnapshot?.threads ?? [], message.threadId, message.cursor,
+            (id, page) => client.listThreadEvents(id, page),
+          ));
+          return;
+        }
         case "loadEarlierEvents": {
           const { threadId, beforeId } = message;
           const page = await this.withClient((client) =>
@@ -627,11 +649,27 @@ export class WorkbenchController implements vscode.Disposable {
         case "clearRepos":
           await this.clearRepos();
           return;
+        case "setAccountGroups": {
+          this.assertTrusted();
+          await this.withLocalClient(async client => {
+            const current = await client.getLimitPolicy();
+            if (!isDeepStrictEqual(current.account_groups ?? [], message.previous) || (message.mode !== undefined && (!validMode(message.mode) || current.ungrouped_strategy !== message.previousMode))) throw new Error(t("Settings changed during review. Please import again."));
+            const groups = accountGroups(message.groups, current.accounts ?? []);
+            const used = (await client.listAgentThreads()).filter(a => a.handoff_state !== "continued").map(a => a.account_route?.split("@")[0]);
+            if (current.account_groups?.some(g => used.includes(g.id) && !groups.some(item => item.id === g.id))) throw new Error(groupLabel("bound"));
+            const saved = await client.setLimitPolicy({ ...current, account_groups: groups, ungrouped_strategy: message.mode ?? current.ungrouped_strategy });
+            if (!isDeepStrictEqual(saved.account_groups, groups) || (message.mode && saved.ungrouped_strategy !== message.mode)) throw new Error(t("Update the Infinite AI Workflow service to change account switching."));
+          });
+          await this.refreshProviderAccounts();
+          return;
+        }
         case "setLimitPolicy":
           {
             const current = await this.withLocalClient((client) => client.getLimitPolicy());
             const policy = normalizeLimitPolicy({
               ...message.policy,
+              account_groups: current.account_groups,
+              ungrouped_strategy: current.ungrouped_strategy,
               auto_switch: current.auto_switch,
               ...(message.preserveAccounts && { accounts: current.accounts, dismissed_system_accounts: current.dismissed_system_accounts }),
             });
@@ -741,6 +779,10 @@ export class WorkbenchController implements vscode.Disposable {
             settings = message.settings;
           }
           const { name, endpoint, model, protocol, location } = apiConnection(settings, accountId);
+          const windowSize = settings.contextWindow;
+          if (windowSize !== undefined && (!Number.isInteger(windowSize) || windowSize < 1024 || windowSize > 10000000)) {
+            throw new Error(t("Context window in tokens (optional)") + " (1024 – 10000000)");
+          }
           const key = settings.key.trim();
           if ((!key && location === "cloud") || /[^\x21-\x7e]/.test(key)) throw new Error(t("Enter an API key."));
           if (!/^[a-zA-Z0-9_-]{8,128}$/.test(accountId) || /^system-/i.test(accountId)
@@ -761,7 +803,7 @@ export class WorkbenchController implements vscode.Disposable {
               }] }));
             }
             try {
-              await client.setProviderAccountToken(accountId, JSON.stringify({ endpoint, protocol, model, key, ...(access ? { access } : settings.tools === true ? { tools: true } : {}) }));
+              await client.setProviderAccountToken(accountId, JSON.stringify({ endpoint, protocol, model, key, context_window: windowSize, ...(access ? { access } : settings.tools === true ? { tools: true } : {}) }));
             } catch (error) {
               if (!replace) await client.deleteProviderAccount(accountId);
               throw error;
@@ -805,6 +847,16 @@ export class WorkbenchController implements vscode.Disposable {
         case "signInProviderAccount":
           await this.startProviderAccountSignIn(message.accountId, reply);
           return;
+        case "copyProviderLoginLink":
+          await this.copyProviderLoginLink(message.accountId, reply);
+          return;
+        case "cancelProviderLoginLink":
+          if (this.loginLink?.accountId === message.accountId) {
+            this.stopAuthenticationWatch(message.accountId);
+            this.publishDetection();
+            this.notice(reply, t("Sign-in cancelled."));
+          }
+          return;
         case "openProviderAccountCli":
           await this.openProviderAccountCli(message.accountId, reply);
           return;
@@ -818,6 +870,7 @@ export class WorkbenchController implements vscode.Disposable {
           return;
         case "deleteProviderAccount":
           this.stopAuthenticationWatch(message.accountId);
+          await this.closeSignInProcesses(message.accountId);
           await this.withLocalClient((client) =>
             client.deleteProviderAccount(message.accountId),
           );
@@ -910,12 +963,25 @@ export class WorkbenchController implements vscode.Disposable {
           );
           await this.refresh();
           return;
+        case "dismissQuestions":
         case "answerQuestions":
           this.assertTrusted();
           if (!editor?.threadId || editor.threadId !== message.threadId) {
             throw new Error(t("Open this conversation before answering."));
           }
-          await this.withClient(client => client.answerQuestions(message.threadId, message.id, message.answers));
+          await this.withClient(async client => {
+            if (message.type === "dismissQuestions") return client.dismissQuestions(message.threadId, message.id);
+            const form = editor.details?.questions?.find(q => q.id === message.id)?.questions[0]?.mcp;
+            if (form?.url && JSON.parse(message.answers.mcp[0]).action === "accept") {
+              const live = (await client.listPendingQuestions()).find(q =>
+                q.id === message.id && q.thread_id === message.threadId);
+              if (live?.questions[0]?.mcp?.url !== form.url || !form.url.startsWith("https://") ||
+                  !await vscode.env.openExternal(vscode.Uri.parse(form.url))) {
+                throw new Error(t("Could not reach the provider. Check the URL and connection."));
+              }
+            }
+            return client.answerQuestions(message.threadId, message.id, message.answers);
+          });
           await this.refresh();
           return;
         case "resolveApproval":
@@ -1094,6 +1160,18 @@ export class WorkbenchController implements vscode.Disposable {
     }
   }
 
+  private showChatTokens(): boolean {
+    const { globalState, workspaceState } = this.context;
+    const saved = globalState?.get<boolean>(SHOW_CHAT_TOKENS);
+    if (saved !== undefined) return saved;
+    // Leave an untouched profile unset until we open a workspace with a saved choice.
+    const legacy = workspaceState?.get<boolean>(SHOW_CHAT_TOKENS);
+    if (typeof legacy !== "boolean") return false;
+    globalState?.update(SHOW_CHAT_TOKENS, legacy).then(undefined, err =>
+      this.output.appendLine(`[workbench] chat token preference: ${formatError(err)}`));
+    return legacy;
+  }
+
   refresh(error: string | null = null): Promise<void> {
     if (this.disposed) return Promise.resolve();
     if (error) this.refreshError = error;
@@ -1111,7 +1189,10 @@ export class WorkbenchController implements vscode.Disposable {
             ? { ...this.lastSnapshot, loadState: "error" as const, error: message }
             : emptySnapshot(true, getDefaults(), message);
         });
-        if (!this.disposed) { this.lastSnapshot = snapshot; this.snapshots.fire(snapshot); }
+        if (!this.disposed) {
+          this.lastSnapshot = { ...snapshot, showChatTokens: this.showChatTokens() };
+          this.snapshots.fire(this.lastSnapshot);
+        }
       } while (this.refreshQueued && !this.disposed);
     })().finally(() => { this.refreshInflight = null; });
     return this.refreshInflight;
@@ -1316,7 +1397,6 @@ export class WorkbenchController implements vscode.Disposable {
         agents,
         runDefaults,
         favoriteModels: this.context.workspaceState?.get<WorkbenchSnapshot["favoriteModels"]>("multiagent.favoriteModels"),
-        showChatTokens: this.context.workspaceState?.get<boolean>("multiagent.showChatTokens", false),
         modelSelections: this.context.workspaceState?.get<WorkbenchSnapshot["modelSelections"]>("multiagent.modelSelections"),
         modelCatalog,
         localModels,
@@ -1328,6 +1408,7 @@ export class WorkbenchController implements vscode.Disposable {
         limitPolicy,
         providerAccounts,
         authPendingAccountIds: [...this.authPendingAccounts],
+        loginLinkAccountId: this.loginLink?.accountId ?? null,
         sandboxPolicy,
         sandboxRuntime,
         cloudPolicy,
@@ -1374,6 +1455,7 @@ export class WorkbenchController implements vscode.Disposable {
     // must not overwrite an account selected while the editor was refreshing.
     const pinned = message.pinnedAccountId === undefined ? undefined : message.pinnedAccountId?.trim() || "";
     const rotation = {
+      ...(message.accountRoute !== undefined && { account_route: message.accountRoute }),
       ...(pinned !== undefined && { pinned_account_id: pinned }),
       rotate_accounts: message.rotateAccounts,
       rotation_strategy: message.rotationStrategy,
@@ -1386,8 +1468,9 @@ export class WorkbenchController implements vscode.Disposable {
       if (!account?.enabled || account.agent !== agent) throw new Error(t("Choose an enabled account for this agent."));
     }
     // A custom, older daemon may silently ignore unknown JSON fields.
-    const checkAccount = (thread: Pick<AgentThread, "pinned_account_id" | "rotate_accounts" | "rotation_strategy">) => {
-      if ((pinned !== undefined && (thread?.pinned_account_id ?? "") !== pinned)
+    const checkAccount = (thread: Pick<AgentThread, "account_route" | "pinned_account_id" | "rotate_accounts" | "rotation_strategy">) => {
+      if ((message.accountRoute !== undefined && (thread?.account_route ?? "") !== message.accountRoute)
+        || (pinned !== undefined && (thread?.pinned_account_id ?? "") !== pinned)
         || (message.rotationStrategy !== undefined && thread?.rotation_strategy !== message.rotationStrategy)
         || (message.rotateAccounts !== undefined && thread?.rotate_accounts !== message.rotateAccounts)) {
         throw new Error(t("The running Infinite AI Workflow service did not confirm the selected account. Update the service before sending."));
@@ -1403,6 +1486,10 @@ export class WorkbenchController implements vscode.Disposable {
     }
     // Future messages and live instructions cannot rewrite settings on the current job.
     if (message.threadId && submission && (submission.delivery !== "now" || submission.turn)) {
+      if (message.accountRoute !== undefined || pinned) {
+        const current = await client.getAgentThread(message.threadId);
+        if (!current || changesQueueTarget(current, message.accountRoute, pinned)) throw new Error(groupLabel("queueTarget"));
+      }
       await client.changeChatQueue(message.threadId, null, submission);
       return;
     }
@@ -1674,6 +1761,65 @@ export class WorkbenchController implements vscode.Disposable {
     this.notice(reply, t("Opened {0} sign-in in a terminal.", labelAgent(agent)));
   }
 
+  private trackSignIn(accountId: string, cancel: () => void, closed: Promise<void>): void {
+    const process = { accountId, cancel, closed };
+    this.signInProcesses.add(process);
+    void closed.then(() => this.signInProcesses.delete(process));
+  }
+
+  private async closeSignInProcesses(accountId: string): Promise<void> {
+    // Keep tracking cancelled sessions until their files are released, including
+    // when the user clicks Cancel immediately before removing the account.
+    const pending = [...this.signInProcesses].filter(p => p.accountId === accountId);
+    for (const p of pending) p.cancel();
+    if (pending.length) await withDeadline(Promise.all(pending.map(p => p.closed)), 10_000);
+  }
+
+  private async copyProviderLoginLink(accountId: string, reply?: WebviewReply): Promise<void> {
+    this.assertTrusted();
+    if (vscode.env.remoteName) throw new Error(t("Open a local VS Code window to sign in through your browser."));
+    if (this.loginLink && this.loginLink.accountId !== accountId || !this.loginLink && this.authPendingAccounts.has(accountId)) {
+      throw new Error(t("Finish or cancel the sign-in in the other window first."));
+    }
+    const existing = this.loginLink;
+    if (!existing) {
+      const launch = await this.withLocalClient(client => client.providerAccountAuthLaunch(accountId));
+      if (this.disposed || launch.agent !== "codex" || launch.account_id !== accountId) {
+        throw new Error(t("Sign-in failed. Try signing in again."));
+      }
+      const session = codexLoginLink(launch);
+      this.trackSignIn(accountId, session.cancel, session.closed);
+      this.loginLink = { accountId, session };
+      this.authPendingAccounts.add(accountId);
+      void session.done.then(async success => {
+        if (this.disposed || this.loginLink?.session !== session) return;
+        this.loginLink = undefined;
+        this.authPendingAccounts.delete(accountId);
+        this.publishDetection();
+        if (!success) {
+          this.notice(reply, t("Sign-in cancelled or timed out."));
+          return;
+        }
+        this.invalidateDetection();
+        const accounts = await this.refreshProviderAccounts();
+        if (accounts.some(a => a.id === accountId && a.authenticated)) {
+          this.notice(reply, t("{0} connected.", launch.label));
+          void this.askForLimits(5 * 60);
+        } else this.notice(reply, t("Could not verify sign-in. Sign in again or retry the account check."));
+      }).catch(() => this.notice(reply, t("Could not verify sign-in. Sign in again or retry the account check.")));
+    }
+    const current = this.loginLink!;
+    const link = await current.session.link;
+    if (!link || this.loginLink !== current) throw new Error(t("Sign-in failed. Try signing in again."));
+    try { await vscode.env.clipboard.writeText(link); }
+    catch {
+      if (!existing && this.loginLink === current) this.stopAuthenticationWatch(accountId);
+      throw new Error(t("Copy failed"));
+    }
+    this.publishDetection();
+    this.notice(reply, t("Copied") + ". " + t("Finish signing in to {0} in your browser.", "Codex"));
+  }
+
   private async startProviderAccountSignIn(
     accountId: string,
     reply?: WebviewReply,
@@ -1690,6 +1836,26 @@ export class WorkbenchController implements vscode.Disposable {
       env: Object.fromEntries(launch.env),
       message: launch.instructions,
     });
+    const processId = terminal.processId;
+    const closed = new Promise<void>(resolve => {
+      const subscription = vscode.window.onDidCloseTerminal(closedTerminal => {
+        if (closedTerminal !== terminal) return;
+        subscription.dispose();
+        resolve();
+      });
+    }).then(async () => {
+      // On Windows VS Code can close the terminal before its shell releases
+      // the isolated profile. Signal 0 only checks whether the process exists.
+      if (process.platform !== "win32") return;
+      const pid = await processId;
+      if (!pid) return;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        try { process.kill(pid, 0); }
+        catch { return; }
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    });
+    this.trackSignIn(accountId, () => terminal.dispose(), closed);
     terminal.show(true);
     this.authPendingAccounts.add(accountId);
     this.notice(reply, t("Waiting for {0} sign-in…", launch.label));
@@ -1709,6 +1875,7 @@ export class WorkbenchController implements vscode.Disposable {
       if (this.disposed || !this.authPendingAccounts.has(accountId)) return;
       try {
         const statuses = await this.refreshProviderAccounts();
+        if (this.disposed || !this.authPendingAccounts.has(accountId)) return;
         const status = statuses.find((item) => item.id === accountId);
         if (!status) {
           this.stopAuthenticationWatch(accountId);
@@ -1727,6 +1894,7 @@ export class WorkbenchController implements vscode.Disposable {
           `[workbench] account sign-in check delayed: ${formatError(err)}`,
         );
       }
+      if (this.disposed || !this.authPendingAccounts.has(accountId)) return;
       if (Date.now() - startedAt >= 10 * 60_000) {
         this.stopAuthenticationWatch(accountId);
         this.notice(reply, t("Sign-in is still open for {0}. Refresh after finishing.", label));
@@ -1740,6 +1908,10 @@ export class WorkbenchController implements vscode.Disposable {
   }
 
   private stopAuthenticationWatch(accountId: string, clearPending = true): void {
+    if (clearPending && this.loginLink?.accountId === accountId) {
+      this.loginLink.session.cancel();
+      this.loginLink = undefined;
+    }
     const timer = this.authWatchTimers.get(accountId);
     if (timer) clearTimeout(timer);
     this.authWatchTimers.delete(accountId);
@@ -1860,6 +2032,18 @@ export class WorkbenchController implements vscode.Disposable {
     this.assertTrusted();
     const client = await this.daemon.getClient();
     return fn(client);
+  }
+
+  async bindChatGroups(changes: Map<string, string>) {
+    this.assertTrusted();
+    await this.withLocalClient(async client => {
+      const policy = await client.getLimitPolicy();
+      for (const [id, route] of changes) {
+        if (route && !policy.account_groups?.some(g => g.id === route)) throw new Error(t("Invalid session groups."));
+        const saved = await client.updateAgentThread(id, { account_route: route || "auto", pinned_account_id: "" });
+        if (saved.account_route !== (route || "auto")) throw new Error(t("Update the Infinite AI Workflow service to change account switching."));
+      }
+    });
   }
 
   private async withLocalClient<T>(
@@ -2052,7 +2236,8 @@ export class WorkbenchController implements vscode.Disposable {
 
   private publishDetection(): void {
     if (this.disposed || !this.detectionCache || !this.lastSnapshot?.trusted) return;
-    const patch = { ...detectionFields(this.detectionCache), authPendingAccountIds: [...this.authPendingAccounts] };
+    const patch = { ...detectionFields(this.detectionCache), authPendingAccountIds: [...this.authPendingAccounts],
+      loginLinkAccountId: this.loginLink?.accountId ?? null };
     this.lastSnapshot = { ...this.lastSnapshot, ...patch };
     this.detectionUpdates.fire(patch);
   }

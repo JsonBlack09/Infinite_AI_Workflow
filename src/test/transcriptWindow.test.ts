@@ -145,6 +145,37 @@ test("live and completed command lists start collapsed with a visible status", a
   assert.match(completed, /Some steps failed/);
 });
 
+test("plugin suggestions remain visible with collapsed tools and across a page boundary", async () => {
+  const { render } = await bundle("src/test/toolRunRender.tsx");
+  const id = "plugin_asdk_app_69616780bd208191b4fb44ba44f72b61";
+  const app = { id, name: "Asana", description: "Turn chats into actions", icon: "https://evil.example/x" };
+  const call = event("call", { text: "codex_apps/plugin_management.suggest_plugins", data: { call_id: "one" } });
+  const result = (ok: boolean) => event("result", { kind: "tool_result", data: {
+    call_id: "one", ok, plugin_suggestions: [app, app, { id: "../bad", name: "Invalid" }],
+  } });
+  for (const events of [[call, result(true)], [result(true)]]) {
+    const html = render(events, false);
+    assert.equal(html.split('class="ai-plugin-card"').length, 2);
+    assert.match(html, /Turn chats into actions/);
+    assert.ok(html.includes("https://chatgpt.com/apps/asana/asdk_app_69616780bd208191b4fb44ba44f72b61"));
+    assert.doesNotMatch(html, /ai-tool-tree|evil.example|Invalid|Some steps failed/);
+  }
+  assert.doesNotMatch(render([call, result(false)], false), /ai-plugin-card/);
+  const { pluginPage } = await bundle("webview/src/pluginCards.tsx");
+  assert.equal(pluginPage({ id: "plugin_other", name: "Example" }), "https://chatgpt.com/apps");
+});
+
+test("parallel MCP calls keep permission status separate from errors", async () => {
+  const { toolRun } = await bundle("webview/src/ai.tsx");
+  const { steps } = toolRun([
+    event("a", { text: "codex_apps/plugin_management.get_app_permissions", data: { call_id: "a" } }),
+    event("b", { text: "demo/read", data: { call_id: "b" } }),
+    event("b1", { kind: "tool_result", data: { call_id: "b", ok: false, summary: "Denied" } }),
+    event("a1", { kind: "tool_result", data: { call_id: "a", ok: true, summary: "not_installed" } }),
+  ]);
+  assert.deepEqual(steps.map((s: any) => [s.failed, s.detail]), [[false, ["Not installed"]], [true, ["Denied"]]]);
+});
+
 test("a run of stored calls shows its commands, and results alone show nothing", async () => {
   const { toolRun } = await bundle("webview/src/ai.tsx");
   const run = toolRun([
@@ -585,8 +616,10 @@ test("session groups persist in this workspace and invalid edits keep the previo
     assert.deepEqual(sidebar.messages.at(-1).snapshot.sessionGroups, []);
     await send({ type: "setSessionGroups", requestId: "save", groups });
     assert.deepEqual(sidebar.messages.at(-1), { type: "operationResult", requestId: "save", error: null });
-    assert.deepEqual(sidebar.messages.at(-2).snapshot.sessionGroups, groups);
-    assert.deepEqual(saved.get("multiagent.sessionGroups"), groups);
+    const stored = sidebar.messages.at(-2).snapshot.sessionGroups;
+    assert.match(stored[0].id, /^[a-f0-9-]{36}$/);
+    assert.deepEqual(stored, [{ ...groups[0], id: stored[0].id }]);
+    assert.deepEqual(saved.get("multiagent.sessionGroups"), stored);
     for (const invalid of [{ name: " project ", threadIds: [] }, { name: "Other", threadIds: ["thread"] }, { name: "  ", threadIds: [] }]) {
       await send({ type: "setSessionGroups", requestId: "bad", groups: [...groups, invalid] });
       assert.ok(sidebar.messages.at(-1).error);
@@ -595,7 +628,7 @@ test("session groups persist in this workspace and invalid edits keep the previo
     const reopened = fakeView();
     provider.resolveWebviewView(reopened.view);
     await reopened.receive[0]({ type: "ready" });
-    assert.deepEqual(reopened.messages.at(-1).snapshot.sessionGroups, groups);
+    assert.deepEqual(reopened.messages.at(-1).snapshot.sessionGroups, stored);
   } finally { provider.dispose(); }
 });
 

@@ -42,6 +42,7 @@ mod autopilot;
 pub use autopilot::{
     ApprovalMode, Autopilot, AutopilotConfig, HelpAction, Strategy as AutopilotStrategy,
 };
+mod account_groups;
 mod availability;
 mod budget;
 mod bus;
@@ -107,6 +108,7 @@ pub struct AppCore {
     scheduler: Arc<Scheduler>,
     messages: MessageQueues,
     approvals: ApprovalRegistry,
+    claims: account_groups::Claims,
     questions: questions::QuestionRegistry,
     /// Short-TTL cache of CPU/memory readings (session-start hot path).
     capacity_cache: Arc<std::sync::Mutex<Option<(Instant, capacity::LocalSystemCapacity)>>>,
@@ -177,6 +179,7 @@ impl AppCore {
             scheduler: Arc::new(Scheduler::new()),
             messages: Arc::new(Mutex::new(HashMap::new())),
             approvals: new_registry(),
+            claims: Default::default(),
             questions: Default::default(),
             capacity_cache: Arc::new(std::sync::Mutex::new(None)),
             scheduler_wake: Arc::new(tokio::sync::Notify::new()),
@@ -217,6 +220,7 @@ impl AppCore {
             scheduler: Arc::new(Scheduler::new()),
             messages: self.messages.clone(),
             approvals: self.approvals.clone(),
+            claims: self.claims.clone(),
             questions: self.questions.clone(),
             capacity_cache: self.capacity_cache.clone(),
             scheduler_wake: self.scheduler_wake.clone(),
@@ -552,6 +556,7 @@ pub(crate) async fn test_core() -> AppCore {
         scheduler: Arc::new(Scheduler::new()),
         messages: Arc::new(Mutex::new(HashMap::new())),
         approvals: new_registry(),
+        claims: Default::default(),
         questions: Default::default(),
         capacity_cache: Arc::new(std::sync::Mutex::new(None)),
         scheduler_wake: Arc::new(tokio::sync::Notify::new()),

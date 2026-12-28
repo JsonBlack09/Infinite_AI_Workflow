@@ -1,3 +1,4 @@
+import { groupLabel } from "../../src/accountGroups";
 import { getLanguage, t } from "../../src/i18n";
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ComposerDrafts } from "./composerDrafts";
@@ -16,6 +17,8 @@ export const threadStatusLabel = (thread: AgentThread) =>
   thread.handoff_state === "continued" ? t("Earlier part of this chat")
     : thread.needs_answer || thread.autopilot_waiting ? t("Needs answer")
     : thread.autopilot_due ? t("Autopilot · Continuing")
+    : thread.handoff_state === "waiting_for_slot" ? groupLabel("slot")
+    : thread.handoff_state === "waiting_for_account_queue" ? groupLabel("queuedAccount")
     : thread.handoff_state === "retrying_after_error" && thread.status === "waiting_for_limit" ? t("Waiting to retry")
     : thread.status === "waiting_for_limit" && thread.handoff_state === "waiting_for_sign_in" ? t("Waiting for a new sign-in")
     : thread.status === "queued" && thread.handoff_state === "retrying_after_error" ? t("Trying again soon")
@@ -26,7 +29,7 @@ export const WAITING_STATUSES: ReadonlySet<TaskStatus> = new Set<TaskStatus>(["q
 const filters = ["All sessions", "Active", "Needs approval", "Drafts", "Finished", "Failed"] as const;
 type SessionFilter = typeof filters[number];
 type SessionEdit =
-  | { kind: "group"; previous?: string; name: string }
+  | { kind: "group"; accountGroupId?: string; previous?: string; name: string }
   | { kind: "move"; thread: AgentThread }
   | { kind: "rename"; thread: AgentThread; name: string }
   | { kind: "delete"; thread: AgentThread; parts?: string[] };
@@ -91,7 +94,7 @@ export type SessionListProps = {
   onStatistics?(id: string): void;
   onDelete(id: string, force: boolean, parts?: string[]): void | Promise<void>;
 };
-export function SessionCollection(props: SessionListProps & { autofocus?: boolean; sidebar?: boolean; location?: ChatLocation; loadingCloud?: boolean; onNew?(): void }) {
+export function SessionCollection(props: SessionListProps & { autofocus?: boolean; onClose?(): void; sidebar?: boolean; location?: ChatLocation; loadingCloud?: boolean; onNew?(): void }) {
   const draftIds = useSyncExternalStore(props.drafts.subscribe, props.drafts.threadIds);
   const [query, setQuery] = useState("");
   const [edit, setEdit] = useState<SessionEdit | null>(null);
@@ -108,6 +111,7 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
   const [searchOpen, setSearchOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const [folded, setFolded] = useState(() => new Set(props.initialFoldedChats));
+  const pools = props.snapshot?.limitPolicy?.account_groups ?? [];
   const groups = props.sidebar ? props.snapshot?.sessionGroups ?? [] : [];
   const drafts = new Set([...draftIds, ...(props.remoteDrafts ?? [])]);
   // Keep archived parts with their current chat, even across a cloud handoff.
@@ -199,8 +203,8 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
       return;
     }
     const next = previous
-      ? groups.map(group => group.name === previous ? { ...group, name } : group)
-      : [...groups, { name, threadIds: [] }];
+      ? groups.map(group => group.name === previous ? { ...group, name, accountGroupId: edit.accountGroupId } : group)
+      : [...groups, { name, threadIds: [], accountGroupId: edit.accountGroupId }];
     saveGroups(next, () => {
       changeEdit(null);
       setOpen(name, true);
@@ -234,6 +238,11 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
     if (thread.modelChat?.cloudSession) return common;
     return [
       ...common,
+      ...(!thread.modelChat && props.snapshot?.trusted ? [{
+        label: t("New chat with context"), icon: <Icon name="chat" />, disabled: busy,
+        title: t("Review the summary before sending. Attachments are not copied."),
+        onSelect: () => void run(() => request({ type: "newSessionWithContext", threadId: thread.id }), props.onClose),
+      }] : []),
       { label: t("Export Chat…"), icon: <Icon name="download" />, disabled: busy || !props.snapshot?.trusted,
         onSelect: () => post({ type: "exportChat", threadId: thread.id }) },
       { label: t("Rename"), icon: <Icon name="edit" />, disabled: busy, onSelect: () => changeEdit({ kind: "rename", thread, name: editableChatTitle(thread) }) },
@@ -289,6 +298,10 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
       <input autoFocus aria-label={t("Group name")} placeholder={t("Group name")} maxLength={80} value={edit.name} disabled={busy}
         onChange={event => changeEdit({ ...edit, name: event.target.value })}
         onKeyDown={event => { if (event.key === "Escape") changeEdit(null); }} />
+      {!!pools.length && <select aria-label={groupLabel("group")} value={edit.accountGroupId ?? ""} onChange={e => changeEdit({...edit,accountGroupId:e.target.value || undefined})}>
+        <option value="">{groupLabel("unbound")}</option>
+        {pools.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+      </select>}
       <button className="quiet-icon" aria-label={t("Save group")} disabled={busy || !edit.name.trim()}><Icon name="check" /></button>
       <button type="button" className="quiet-icon" aria-label={t("Cancel")} disabled={busy} onClick={() => changeEdit(null)}><Icon name="close" /></button>
     </form>}
@@ -297,7 +310,7 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
         onChange={event => assignGroup(edit.thread.id, event.target.value || undefined)}
         onKeyDown={event => { if (event.key === "Escape") changeEdit(null); }}>
         <option value="">{t("Ungrouped")}</option>
-        {groups.map(group => <option key={group.name}>{group.name}</option>)}
+        {groups.map(group => <option key={group.name} value={group.name}>{[group.name, pools.find(g=>g.id===group.accountGroupId)?.name].filter(Boolean).join(" / ")}</option>)}
       </select>
       <button className="quiet-icon" aria-label={t("Cancel")} disabled={busy} onClick={() => changeEdit(null)}><Icon name="close" /></button>
     </div>}
@@ -319,7 +332,7 @@ export function SessionCollection(props: SessionListProps & { autofocus?: boolea
             <Icon name="down" /><strong>{name}</strong><span>{items.length}</span>
           </button>
           <ActionMenu label={t("Manage {0}", name)} trigger={<button className="quiet-icon" aria-label={t("Group options for {0}", name)}><Icon name="more" /></button>}>
-            <MenuItem disabled={busy} onSelect={() => changeEdit({ kind: "group", previous: name, name })}>{t("Rename group")}</MenuItem>
+            <MenuItem disabled={busy} onSelect={() => changeEdit({ kind: "group", previous: name, name, accountGroupId: groups.find(g=>g.name===name)?.accountGroupId })}>{t("Rename group")}{!!pools.length && " / "+groupLabel("group")}</MenuItem>
             <MenuItem disabled={busy} onSelect={() => saveGroups(groups.filter(group => group.name !== name), () => changeEdit(null))}>
               {items.length ? t("Ungroup sessions") : t("Delete group")}
             </MenuItem>

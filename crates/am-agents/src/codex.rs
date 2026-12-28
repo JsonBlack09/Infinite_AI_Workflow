@@ -142,6 +142,10 @@ impl AgentAdapter for CodexAdapter {
         })
     }
 
+    async fn compact_dialogue(&self, spec: &SessionSpec, text: &str) -> Option<crate::Compaction> {
+        crate::memory::cli("codex", spec, text, session_env(spec)).await
+    }
+
     async fn start(&self, spec: SessionSpec) -> Result<SessionHandle, AgentError> {
         self.launch(spec, None).await
     }
@@ -184,9 +188,14 @@ fn codex_authenticated(binary: &Path) -> bool {
 /// Classify `codex login status` output. The CLI writes its status line to
 /// stderr, so both streams are inspected. Guard against "Not logged in", which
 /// also contains the "logged in" substring.
-fn login_status_authenticated(stdout: &str, stderr: &str) -> bool {
+pub fn login_status_authenticated(stdout: &str, stderr: &str) -> bool {
     let combined = format!("{stdout}\n{stderr}").to_lowercase();
-    combined.contains("logged in") && !combined.contains("not logged in")
+    // 0.180 reports a configured API key without verifying it until the first request.
+    !combined.contains("not logged in")
+        && (combined.contains("logged in")
+            || combined
+                .lines()
+                .any(|line| line.trim_start().starts_with("api key configured - ")))
 }
 
 /// Build the `codex exec` argument vector. Every value is a discrete argument;
@@ -340,7 +349,7 @@ fn normalize_model(model: Option<&str>) -> Option<String> {
 const LOCAL_MODEL_TOKEN_ENV: &str = "OCTOAI_INFINITE_LOCAL_MODEL_TOKEN";
 const LOCAL_PROVIDER_ID: &str = "octoai_infinite_local";
 
-fn push_local_model_args(args: &mut Vec<String>, local: &LocalModelRuntime) {
+pub(crate) fn push_local_model_args(args: &mut Vec<String>, local: &LocalModelRuntime) {
     if uses_builtin_local_provider(local) {
         args.push("--oss".into());
         args.push("-c".into());
@@ -749,31 +758,14 @@ fn parse_mcp_tool_call(item: &Value, phase: ItemPhase, out: &mut Vec<NormalizedE
         format!("{server}/{tool}")
     };
 
+    let call_id = item.get("id").and_then(Value::as_str).map(str::to_owned);
     match phase {
         ItemPhase::Started => out.push(NormalizedEvent::ToolUse {
-            call_id: None,
+            call_id,
             name,
-            input: json!({
-                "server": server,
-                "tool": tool,
-                "arguments": item.get("arguments").cloned().unwrap_or(Value::Null),
-            }),
+            input: item.get("arguments").cloned().unwrap_or(Value::Null),
         }),
-        ItemPhase::Completed => {
-            let status = item.get("status").and_then(|s| s.as_str()).unwrap_or("");
-            let ok = status == "completed" && item.get("error").is_none();
-            let summary = item
-                .pointer("/error/message")
-                .and_then(|m| m.as_str())
-                .map(|s| s.to_string())
-                .or_else(|| item.get("result").map(|r| truncate(&r.to_string(), 800)))
-                .unwrap_or_else(|| status.to_string());
-            out.push(NormalizedEvent::ToolResult {
-                call_id: None,
-                ok,
-                summary,
-            });
-        }
+        ItemPhase::Completed => out.push(crate::mcp::result(item, call_id)),
         ItemPhase::Updated => {}
     }
 }
@@ -1226,6 +1218,26 @@ mod tests {
     }
 
     #[test]
+    fn exec_mcp_pairs_by_item_id_and_accepts_null_error() {
+        let mut item = json!({
+            "id":"item_1", "type":"mcp_tool_call", "server":"demo", "tool":"check_status",
+            "arguments":{}, "result":null, "error":null, "status":"in_progress"
+        });
+        let start = parse_line(&json!({"type":"item.started","item":item}));
+        assert!(matches!(&start.events[0],
+            NormalizedEvent::ToolUse{call_id:Some(id),..} if id == "item_1"));
+        item["status"] = json!("completed");
+        item["result"] = json!({
+            "content":[{"type":"text","text":"Demo is not installed"}],
+            "structured_content":{"status":"not_installed"}
+        });
+        let done = parse_line(&json!({"type":"item.completed","item":item}));
+        assert!(matches!(&done.events[0],
+            NormalizedEvent::ToolResult{call_id:Some(id),ok:true,summary}
+            if id == "item_1" && summary == "Demo is not installed"));
+    }
+
+    #[test]
     fn parses_file_changes() {
         let parsed = parse_line(&json!({
             "type": "item.completed",
@@ -1312,6 +1324,14 @@ mod tests {
         // Regression: the real CLI prints the status to stderr.
         assert!(login_status_authenticated("", "Logged in using ChatGPT"));
         assert!(login_status_authenticated("Logged in using API key\n", ""));
+        assert!(login_status_authenticated(
+            "",
+            "API key configured - demo***only"
+        ));
+        assert!(!login_status_authenticated(
+            "",
+            "No API key configured - sign in"
+        ));
         // "Not logged in" must not be mistaken for authenticated.
         assert!(!login_status_authenticated("", "Not logged in"));
         assert!(!login_status_authenticated("", ""));

@@ -9,7 +9,7 @@ import type {
   CloudRun,
   QueuedTurn,
 } from "./types";
-import { questionsFromEvent } from "./userQuestions";
+import { formHistory, questionsFromEvent, type FormAnswer } from "./userQuestions";
 
 /** Icon names the transcript may ask the view for, so the glyph carries the
  * meaning (a clock waits, an alert failed) rather than merely echoing the tone. */
@@ -23,6 +23,7 @@ export type TransitionIcon =
 
 export type TranscriptItem =
   | { type: "event"; event: AgentThreadEvent }
+  | { type: "answers"; id: string; ts: string; rows: FormAnswer[] }
   | {
       type: "transition";
       id: string;
@@ -133,7 +134,10 @@ export function reconcilePendingMessages(input: {
   return remaining.length === input.pending.length ? input.pending : remaining;
 }
 
+import { groupLabel } from "../../src/accountGroups";
 export function buildTranscriptItems(input: {
+  position?: number;
+  groupWait?: string;
   thread: AgentThread | null;
   events: AgentThreadEvent[];
   questions?: readonly { id: string }[];
@@ -164,10 +168,19 @@ export function buildTranscriptItems(input: {
   let suppressedUsageLimit = false;
   let limitTransitionAdded = false;
 
+  const forms = formHistory(input.events);
   for (const event of input.events) {
     // A non-blocking form and its history item share an id. Show its
     // transcript summary only after the card leaves the composer.
     if (input.questions?.some(q => q.id === event.id)) continue;
+    // question_asked is a copy for conversation memory. Keep the public
+    // answers separate from both system envelopes and editable user turns.
+    if (event.kind === "question_asked" || forms.paired.has(event.id)) continue;
+    const rows = forms.answers.get(event.id);
+    if (rows) {
+      items.push({ type: "answers", id: event.id, ts: event.ts, rows });
+      continue;
+    }
     const failure = failureFromEvent(event);
     if (failure) {
       items.push(failure);
@@ -225,12 +238,17 @@ export function buildTranscriptItems(input: {
           input.events.some(event => eventClientMessageId(event) === id)) continue;
       items.push({
         type: "transition", id: `waiting-${turn.id}`, tone: "warning", icon: "clock",
-        text: t("Waiting for quota"), detail: publicUserMessage(displayMessage(turn.message)),
+        text: input.thread?.handoff_state === "waiting_for_slot"
+          ? [groupLabel("slot"), input.position && groupLabel("position") + " " + input.position].filter(Boolean).join(" · ")
+          : input.groupWait ?? t("Waiting for quota"), detail: publicUserMessage(displayMessage(turn.message)),
       });
     }
   }
+  if (waiting && input.groupWait && !items.some(i => i.type === "transition" && i.text === input.groupWait)) {
+    items.push({ type: "transition", id: "group-wait", tone: "warning", icon: "clock", text: input.groupWait });
+  }
   const fallback = waiting || input.thread?.fallback_agent === original ? null : input.thread?.fallback_agent;
-  if (suppressedUsageLimit && !limitTransitionAdded && input.thread && (waiting || fallback)) {
+  if (!input.groupWait && suppressedUsageLimit && !limitTransitionAdded && input.thread && (waiting || fallback)) {
     const text = fallback
       ? t("{0} rate-limited, switching to {1}", labelAgent(original), labelAgent(fallback))
       : t("{0} rate-limited, waiting for the reset", labelAgent(original));
@@ -676,7 +694,7 @@ function itemTs(
   sortKeys: Map<string, number>,
 ): number {
   if (item.type === "event") return Date.parse(item.event.ts) || 0;
-  if (item.type === "failure") return Date.parse(item.ts) || 0;
+  if (item.type === "failure" || item.type === "answers") return Date.parse(item.ts) || 0;
   // An optimistic bubble holds its persisted twin's place once that lands, and
   // trails the transcript until then.
   if (item.type === "pending") return sortKeys.get(item.id) ?? PENDING_RANK;

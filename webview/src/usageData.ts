@@ -1,4 +1,4 @@
-import { getLanguage, t } from "../../src/i18n";
+import { t } from "../../src/i18n";
 import type { ProviderAccountStatus, ProviderUsage } from "./types";
 
 const HOUR = 60;
@@ -43,7 +43,7 @@ export function shortTime(date: Date, now = new Date()): string {
     date.toDateString() === now.toDateString() ? {}
       : Math.abs(date.getTime() - now.getTime()) < 6 * 86_400_000 ? { weekday: "short" }
         : { month: "short", day: "numeric" };
-  return date.toLocaleString(getLanguage(), { ...day, hour: "numeric", minute: "2-digit" });
+  return date.toLocaleString(undefined, { ...day, hour: "numeric", minute: "2-digit" });
 }
 
 /** Everything a report says, for a tooltip or a card. */

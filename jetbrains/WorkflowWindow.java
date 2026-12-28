@@ -124,6 +124,9 @@ public final class WorkflowWindow implements ToolWindowFactory, DumbAware {
         final JBCefJSQuery query = JBCefJSQuery.create((JBCefBrowserBase) browser);
         final int id;
         final String url = "file:///workflow-" + UUID.randomUUID() + ".html";
+        // JCEF may expose query functions in subframes too. Only the main
+        // document receives this per-view prefix, separate from the CSP nonce.
+        final String channel = UUID.randomUUID().toString();
 
         View(Host host, Content content, int id) {
             this.content = content;
@@ -133,13 +136,15 @@ public final class WorkflowWindow implements ToolWindowFactory, DumbAware {
             browser.getJBCefClient().addRequestHandler(new CefRequestHandlerAdapter() {
                 @Override public boolean onBeforeBrowse(CefBrowser b, CefFrame frame, CefRequest request,
                                                          boolean gesture, boolean redirect) {
-                    return !url.equals(request.getURL()) && !"about:blank".equals(request.getURL());
+                    String target = request.getURL();
+                    if ("about:srcdoc".equals(target)) return frame.isMain();
+                    return !url.equals(target) && !"about:blank".equals(target);
                 }
             }, browser.getCefBrowser());
             // The page can send only workbench messages for its own tab.
             // Native requests and replies travel on the private host pipe.
             query.addHandler(payload -> {
-                host.webMessage(id, payload);
+                if (payload.startsWith(channel)) host.webMessage(id, payload.substring(channel.length()));
                 return null;
             });
         }
@@ -147,7 +152,7 @@ public final class WorkflowWindow implements ToolWindowFactory, DumbAware {
         void load(String page, JsonElement locale) {
             browser.loadHTML(page.replace("@NONCE@", UUID.randomUUID().toString())
                 .replace("@THEME@", JBColor.isBright() ? "light" : "dark")
-                .replace("@SEND@", query.inject("payload"))
+                .replace("@SEND@", query.inject("'" + channel + "' + payload"))
                 .replace("@VIEW@", id == 0 ? "sidebar" : "editor")
                 .replace("@LOCALE@", locale.toString().replace("<", "\\u003c")), url);
         }

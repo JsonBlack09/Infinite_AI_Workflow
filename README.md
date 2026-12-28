@@ -29,6 +29,7 @@ Found a bug? Tell us how to reproduce it.
 [JetBrains preview](jetbrains/README.md) ·
 [JetBrains privacy policy](jetbrains/PRIVACY.md) ·
 [Discussions](https://github.com/JsonBlack09/Infinite_AI_Workflow/discussions) ·
+[Read the Docs](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/) · [Guide source](docs/manual/en/index.md) ·
 [Project guide](docs/README.md) · [API catalog](docs/REFERENCE.md#api-presets) ·
 [Known issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues) ·
 [⭐ Star on GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow)
@@ -69,6 +70,21 @@ The [free individual license](LICENSE) covers freelancers who sell their
 work to companies. Employees working for their employer need coverage
 under the employer's paid agreement.
 
+### Account groups and chat controls
+
+Press **↑** and **↓** in the message box to recall a prompt from that chat.
+Move forward past the newest one to restore your draft. Edit before sending.
+Minimize a question or approval to read the conversation while the task stays
+paused. Closing the request or pressing **Esc** stops the task. To show token
+counts in the chat list, open **Settings → General**.
+
+Two groups can use their own accounts first and help each
+other when every eligible member reaches a limit. Set **Use any available
+account** in both groups and keep an active rotation strategy. With **Advanced
+settings** off, sharing and parallel tasks are already allowed. See the
+[example with 6 and 10 accounts](docs/manual/en/sharing.md) for one-way
+sharing and ways to restrict the choice.
+
 ## Choose a connection
 
 | Goal | Options |
@@ -83,9 +99,9 @@ Text chats receive the conversation. To read or edit project files, choose a cod
 
 ## Set up automatic account rotation
 
-1. Connect at least two accounts in **Settings → Connections**.
-2. In the chat’s agent menu, enable **Auto-switch accounts**.
-3. Choose **In order** to follow your list or **Balance limits** to prefer the account with the most weekly quota left.
+1. Connect at least two eligible accounts from one or more providers in **Settings → Connections**.
+2. Open **Settings → Groups**, create a group and add the accounts.
+3. In **Rotation**, choose **In order** or **Most weekly quota left**. Save the group and select its name in the chat.
 
 Rotation continues as long as another account is available. The next agent
 gets a progress summary and works on the same files. Queued requests stay
@@ -112,10 +128,10 @@ changes with usage.*
 ### Continue after the last reply
 
 If the last reply used up the quota, send your next request in the same chat.
-With **Auto-switch accounts** enabled, the next available account takes over.
+With automatic rotation enabled, the next available account takes over.
 If all eligible accounts are at their limits, **Waiting for quota** shows the
 pending request. Choose **New chat with context** to review and edit a summary
-and your draft in a separate tab before sending.
+and your draft in a separate tab before sending. Open the [chat row menu](docs/README.md#new-chat-with-context).
 
 To remove a task and all its earlier chats, choose **⋯ → Delete** on the
 current chat and confirm the number of parts. Save any worktree changes first.

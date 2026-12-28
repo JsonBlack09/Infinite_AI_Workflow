@@ -11,13 +11,33 @@ Choose from 300+ API presets or connect your own compatible endpoint.
 Ask a model to explain a code snippet, or give a coding agent a project folder
 and review its changes in VS Code.
 
-With **Auto-switch accounts** enabled for a supported agent, rotation
+With automatic rotation enabled for a supported agent, rotation
 continues as long as another account is available. If all accounts reach
 their limits, the task can wait and resume automatically after a reset.
 Provider limits and charges still apply.
 
 [Overview](../README.md) · [Connections](#choose-a-connection) · [Account switching](#automatic-account-switching) ·
 [Installation](#install) · [Build](#development) · [Architecture](#architecture) · [Reference](REFERENCE.md) · [Troubleshooting](#troubleshooting)
+
+[Online guide](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/) · [Guide source](manual/en/index.md) ·
+[Build the Read the Docs site locally](development/readthedocs.md)
+
+## Find the right instructions
+
+Open [Read the Docs](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/) for the guide in 36 languages.
+This reference covers 0.9.35. Open **☰ → Open Settings** to find [the active section](product/vscode-settings-tabs.png).
+
+| Feature | Where to start |
+| --- | --- |
+| Groups and conversations | [Account groups](#account-groups), [questions](manual/en/questions.md) and [the chat queue](manual/en/queue.md) |
+| Conversation memory | [Conversation memory and token use](manual/en/rotation.md#how-conversation-memory-works) |
+| Account activity | [Group counts](manual/en/groups.md#reading-the-group-counts) and [submitted answers](manual/en/questions.md#answers-in-chat) |
+| Member order | [Sorting and moving accounts](manual/en/groups.md#sorting-and-moving-accounts) |
+| Prompt history | [Reuse a prompt with ↑ and ↓](manual/en/history.md#reuse-a-prompt) |
+| JetBrains tool window | [JetBrains guide](../jetbrains/README.md) for the published preview |
+
+The local changes below were tested in VS Code on Windows x64. Installing the
+published VSIX or JetBrains ZIP does not add these controls.
 
 ## Choose a connection
 
@@ -33,7 +53,7 @@ In agent and model chats, **☰ → Support the author** opens
 [Tribute](https://web.tribute.tg/d/Xmp) in the browser. The menu icon
 is bundled with the extension.
 
-See the [local installation guide](listing/local.md#open-your-first-chat) and
+See the [installation guide](#install) and
 [screenshots](product/connections.md).
 
 | What you want to do | What to connect | How it works |
@@ -54,12 +74,12 @@ The next agent continues on the same files and reports the test results.*
 
 ## Continue a task after a usage limit
 
-Connect at least two accounts under **Settings → Connections**.
-Enable **Auto-switch accounts** in the chat’s agent menu. At every usage
-limit, the extension automatically moves the task to the next available account.
+Connect at least two eligible accounts under **Settings → Connections**.
+[Add the accounts to a group](#account-groups). Select a strategy in **Rotation**.
+Save the group and select its name in chat.
 
 - **Continue in the same tab.** The next agent works on the same files with
-  a summary of the task. Earlier conversations remain in history.
+  [context from the conversation](#what-the-next-agent-receives). Earlier conversations remain in history.
 - **Choose how accounts rotate.** Follow your account order or prefer the
   available account with the highest percentage of weekly quota left.
 - **Wait for recovery and resume automatically.** If no eligible account is
@@ -73,6 +93,26 @@ limit, the extension automatically moves the task to the next available account.
 *In this example, the account changed three times. Select any of the three
 earlier chats under part 4 in **Session Manager** to review that step.*
 
+## MCP requests and app suggestions in Codex
+
+A server form is
+separate from an agent's [clarifying questions](#working-with-codex-and-claude-code).
+Check the server name and the fields.
+**Send** submits the values. **Deny** declines the request. Closing the MCP form or its last tab stops the task.
+Never enter passwords or API keys. For a URL request, review the HTTPS
+address before choosing **Open in browser**. Opening an approved URL in the
+browser still needs [end-to-end verification](backlog/later.md). Codex may decline requests
+itself in read-only mode. Choose **Open** on an MCP App to load its
+self-contained view. [Capabilities and limits](provider-capabilities.md#safety-invariants).
+
+A suggested app appears below the activity
+list, even when the list is collapsed. **Connect** opens its ChatGPT page.
+Check the account and permissions there before granting access. If the
+suggestion has no supported app ID, **Open in browser** opens the directory.
+Search results and permission checks appear separately in the activity list.
+**Not installed** is an app status. Old chat entries retain their original
+results.
+
 ## Chat statistics
 
 Choose **⋯ → Statistics** on a chat to see reported input and output tokens,
@@ -85,7 +125,8 @@ Starting with 0.9.23, older Codex chats can use the last reported counters
 in a matching local session. Cached input is already part of the input count.
 A dash means no report is available. **≥** marks a partial token total.
 **≈** marks estimated time, including turns recorded before 0.9.22.
-The toggle is off by default and saved per workspace.
+The switch is off by default. Open
+**Settings → General** to change it for every workspace in your profile.
 Try the [interactive example](https://jsonblack09.github.io/Infinite_AI_Workflow/#statistics)
 to compare token counts across three chats.
 
@@ -114,6 +155,13 @@ matrix, account-isolation behavior, and safety invariants.
   rate limits, handoffs, approvals, and results remain readable.
 
 ### Chat history and navigation
+
+Press **↑** in the message box to recall
+earlier prompts in this chat. **↓** moves forward and restores your draft
+and cursor. In multiline text, use the first and last lines respectively,
+including wrapped lines. You can edit the copy before sending it. The arrows
+never send a message or reattach files. Saved prompts remain available
+after a restart in both agent and model chats.
 
 Open **Session Manager** in the sidebar. **Local** and **Cloud** switch
 the list of chats. The folder button beside **New session** opens a chat
@@ -163,11 +211,26 @@ assignment, progress, provider session identifiers, and transcript.
   the list. Stop also stops the current task. Turning Queue off only affects
   new input. The next message starts after completion, including any needed
   Autopilot continuations. Recovered older requests start paused.
+- The queue follows the active chat. If you change
+  the group or pick another account during a task, a request to join the old
+  queue stays in the composer. Switch back to queue it, or wait until the
+  task finishes and send the draft to your new selection. The
+  [queue on a busy account](#account-groups) schedules work from separate chats.
 - The extension asks local Codex and Claude Code to show clarifications in a
-  form above the composer. Choose an option or enter your answer and select
-  **Continue**. For questions attached to Codex messages, the reply steers
-  the running turn or continues the same chat after completion. The sidebar
-  marks chats waiting for your answer with a **?** and keeps them in **Active**.
+  form above the composer. Chats waiting for your answer have a **?** and stay in **Active**.
+  The arrows beside [**1/2**](product/vscode-question-first.png) let you skip a question
+  and return to it. Picking one option advances to the next unanswered question.
+  For multiple choices or a typed reply, select **Next**. Select [**Send**](product/vscode-question-second.png) once
+  all questions in the form have answers. When typing a reply, Enter activates the
+  button and Shift+Enter inserts a line break. The agent
+  waits for your input. [Collapse the request](manual/en/questions.md#collapse-a-request)
+  with the up arrow to read the chat. The down arrow restores your answers.
+  Use **×** or Esc inside the form to stop the task.
+  Your chat draft stays in place.
+  [Your submitted answers](manual/en/questions.md#answers-in-chat)
+  stay in the conversation. Expand a question to see the original options.
+  If several requests arrive together, the arrows move between them. Sending
+  answers the current request. Closing stops all pending requests for this task.
 - **Autopilot** follows built-in rules and your settings to send messages
   to the model you selected. It uses no additional AI models. It can answer
   question forms with your instructions, request another step after replies,
@@ -192,6 +255,18 @@ assignment, progress, provider session identifiers, and transcript.
 
 Open **Settings → Connections → Add connection** or **Cloud → New session**.
 To see which accounts are available for automatic rotation, open **Settings → Connections**.
+
+Select **Copy sign-in link** next to **Sign in**
+on a Codex account or open its **…** menu. Paste the link into a browser
+on the same computer. Keep VS Code open and keep the link private. Copying
+again returns the same link while sign-in is pending. Select **Cancel** to
+end the attempt before requesting a fresh link.
+
+To remove a saved account, open its **…** menu in **Connections**, choose
+**Remove account** and check the name before confirming. For an account linked
+to a text connection, choose **Return to text only** to keep the text chat
+connection. This also removes the account from its group. An empty group keeps its rules.
+Existing chats remain available.
 
 - **Installed agent** includes Codex, Claude Code and three ACP
   agents. Install Google Antigravity, Mistral Vibe or Kimi Code, choose
@@ -275,20 +350,20 @@ the current reasoning choice, Infinite AI Workflow repairs the choice to a suppo
 
 ### Automatic account switching
 
-With **Auto-switch accounts** enabled, each time an account reaches its
+With automatic rotation enabled, each time an account reaches its
 usage limit the next available account automatically continues the same
 task. Rotation repeats until the task finishes or no account is available.
 
-Arrange accounts in **Settings → Connections**. In the chat's agent menu, choose
-**Auto** for a provider or pick a specific starting account. With **Auto-switch
-accounts** on, Auto applies the chat's strategy to the first message. With
-switching off, Auto chooses the first available account for that provider and
-stays with it. The chat shows the chosen account and keeps it across messages
-and strategy changes. Select **Auto** again to choose afresh on the next message.
+Choose a starting account or **Auto**. Click the icon beside your group
+to change its rotation strategy. The current task stays with the account
+that picked it up, even if an earlier account's quota resets.
+
+The quota reset notice appears once in chat. Hover over the send button
+to check how a deferred follow-up will be handled.
 
 - **In order** starts at the top of your list. On a limit or failure,
   it takes the next available account and wraps around to the beginning.
-- **Balance limits** (default for new chats) compares the percentage of weekly
+- **Most weekly quota left** (default for new chats) compares the percentage of weekly
   quota left on each available account. For example, 75% wins over 40%. Ties follow
   circular order. Infinite AI Workflow uses the latest available readings and falls back
   to circular order if no candidate reports a weekly quota.
@@ -296,6 +371,94 @@ and strategy changes. Select **Auto** again to choose afresh on the next message
 Unavailable accounts are skipped even when they have weekly quota left.
 A task budget expressed as a percentage of one account's weekly quota
 disables rotation for that task.
+
+### Account groups
+
+In a new chat, **Auto** compares
+eligible accounts across providers. Picking a model limits the provider.
+The strategy icon beside **Ungrouped** also controls **Auto**. A weekly
+percentage budget still keeps the task on one account.
+
+1. Open **Settings → Groups → New group**. Name the group and add members
+   under [**Accounts**](product/vscode-groups-members-0928.png). A member can
+   belong to one group. Use **…** to reorder, move or remove it.
+2. Under [**Rotation**](product/vscode-groups-simple-0928.png), choose **Most weekly
+   quota left**, **In order** or **Off**. Choose what happens at the limit
+   and save. You can also change the strategy with the icon beside the group
+   in the [chat menu](product/vscode-group-picker.png).
+3. Select the group by name for the next request. You can assign a group
+   when creating or renaming a chat folder. **No group restriction** removes
+   the binding. Unlink chats and folders before deleting a group. Confirming
+   deletion leaves unsaved edits to other groups in the form.
+
+In [the group list](manual/en/groups.md#reading-the-group-counts),
+**6/10** means six of ten group members are available. The purple people
+icon counts busy accounts. If two of the six are busy, four are free.
+Hover to see the full group name, quotas, reset times and active chats.
+The blue **▶** shows each account’s task count, including tasks awaiting
+approval. Idle accounts have no marker.
+
+[Sort the table and move accounts](manual/en/groups.md#sorting-and-moving-accounts)
+from the chat picker. Hover over a group, click a column header to sort
+or use the folder beside an account to move it. **Undo** restores the last
+move. Sorting keeps the group's rotation order.
+
+The [account table](product/vscode-group-side-0932.png)
+opens to the right of the list when there is room. Narrow panels keep the
+table above or below the menu. Move between names
+to compare groups. Click a name to select that group for the chat.
+
+#### When the group reaches its limits
+
+With switching enabled, the chosen action applies when all eligible members
+have reached a limit. A busy account or a sign-in problem alone does not
+trigger a switch to another group.
+
+| Action | Eligible accounts |
+| --- | --- |
+| Wait for reset | The original group's members after a reset |
+| Use an ungrouped account | The chosen account, or a candidate selected by the Ungrouped strategy |
+| Use another group | A particular group or all groups that allow sharing |
+| Use any available account | Candidates from sharing groups and ungrouped accounts |
+
+Each source uses its own strategy to nominate an account. The original
+group chooses among the candidates. An unavailable explicit choice never
+expands to other sources. [Conversation history](#what-the-next-agent-receives) may
+go to another provider. If quota returns during a task, the chat keeps
+showing the account doing the work. The next request can return to the
+original group.
+
+#### Advanced settings
+
+**Example with two groups.** With 6 accounts in A and 10 in B, enable
+**Most weekly quota left** and **Use any available account** in both.
+Leave **Advanced settings** off. Each group uses its own members first.
+After A runs out, B can offer a member even if B's own action is **Wait for
+reset**. A group with its strategy set to **Off** offers no candidate.
+See the [step-by-step example and sharing matrix](manual/en/sharing.md).
+
+New groups start with **Advanced settings** off. They allow sharing and
+parallel work without giving their own tasks priority. Accounts that can
+start immediately are preferred, then the least busy ones. The group's
+strategy breaks ties. Quotas and service capacity still apply.
+
+[Advanced settings](product/vscode-groups-advanced-0928.png) apply to the accounts
+in the group, including when another group uses them. Existing groups
+created before these controls retain their restrictions with advanced
+settings enabled. Switching the mode off restores the ordinary rules.
+Switch it back on to recover your choices.
+
+| Allow multiple tasks on one account | Allow tasks to run in parallel | When all eligible accounts are busy |
+| --- | --- | --- |
+| Off | Hidden | Wait for a free account without assigning one |
+| On | Off | Queue on the selected account until it is free |
+| On | On | Start another task immediately if capacity allows |
+
+With sharing enabled, **Prioritize this group’s tasks** gives its pending
+work precedence over other groups' requests. Running work continues.
+For example, if the only available account already has three tasks, ordinary
+mode lets it start a fourth. To wait for the first three to finish, enable
+multiple tasks and clear the nested parallel option.
 
 ### Model API accounts
 
@@ -313,17 +476,16 @@ You can also select a preset under **Cloud provider**.
    `https://example.com/v1`. Use HTTPS and leave credentials and query parameters
    out of the URL. A server on localhost can use HTTP without a key.
 3. Enter the model ID and the API key. Check that you trust the destination
-   with your messages and task summary. The provider may charge for requests.
+   with the conversation and any code it contains. The provider may charge for requests.
    Save the connection and review **… → Permissions**. The first request checks access to the model.
-4. Enable **Automatic rotation** for eligible accounts and open a **New chat**. Enable
-   **Auto-switch accounts** and choose **In order**. HTTP 429 marks this profile
+4. Enable **Automatic rotation** and choose **In order** for the group. HTTP 429 marks this profile
    as limited. The service uses the retry time when supplied. Profiles without
-   weekly readings rank behind measured accounts under **Balance limits**.
+   weekly readings rank behind measured accounts under **Most weekly quota left**.
 
 **Project tools are optional.** Choose **Project files** only for a trusted
 provider and a model that supports function calls. Choose **Run commands**
 separately. Commands can access files directly. The next provider can receive
-a summary containing code, filenames and earlier messages. Rotation skips API
+[earlier messages, code and filenames](#what-the-next-agent-receives). Rotation skips API
 profiles that lack the tools the task has used. Raw attachments are excluded.
 
 The provider receives file contents and command output when it uses tools.
@@ -350,7 +512,8 @@ replace a key or correct a URL after a failed request.
 An automatic switch starts a fresh conversation in the same editor tab.
 Agents with workspace tools use the same working files. Once work has started, the
 original request and its attachments serve as background requirements.
-The agent continues from the first unfinished step. Queued requests wait
+For work you authorized, the agent checks the outcome of an interrupted
+action before proceeding. Queued requests wait
 for the current task to finish. If the provider stopped before work began, Infinite AI Workflow
 retries the full request. Your unsent
 draft stays in the composer. The sidebar shows earlier parts under the
@@ -362,22 +525,51 @@ Infinite AI Workflow resumes a compatible provider session when possible. A fres
 session receives a bounded summary that can include the objective, recent
 user instructions, decisions, open questions, plan steps, recent replies,
 changed files, public answers to clarification forms and check results.
-The extension builds this summary locally without an extra model call.
-Older details can fall outside the summary. Raw terminal logs and fields
-marked secret on question forms are excluded.
+An automatic summary may use provider tokens.
+Raw terminal logs and fields marked secret on question forms are excluded.
+
+A fresh session receives the conversation
+in order from the selected branch. The extension preserves speaker roles,
+answers and the context of short replies. For example, “the second option”
+follows the alternatives proposed by the assistant. An old pause may still
+appear in its original place in history. It does not become a new instruction.
+The agent is asked to respect a pending choice and answer a question
+without treating a proposal as permission to act.
+
+If the public conversation fits the available window, the extension sends
+all of it. For long chats the same connection can summarize earlier turns in
+the background. **This consumes additional tokens.** The summary and the
+last message it covers are stored locally. Recent exchanges follow it.
+Plans, file changes and check results are kept separately.
+
+Public questions keep their options. Tool outcomes distinguish success,
+failure and missing confirmation. A late limit after a pause, open form
+or confirmed final answer does not start another reply. See [context
+windows and compaction](manual/en/rotation.md#how-conversation-memory-works).
+
+While a summary is unavailable, the extension uses the available history.
+Earlier details or parts of an oversized message may be omitted. Review the
+[new chat draft](#new-chat-with-context) before sending. Opening the draft
+itself makes no model request.
 
 ### When the last reply used up the quota
 
-Starting in 0.9.24, send the next request in the finished agent chat.
+Send the next request in the finished agent chat.
 With auto-switch enabled, the next available account continues in the same
 tab. If none is eligible, the request waits for a reset. With auto-switch off,
 the request waits for the current account. **Waiting for quota** shows the
 pending message in the transcript. You can also select a different
 account before sending. A weekly percentage budget still prevents rotation.
 
-Choose **New chat with context** above the composer to open a separate tab.
-Review the summary, draft text, working folder, permissions and destination
-account. Add attachments again if needed. The summary can include code.
+### New chat with context
+
+Use the [chat row menu](product/vscode-chat-context.png).
+In the sidebar or conversation history, click **⋯** next to a chat or
+right-click its row and choose **New chat with context**. You can pick an
+earlier part of a conversation without opening it. The new tab includes
+the selected chat’s context and, if that chat is open, a copy of its draft text.
+Review the context, draft text, working folder, permissions and destination
+account. Add attachments again if needed. The context can include code.
 It reaches the model only when you send it. The separate chat starts with
 its own queue and does not inherit managed worktrees.
 
@@ -553,6 +745,17 @@ through **Settings → Connections** on the destination device. Chats, access
 tokens and API keys are excluded. Both transfer commands also remain available
 in the Command Palette.
 
+For [account groups](#account-groups), select all members
+of each group to include its rules. Include the group you plan to use at
+the limit as well. Empty groups and partially selected groups are omitted.
+Exporting preferences alone includes no groups. Import skips groups with
+a conflicting name, ID or membership. Check the preview and recheck the
+chosen fallback after import. Chat folder bindings stay on the original device.
+
+A settings export cannot restore an authenticated session. See the
+[backup and restore procedure](development/README.md#резервная-копия-и-экспорт)
+before replacing a working installation.
+
 ### Export a chat
 
 Choose **⋯ → Export Chat…** on the conversation row. For a chat with
@@ -606,11 +809,13 @@ Build and package a local extension for the current platform:
 ```sh
 npm run build:daemon -- --target=win32-x64  # choose your target
 npm run copy-daemon -- --target=win32-x64
-npm run package:win32-x64 -- --local
+npm run package:win32-x64
 ```
 
-Or use the development helper, which builds, packages, installs, and reopens
-the current workspace:
+Test the exact VSIX in an [isolated profile](development/publishing.md#verifying-a-vsix)
+first. The development helper below builds another package, installs it in
+the selected editor and reopens the current workspace. It does not back up
+the profile. Use a disposable editor environment for development.
 
 ```sh
 npm run install:local
@@ -694,8 +899,9 @@ scripts/             Build, packaging, and daemon lifecycle helpers
 ## Configuration
 
 Open **☰ → Open Settings** next to Autopilot. The dialog contains General,
-Connections, and Models & limits. **Export** and **Import** appear below
-these sections. The Command Palette opens the same dialog.
+Connections, [Groups](#account-groups) and Models & limits. **Export** and **Import** are
+in the header. In a narrow panel, look for the arrow icons. The Command
+Palette also opens the settings dialog.
 
 English is the default. Click the globe beside the composer to open the
 list of 36 language options, or go to **Settings → General → Interface language**.
@@ -711,9 +917,8 @@ always use the editor’s language.
 
 **Automatic switching and recovery**
 
-- Use **Auto-switch accounts** in the chat’s account menu. Each chat saves
-  its own switch and strategy. New chats start with **Balance limits** enabled.
-  A recovered account does not interrupt work on the current account.
+- Configure the [group strategy](#account-groups) under
+  **Groups → Rotation**. Use the **Ungrouped** icon to change the strategy for **Auto**.
 - `octoaiInfinite.autoResumeOnLimitReset` enables resuming after a reset.
 - The bundled service starts automatically.
 
@@ -761,5 +966,5 @@ There is no online activation or automatic organization detection.
 Previous MIT grants and the [original notices](../licenses/legacy-mit.txt)
 remain in effect for the material they cover.
 
-See [NOTICE.md](../licenses/NOTICE.md) for third-party credits and [PUBLISHING.md](development/publishing.md)
+See [NOTICE.md](../licenses/NOTICE.md) for third-party credits and the [release guide](development/publishing.md)
 for release and Marketplace packaging notes.

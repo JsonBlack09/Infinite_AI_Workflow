@@ -312,6 +312,10 @@ pub enum DaemonRequest {
         id: String,
         answers: am_proto::QuestionAnswers,
     },
+    DismissQuestions {
+        thread_id: String,
+        id: String,
+    },
 
     // Agent threads / Workbench
     EnsureWorkbenchProject,

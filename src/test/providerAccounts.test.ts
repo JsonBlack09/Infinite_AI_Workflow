@@ -702,3 +702,112 @@ test("Auto and forecast skip unavailable accounts and follow quota, order and to
   assert.deepEqual(order("weekly_balance", [{kind:"file_changed"}]), ["a","c","b"]);
   assert.deepEqual(order("weekly_balance", [{kind:"tool_use",text:"Command"}]), ["a","api","c"]);
 });
+
+test("global Auto ranks providers, accounts in use wait inside their group, reserve requires quota exhaustion", async () => {
+  const { scopedRoute } = await bundle("webview/src/connections.ts");
+  const a = measured("a",0,35), b = { ...measured("b",0,10), agent: "claude_code" };
+  const c = measured("c",0,40);
+  const group = { id:"primary1", accounts:["a","c"], reserve:"free" };
+  const snapshot = { defaults:{agent:"codex"}, providerAccounts:[a,b,c], threads:[] as any[], limitPolicy:{account_groups:[group]} };
+  const next = (scope?:string) => scopedRoute(snapshot,null,undefined,undefined,scope,"weekly_balance").account.id;
+  assert.equal(next(),"b");
+  assert.equal(next("auto@codex"),"a");
+  assert.equal(next(group.id),"a");
+  snapshot.threads.push({id:"one",status:"running",provider_account_id:"a"});
+  assert.equal(next(group.id),"c");
+  snapshot.threads.push({id:"two",status:"awaiting_approval",provider_account_id:"c"});
+  assert.equal(next(group.id),"a");
+  Object.assign(a,{availability:"limited"});
+  Object.assign(c,{availability:"limited"});
+  assert.equal(next(group.id),"b");
+  group.reserve = "none";
+  assert.equal(next(group.id),"a");
+});
+
+test("the active turn still shows its borrowed account after a reset until completion or manual selection", async () => {
+  const { scopedRoute, groupWaitMessage } = await bundle("webview/src/connections.ts");
+  const thread = { id: "1", status: "running", account_route: "home", pinned_account_id: "b", provider_account_id: "b" };
+  const snapshot = { defaults: { agent: "codex" }, threads: [thread],
+    providerAccounts: [measured("a",0,10), { ...measured("b",0,30), label: "B" }],
+    limitPolicy: { account_groups: [{ id: "home", accounts: ["a"] }, { id: "web", accounts: ["b"] }] } };
+  const next = (picked?: string | null) => scopedRoute(snapshot, thread, undefined, picked, undefined, "in_order").account.id;
+  assert.equal(next(), "b");
+  assert.equal(next("a"), "a");
+  thread.status = "awaiting_approval";
+  assert.equal(next(), "b");
+  thread.status = "review";
+  assert.equal(next(), "a");
+  Object.assign(thread, { status: "waiting_for_limit", handoff_state: "waiting_for_account_queue" });
+  assert.equal(next(), "b");
+  assert.match(groupWaitMessage(snapshot, thread), / · B$/);
+});
+
+test("a shared group that can start now precedes a shorter serial queue", async () => {
+  const { scopedRoute } = await bundle("webview/src/connections.ts");
+  const home = { id: "home", accounts: ["home1"], reserve: "other", strategy: "in_order" };
+  const groups = [home,
+    { id: "serial", accounts: ["a"], advanced: true, lend: true, allow_multiple: true, allow_parallel: false },
+    { id: "parallel", accounts: ["b"], advanced: false, lend: false }];
+  const snapshot = { defaults: { agent: "codex" }, limitPolicy: { account_groups: groups },
+    threads: ["a","b","b"].map((id,i) => ({ id: String(i), status: "running", provider_account_id: id })),
+    providerAccounts: [{ ...account, id: "home1", availability: "limited" }, measured("a",0,10), measured("b",0,80)] };
+  const next = () => scopedRoute(snapshot,null,undefined,undefined,"home","in_order").account.id;
+  assert.equal(next(), "b");
+  groups.pop();
+  assert.equal(next(), "a");
+  Object.assign(home, { reserve: "free", reserve_account_id: "b" });
+  assert.equal(next(), "b");
+});
+
+test("each reserve offers its own candidate and a missing selection never broadens access", async () => {
+  const { groupCandidates, rankedFree, occupiedAccounts } = await bundle("webview/src/connections.ts");
+  const home = { id: "home", accounts: ["home1"], strategy: "in_order", reserve: "other", reserve_group_id: "web", reserve_account_id: "p" };
+  const web = { id: "web", accounts: ["a","b","c"], strategy: "weekly_balance", lend: true };
+  const other = { id: "other", accounts: ["d"], strategy: "in_order", lend: true };
+  const primary = { ...account, id: "home1", availability: "limited" };
+  const snapshot = {
+    providerAccounts: [primary, measured("a",0,80), measured("b",0,10), measured("c",0,50),
+      measured("d",0,1), measured("p",0,70), measured("q",0,40)],
+    limitPolicy: { account_groups: [home, web, other], ungrouped_strategy: "weekly_balance" },
+    threads: [] as { id:string; provider_account_id:string; status:string; title:string }[],
+  };
+  const next = () => rankedFree(groupCandidates(snapshot, home.id), home.strategy, occupiedAccounts(snapshot))[0]?.id;
+  assert.equal(next(), "b");
+  snapshot.threads.push({ id:"1", provider_account_id:"b", status:"running", title:"First" },
+    { id:"2", provider_account_id:"b", status:"awaiting_approval", title:"Second" });
+  assert.equal(occupiedAccounts(snapshot).size, 1);
+  assert.equal(next(), "c");
+  Object.assign(web, { allow_parallel: true });
+  assert.equal(next(), "c");
+  snapshot.threads.push({ id:"3", provider_account_id:"c", status:"running", title:"Third" },
+    { id:"4", provider_account_id:"a", status:"running", title:"Fourth" });
+  assert.equal(next(), "c");
+  Object.assign(web, { allow_parallel: false });
+  assert.equal(next(), undefined);
+  Object.assign(web, { allow_multiple: true });
+  assert.equal(next(), "c");
+  assert.equal(occupiedAccounts(snapshot).serial.has("c"), true);
+  Object.assign(web, { advanced: false, lend: false, allow_multiple: false });
+  assert.equal(next(), "c");
+  assert.equal(occupiedAccounts(snapshot).serial.has("c"), false);
+  Object.assign(web, { advanced: true });
+  snapshot.threads.splice(2);
+  web.lend = false;
+  assert.equal(next(), undefined);
+  const copy = snapshot.providerAccounts.find(a => a.id === "p")!;
+  copy.email = "B@example.test";
+  home.reserve = "free";
+  assert.equal(next(), undefined);
+  copy.email = "p@example.test";
+  web.lend = true;
+  home.reserve = "free";
+  assert.equal(next(), "p");
+  home.reserve_account_id = "missing";
+  assert.equal(next(), undefined);
+  home.reserve = "shared";
+  assert.equal(next(), "q");
+  home.strategy = "weekly_balance";
+  assert.equal(next(), "d");
+  primary.availability = "available";
+  assert.equal(next(), "home1");
+});

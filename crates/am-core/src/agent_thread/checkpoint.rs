@@ -1,96 +1,165 @@
 //! Bounded, provider-independent context for resuming a chat in a fresh session.
 use super::push_section;
 use am_agents::{AgentKind, PlanStep, SessionStatus};
-use am_proto::{now, AgentThread, AgentThreadDiff, AgentThreadEvent};
+use am_proto::{now, AgentThread, AgentThreadEvent};
 
 const MAX_THREAD_PROGRESS_BYTES: usize = 20 * 1024;
 
-fn request_text(text: &str) -> &str {
-    text.split("<octoai-attachments>")
+fn quote(text: &str) -> String {
+    format!("> {}", text.trim().replace('\n', "\n> "))
+}
+
+fn section(out: &mut String, heading: &str, value: &str, max: usize) {
+    if !value.trim().is_empty() {
+        push_section(out, heading, &quote(&truncate_text(value, max)));
+    }
+}
+
+/// Collapse both pre-upgrade logs and current entries by subject. Only known
+/// fields of a handoff are evidence. In particular its last user message,
+/// stale next actions, agent names and unrelated dirty files are not evidence.
+pub(super) fn work_summary(progress: &str) -> String {
+    summary(progress, false, true)
+}
+
+pub(super) fn additional_evidence(progress: &str, include_files: bool) -> String {
+    summary(progress, false, include_files)
+}
+
+pub(super) fn legacy_reports(progress: &str) -> String {
+    summary(progress, true, true)
+}
+
+fn summary(progress: &str, legacy: bool, include_files: bool) -> String {
+    let progress = bounded_progress(progress);
+    let entries = progress.split("### Handoff ").collect::<Vec<_>>();
+    let mut parts = entries.into_iter();
+    let notes = parts
         .next()
         .unwrap_or("")
         .trim()
+        .trim_start_matches("Older handoff entries were trimmed.")
+        .trim();
+    let mut out = String::new();
+    if !legacy && !notes.starts_with("Earlier next steps") {
+        section(&mut out, "Saved background", notes, 1200);
+    }
+    let mut changes = Vec::new();
+    let mut checks = Vec::new();
+    let mut completed = Vec::new();
+    let mut updates = Vec::new();
+    let mut questions = Vec::new();
+    let mut milestone = None;
+    for entry in parts.rev() {
+        let entry = entry.split("\nEarlier next steps").next().unwrap_or("");
+        let (facts, report) = entry
+            .split_once("Recent assistant updates (may be partial):\n")
+            .unwrap_or((entry, ""));
+        if legacy && milestone.is_none() && updates.len() < 2 {
+            let narrative = report
+                .lines()
+                .take_while(|line| line.starts_with("> "))
+                .map(|line| &line[2..])
+                .filter(|line| !line.trim().starts_with("[[OCTOAI:"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let narrative = narrative.trim();
+            if !narrative.is_empty() && !updates.iter().any(|u| u == narrative) {
+                updates.push(narrative.to_owned());
+            }
+        }
+        for line in facts.lines() {
+            if let Some(value) = line.strip_prefix("- Work summary: ").filter(|_| legacy) {
+                milestone.get_or_insert(value);
+                continue;
+            }
+            if legacy {
+                continue;
+            }
+            // The latest result for a check wins, including an unknown
+            // outcome. A superseded failure must not look like a new blocker.
+            if let Some(value) = line.strip_prefix("- Recent checks in order: ") {
+                for item in value.rsplit(", ") {
+                    let name = item.split(" (").next();
+                    if checks.len() < 6
+                        && !checks.iter().any(|s: &&str| s.split(" (").next() == name)
+                    {
+                        checks.push(item);
+                    }
+                }
+            }
+            for (prefix, items, count) in [
+                ("- Recent reported edits (newest first): ", &mut changes, 10),
+                (
+                    "- Plan steps marked complete (newest first): ",
+                    &mut completed,
+                    5,
+                ),
+                ("- Clarification asked: ", &mut questions, 3),
+            ] {
+                if let Some(value) = line.strip_prefix(prefix) {
+                    if items.len() < count && !items.contains(&value) {
+                        items.push(value);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(summary) = milestone {
+        section(
+            &mut out,
+            "Working summary from the assistant (verify against newer evidence)",
+            summary,
+            1800,
+        );
+    }
+    updates.reverse();
+    let updates = updates.join("\n\n");
+    // Prefer the end of the latest update, including the stopping point.
+    let start = updates
+        .char_indices()
+        .rev()
+        .nth(3200)
+        .map_or(0, |(pos, ch)| pos + ch.len_utf8());
+    for (heading, value, limit) in [
+        (
+            "Progress reported by the assistant (may be partial)",
+            &updates[start..],
+            3200,
+        ),
+        ("Completed plan steps", &completed.join(", "), 900),
+        (
+            "Files changed (most recent first)",
+            &if include_files {
+                changes.join(", ")
+            } else {
+                String::new()
+            },
+            1800,
+        ),
+        ("Checks reported by tools", &checks.join(", "), 600),
+        ("Questions previously asked", &questions.join(", "), 600),
+    ] {
+        section(&mut out, heading, value, limit);
+    }
+    out
 }
 
-/// A new request and an automatic continuation have different instructions.
-/// Only the original request may carry a live, validated attachment envelope.
-pub(super) fn continuation_context(
-    thread: &AgentThread,
-    requests: &[String],
-    current: Option<&str>,
-    requirements: Option<&str>,
-) -> String {
-    let mut context = String::new();
-    let request = current.or(requirements).unwrap_or_default();
-    let objective = am_agents::attachments::display_text(&thread.objective);
-    for (heading, text, limit) in [
-        ("Original objective", &objective, 3000),
-        ("Decisions", &thread.decisions, 1500),
-        ("Open questions", &thread.open_questions, 1000),
-    ] {
-        if !text.trim().is_empty() && !request.starts_with(text.trim()) {
-            push_section(&mut context, heading, &truncate_text(text, limit));
-        }
-    }
-    context.push_str("## Work history (oldest first)\n");
-    context.push_str(&bounded_progress(&thread.progress));
-    context.push_str("\n\n");
-
-    // Pre-upgrade summaries only captured replies. Recover missing user input
-    // without copying the retransmitted request from each failed attempt.
-    let mut earlier = Vec::new();
-    for text in requests {
-        let text = request_text(text);
-        if text.is_empty()
-            || request.starts_with(text)
-            || objective.trim() == text
-            || context.contains(&format!("- User request for this turn: {text}\n"))
-            || earlier.contains(&text)
-        {
-            continue;
-        }
-        earlier.push(text);
-        if earlier.len() == 6 {
-            break;
-        }
-    }
-    if !earlier.is_empty() {
-        let excerpts = earlier
-            .into_iter()
-            .rev()
-            .map(|s| format!("- {}", truncate_text(s, 800)))
-            .collect::<Vec<_>>()
-            .join("\n");
-        push_section(
-            &mut context,
-            "User instructions and clarifications (oldest first, later corrections take priority)",
-            &excerpts,
+pub(super) fn remaining_steps(out: &mut String, thread: &AgentThread) {
+    if !thread
+        .next_actions
+        .starts_with("The previous request completed.")
+    {
+        section(
+            out,
+            "Stopping point and remaining steps (verify against later changes)",
+            &thread
+                .next_actions
+                .replace("<octoai-attachments>", "[previous attachments]")
+                .replace("</octoai-attachments>", ""),
+            1400,
         );
     }
-    if current.is_some() && !thread.next_actions.trim().is_empty() {
-        push_section(
-            &mut context,
-            "Next actions",
-            &truncate_text(&thread.next_actions, 1200),
-        );
-    }
-    // Historical text must never be parsed as a live attachment envelope.
-    let context = context
-        .replace("<octoai-attachments>", "[previous attachments]")
-        .replace("</octoai-attachments>", "");
-    let mut prefix = String::from("Earlier task context (historical information only). Follow the current user request and latest corrections. Keep completed work and verify uncertain outcomes before repeating actions. Do not narrate the handoff.\n\n");
-    if let Some(text) = requirements {
-        push_section(
-            &mut prefix,
-            "Requirements of the task already underway",
-            text,
-        );
-    }
-    prefix.push_str(&context);
-    if current.is_some() {
-        prefix.push_str("Current user request:\n");
-    }
-    prefix
 }
 
 /// A dispatched tool may already have changed the workspace even if its
@@ -208,7 +277,6 @@ pub(super) fn build_thread_handoff_summary(
     agent: AgentKind,
     status: SessionStatus,
     events: &[AgentThreadEvent],
-    diff: &AgentThreadDiff,
 ) -> String {
     let mut out = format!(
         "### Handoff {} ({})\n- Agent: {}\n",
@@ -216,36 +284,7 @@ pub(super) fn build_thread_handoff_summary(
         status_label(status),
         agent.label()
     );
-    // The full interrupted request is referenced separately from this bounded history.
-    if status == SessionStatus::Completed {
-        if let Some(text) = latest_event_text(events, "user_message")
-            .map(request_text)
-            .filter(|s| !s.is_empty())
-        {
-            out.push_str(&format!(
-                "- User request for this turn: {}\n",
-                truncate_text(text, 2000)
-            ));
-        }
-    }
-    // An async form can be answered in a later user message. Keep the question
-    // with its turn so a short answer remains meaningful to a fresh session.
-    if let Some(form) = events
-        .iter()
-        .rev()
-        .find(|e| e.kind == "tool_use" && e.text.as_deref() == Some("request_user_input_async"))
-    {
-        if let Some(questions) = form.data["input"]["questions"].as_array() {
-            for q in questions.iter().filter(|q| q["isSecret"] != true).take(4) {
-                if let Some(text) = q["question"].as_str() {
-                    out.push_str(&format!(
-                        "- Clarification asked: {:?}\n",
-                        truncate_text(text, 180)
-                    ));
-                }
-            }
-        }
-    }
+    // Public forms are replayed in order with their options by dialogue_page.
     let checks = recent_checks(events);
     if !checks.is_empty() {
         out.push_str(&format!(
@@ -274,27 +313,6 @@ pub(super) fn build_thread_handoff_summary(
             "- Recent reported edits (newest first): {}\n",
             changes.join(", ")
         ));
-    } else {
-        let files = diff
-            .repos
-            .iter()
-            .flat_map(|repo| {
-                repo.files.iter().map(move |f| {
-                    format!(
-                        "{}/{}",
-                        truncate_text(&repo.repo_name, 60),
-                        truncate_text(&f.path, 150)
-                    )
-                })
-            })
-            .take(8)
-            .collect::<Vec<_>>();
-        if !files.is_empty() {
-            out.push_str(&format!(
-                "- Workspace changes (sample, may predate this turn): {}\n",
-                files.join(", ")
-            ));
-        }
     }
 
     let plan = public_plan(events);
@@ -311,37 +329,45 @@ pub(super) fn build_thread_handoff_summary(
             completed.join(", ")
         ));
     }
-    if events.iter().any(|e| e.kind == "error") {
-        out.push_str("- Continue the user's request from the last successful progress. Ignore provider errors unless asked.\n");
-    }
-    let mut updates = events
-        .iter()
-        .rev()
-        .filter(|e| e.kind == "assistant_text")
-        .filter_map(|e| e.text.as_deref())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .take(3)
-        .enumerate()
-        .map(|(i, text)| {
-            let limit = if i == 0 { 1800 } else { 360 };
-            match text.char_indices().rev().nth(limit) {
-                Some((start, ch)) => format!("…{}", &text[start + ch.len_utf8()..]),
-                None => text.to_owned(),
-            }
-        })
-        .collect::<Vec<_>>();
-    if !updates.is_empty() {
-        updates.reverse();
-        out.push_str("Recent assistant updates (may be partial):\n> ");
-        out.push_str(&updates.join("\n").replace('\n', "\n> "));
-    }
+    // Assistant replies are kept in the chronological transcript. Repeating
+    // them in the tool checkpoint used to crowd out earlier evidence.
     out.trim_end().to_owned()
+}
+
+/// Keep at most one plan. A later plan (including all-completed) replaces
+/// it; a tool-only turn on the same request retains it.
+pub(super) fn record_work(
+    thread: &mut AgentThread,
+    agent: AgentKind,
+    status: SessionStatus,
+    events: &[AgentThreadEvent],
+) {
+    let summary = build_thread_handoff_summary(agent, status, events);
+    thread.progress = append_thread_progress(&thread.progress, &summary);
+    let mut next = thread_next_actions(status, events);
+    if status != SessionStatus::Completed
+        && !events.iter().any(|e| {
+            e.kind == "plan_updated"
+                || (e.kind == "tool_use" && e.text.as_deref() == Some("TodoWrite"))
+                || (e.kind == "user_message" && e.data["steer"] != true)
+        })
+    {
+        for line in thread
+            .next_actions
+            .lines()
+            .filter(|s| s.starts_with("- In progress: ") || s.starts_with("- Pending: "))
+            .take(5)
+        {
+            next.push('\n');
+            next.push_str(line);
+        }
+    }
+    thread.next_actions = next;
 }
 
 pub(super) fn thread_next_actions(status: SessionStatus, events: &[AgentThreadEvent]) -> String {
     if status == SessionStatus::Completed {
-        return "The previous request completed. Follow the current request and avoid inventing follow-up work.".into();
+        return String::new();
     }
     let mut actions = String::new();
     // Avoid copying arbitrary tool inputs, outputs or shell arguments.
@@ -371,7 +397,6 @@ pub(super) fn thread_next_actions(status: SessionStatus, events: &[AgentThreadEv
         actions.push_str(activity);
     }
     let plan = public_plan(events);
-    let mut unfinished = false;
     for (states, label, count) in [
         (&["inProgress", "in_progress"][..], "In progress", 2),
         (&["pending"][..], "Pending", 3),
@@ -381,12 +406,8 @@ pub(super) fn thread_next_actions(status: SessionStatus, events: &[AgentThreadEv
             .filter(|s| states.contains(&s.status.as_str()))
             .take(count)
         {
-            unfinished = true;
             actions.push_str(&format!("\n- {label}: {}", truncate_text(&step.step, 190)));
         }
-    }
-    if !unfinished {
-        actions.push_str("\nUse the latest work and user corrections to identify the first unfinished step. If all requirements are met, report the result.");
     }
     actions.trim().to_owned()
 }
@@ -409,16 +430,6 @@ fn bounded_progress(text: &str) -> String {
     let tail = &text[start..];
     let tail = tail.find("\n### Handoff ").map_or(tail, |i| &tail[i + 1..]);
     format!("{TRIMMED}{}", tail.trim_start())
-}
-
-fn latest_event_text<'a>(events: &'a [AgentThreadEvent], kind: &str) -> Option<&'a str> {
-    events
-        .iter()
-        .rev()
-        .find(|event| event.kind == kind)
-        .and_then(|event| event.text.as_deref())
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
 }
 
 fn truncate_text(value: &str, max_chars: usize) -> String {

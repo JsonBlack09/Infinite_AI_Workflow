@@ -28,6 +28,8 @@ pub struct UserQuestion {
     pub multi_select: bool,
     #[serde(default)]
     pub is_secret: bool,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub mcp: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

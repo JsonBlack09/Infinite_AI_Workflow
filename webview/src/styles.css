@@ -866,6 +866,11 @@ textarea {
 .question-history { font-size: 13px; overflow-wrap: anywhere; }
 .question-history summary { cursor: pointer; }
 .question-history p { color: var(--am-muted); }
+.form-answer + .form-answer { margin-block-start: 10px; }
+.form-answer details, .form-answer-question { color: var(--am-muted); font-size: 0.9em; line-height: 1.5; }
+.form-answer summary { cursor: pointer; }
+.form-answer details > div { margin: 4px 0 4px 1em; }
+.form-answer-value { white-space: pre-wrap; overflow-wrap: anywhere; }
 .user-question-card {
   width: min(100%, 760px);
   margin: 0 auto;
@@ -881,17 +886,45 @@ textarea {
 .user-question-card [role=alert] { color: var(--vscode-errorForeground); }
 .user-question-option strong { display: flex; justify-content: space-between; gap: 6px; }
 .user-question-option strong svg { width: 14px; height: 14px; flex: none; }
+.question-pages {
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(48vh - 12px);
+}
 .user-question-section {
   display: grid;
   gap: 8px;
+  overflow: auto;
+  padding: 3px;
+  margin: -3px;
 }
+.user-question-section:focus { outline: none; }
 .user-question-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--am-muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
 }
+.user-question-header > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.question-pager {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  color: var(--vscode-foreground);
+}
+.question-pager button:first-child svg { transform: rotate(90deg); }
+.question-pager button:last-child svg { transform: rotate(-90deg); }
+.question-pager:dir(rtl) button:first-child svg { transform: rotate(-90deg); }
+.question-pager:dir(rtl) button:last-child svg { transform: rotate(90deg); }
 .user-question-text {
   font-size: 13px;
   font-weight: 600;
@@ -909,7 +942,7 @@ textarea {
   border-radius: 9px;
   background: transparent;
   color: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .user-question-option:hover:not(:disabled),
@@ -923,7 +956,9 @@ textarea {
 }
 .user-question-other {
   display: grid;
-  gap: 5px;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  align-items: end;
+  gap: 8px;
   color: var(--am-muted);
   font-size: 11px;
 }
@@ -931,6 +966,7 @@ textarea {
   resize: vertical;
   min-width: 0;
   min-height: 34px;
+  max-height: 16vh;
   font: inherit;
   font-size: 13px;
   padding: 8px;
@@ -939,8 +975,10 @@ textarea {
   background: var(--vscode-input-background);
   color: var(--vscode-input-foreground);
 }
-.user-question-submit {
-  justify-self: end;
+.question-pages .user-question-submit {
+  height: auto;
+  min-height: 34px;
+  overflow-wrap: anywhere;
 }
 
 .composer-box {
@@ -2550,12 +2588,6 @@ textarea {
   color: var(--vscode-foreground);
   background: var(--am-hover);
 }
-.settings-nav button.active {
-  border-color: color-mix(in srgb, var(--am-accent) 26%, transparent);
-  color: var(--vscode-foreground);
-  background: color-mix(in srgb, var(--am-accent) 14%, var(--am-surface));
-  box-shadow: 0 5px 18px color-mix(in srgb, var(--am-accent) 9%, transparent);
-}
 .settings-content {
   min-width: 0;
   padding: 20px 22px 24px;
@@ -3670,11 +3702,6 @@ textarea {
 }
 .settings-nav button:hover {
   background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
-}
-.settings-nav button.active {
-  border: 0;
-  background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
-  box-shadow: none;
 }
 .settings-nav-icon {
   display: grid;

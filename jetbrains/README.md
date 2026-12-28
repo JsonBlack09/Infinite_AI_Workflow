@@ -26,9 +26,9 @@ Select **New session** to open a chat. Use the tool window actions for settings,
 refresh and license management.
 
 To set up automatic rotation, connect at least two accounts in the plugin’s
-**Settings → Connections** and enable **Auto-switch accounts** in the agent menu.
-Choose **In order** to follow your list or **Balance limits** to prefer the
-account with the most weekly quota left. The next agent receives a progress
+**Settings → Connections**. Add the accounts to a group under **Settings → Groups**.
+Choose **In order** or **Most weekly quota left**, save and select the group in chat.
+The next agent receives recent messages and a progress
 summary and works on the same files. If all accounts reach their limits, the
 plugin can wait and resume your task automatically when a quota resets.
 
@@ -60,10 +60,18 @@ the task in **Session Manager** to read the earlier chats.*
 account alone and 14 h 48 min before a pause with rotation. The forecast
 changes with usage.*
 
+[Read the Docs](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/) · [Set up account sharing](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/sharing.html)
+
+Press **↑** and **↓** in the message box to recall a prompt from that chat.
+Move forward past the newest one to restore your draft. Edit before sending.
+Minimize a question or approval to read the conversation while the task stays
+paused. Closing the request or pressing **Esc** stops the task. To show token
+counts in the chat list, open **Settings → General**.
+
 ### Continue after the last reply
 
 If the last reply used up the quota, send your next request in the same chat.
-With **Auto-switch accounts** enabled, the next available account takes over.
+With automatic rotation enabled, the next available account takes over.
 If all eligible accounts are at their limits, **Waiting for quota** shows the
 pending request. Choose **New chat with context** to review and edit a summary
 and your draft in a separate tab before sending.
@@ -95,12 +103,12 @@ Runtime with JCEF and the Terminal plugin enabled.
 
 The tool window and chat were tested on Windows x64 with IntelliJ IDEA
 Community 2024.3.7.1, PyCharm 2024.3 and IntelliJ IDEA 2026.1.
-The 0.9.23 package checks on [five platforms](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51819770252/attempts/1)
-and [macOS ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/51823612870)
+The [0.9.24 package checks](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/52011113164)
 ran the bundled host and daemon on Windows, Linux and macOS on x64 and ARM64.
-They used a local model simulator to test edits across an account switch and
-command approval. They also checked reported input and output tokens and the
-chat list setting. These checks cover the host without opening an IDE window.
+They used local responses to verify that an edit continued after HTTP 429,
+a queued request ran once and the host asked for command approval. These
+[checks](../docs/development/verification.md#проверка-после-публикации-26-декабря)
+ran without opening an IDE window.
 The IDE interface on other targets, remote development and provider sign-in
 flows still need testing. The chat includes its own model selector.
 Providers that require the VS Code language model API are unavailable in this host.

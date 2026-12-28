@@ -25,6 +25,15 @@ installation for the tests.
 
 Release CI builds all six targets from `crates/` on hosts that can target them. Building a target other than your own additionally needs that target's native linker and C toolchain.
 
+## Documentation
+
+Update the [English](../docs/README.md) and [Russian](../docs/ru/README.md)
+guides when behavior changes. Mark features that only exist in a local
+build and check labels in the target IDE. Run `npm run docs` to refresh
+the generated reference, `node scripts/docs-reference.mjs --check` to verify
+it and `python scripts/check_docs.py` to check navigation and local links.
+Use the [verification guide](../docs/development/README.md) for runtime checks.
+
 ## Pull requests
 
 CI runs `npm test` and the extension build on Linux, macOS, and Windows, plus `cargo fmt --check`, `cargo clippy -D warnings`, and `cargo test --workspace`. Run them locally first:

@@ -1,3 +1,4 @@
+import { groupLabel, groupRules } from "../accountGroups";
 import type { AskDialog, ExportChoice } from "../dialogs";
 import { t } from "../i18n";
 import { preferences } from "./preferences";
@@ -39,14 +40,14 @@ function userValue(config: ReturnType<typeof preferences>, key: string) {
 }
 
 export async function exportAccountSettings(client: AccountClient, state: vscode.Memento, ask: AskDialog): Promise<void> {
-  const { accounts = [] } = await client.getLimitPolicy();
+  const { accounts = [], account_groups = [], ungrouped_strategy } = await client.getLimitPolicy();
   const profiles = state.get<AutopilotConfig[]>(profilesKey, []);
   const items: Choice[] = [];
   for (const account of accounts) {
-    const provider = account.agent === "codex" ? "Codex" : "Claude Code";
+    const provider = account.agent === "model_api" ? "Model API" : account.agent === "codex" ? "Codex" : "Claude Code";
     items.push({
       section: "Accounts", label: account.label, custom: true, account,
-      description: [provider, account.auth_mode === "system" && t("System"), !account.enabled && t("Disabled"), account.use_credits && t("Uses credits")].filter(Boolean).join(" · "),
+      description: [provider, account.auth_mode === "system" && t("System"), !account.enabled && t("Disabled"), account.use_credits && t("Uses credits")].filter(Boolean).join(", "),
     });
   }
   for (const group of preferenceGroups) items.push({ section: "User settings", label: group.label, description: group.description, group });
@@ -69,6 +70,8 @@ export async function exportAccountSettings(client: AccountClient, state: vscode
       if (value !== undefined) bundle.preferences[key] = value;
     }
   });
+  if (bundle.accounts.length && ungrouped_strategy) bundle.ungrouped_strategy = ungrouped_strategy;
+  bundle.account_groups = account_groups.filter(g => g.accounts.length > 0 && g.accounts.every(id => bundle.accounts.some(a => a.id === id)));
   const data = encodeBundle(bundle);
   const date = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
   const file = await vscode.window.showSaveDialog({
@@ -106,17 +109,18 @@ export async function importAccountSettings(client: AccountClient, state: vscode
     data = await decryptSettings(data, result.password);
   }
   const incoming = decodeBundle(data);
-  const { added, skipped } = mergeAccountSettings(await client.getLimitPolicy(), incoming.accounts);
+  const { added, skipped, addedGroups } = mergeAccountSettings(await client.getLimitPolicy(), incoming.accounts, incoming.account_groups);
   const profiles = state.get<AutopilotConfig[]>(profilesKey, []);
   const extra = incoming.profiles.filter(p => !profiles.some(local => local.profile === p.profile));
   if (profiles.length + extra.length > 20) throw new Error(t("Import would exceed 20 workspace Autopilot profiles. Nothing changed."));
   const changes = preferenceChanges(incoming);
-  if (!added.length && !extra.length && !changes.length) {
+  if (!added.length && !addedGroups.length && !extra.length && !changes.length) {
     void vscode.window.showInformationMessage(t("These items are already present. No settings changed."));
     return false;
   }
   const credits = added.filter(a => a.use_credits).length;
   const detail = [
+    addedGroups.length ? [groupLabel("groups"), ...addedGroups.map(g => [g.name, groupLabel(g.reserve), groupRules(g).lend && groupLabel("lend")].filter(Boolean).join(", "))].join("\n") : "",
     added.length ? t("New accounts in order\n{0}", added.map(a => a.label).join("\n")) : "",
     skipped ? t("Keeping {0} existing accounts and their order.", skipped) : "",
     credits ? t("Reset credits are enabled for {0} imported Codex accounts.", credits) : "",
@@ -130,14 +134,15 @@ export async function importAccountSettings(client: AccountClient, state: vscode
   );
   if (choice !== accept) return false;
 
-  const plan = mergeAccountSettings(await client.getLimitPolicy(), incoming.accounts);
-  if (!isDeepStrictEqual(added, plan.added) || !isDeepStrictEqual(changes, preferenceChanges(incoming))
+  const plan = mergeAccountSettings(await client.getLimitPolicy(), incoming.accounts, incoming.account_groups);
+  if (!isDeepStrictEqual(addedGroups, plan.addedGroups) || !isDeepStrictEqual(added, plan.added) || !isDeepStrictEqual(changes, preferenceChanges(incoming))
     || (extra.length && !isDeepStrictEqual(profiles, state.get(profilesKey, [])))) {
     throw new Error(t("Settings changed during review. Please import again."));
   }
-  if (added.length) {
+  if (added.length || addedGroups.length) {
+    if (added.length && incoming.ungrouped_strategy) plan.merged.ungrouped_strategy ??= incoming.ungrouped_strategy;
     const saved = await client.setLimitPolicy({ ...plan.merged, ...rotationDefaults(plan.merged.accounts) });
-    if (!isDeepStrictEqual(saved.accounts, plan.merged.accounts)) {
+    if (!isDeepStrictEqual(saved.accounts, plan.merged.accounts) || !isDeepStrictEqual(saved.account_groups ?? [], plan.merged.account_groups ?? [])) {
       throw new Error(t("The saved account list differs from the preview. Check Manage Accounts."));
     }
   }
@@ -158,5 +163,5 @@ export async function importAccountSettings(client: AccountClient, state: vscode
   } else {
     void vscode.window.showInformationMessage(t("Imported {0} accounts, {1} user settings and {2} Autopilot profiles.", added.length, changes.length, extra.length));
   }
-  return added.length ? "accounts" : "settings";
+  return added.length || addedGroups.length ? "accounts" : "settings";
 }

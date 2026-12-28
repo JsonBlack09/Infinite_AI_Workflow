@@ -58,18 +58,6 @@
 .stat-content > strong { display: block; margin-bottom: 7px; }
 .stat-usage { display: grid; grid-template-columns: minmax(0,1fr) max-content; padding: 6px 0; gap: 5px 8px; font-size: 12px; }
 .stat-track { grid-column: span 2; height: 4px; background: var(--am-border); }
-.stat-sheet.sheet > footer { padding: 8px 14px; }
-.stat-sheet.sheet footer [role=switch] {
-  display: flex; justify-content: space-between; align-items: center; text-align: start; gap: 10px;
-  width: 100%; min-height: 28px; height: auto; white-space: normal; font-size: 12px; color: inherit;
-  background: transparent; border: none; padding: 0;
-}
-.stat-sheet [role=switch] span {
-  flex: none; width: 30px; height: 17px; border: 1px solid var(--am-muted); padding: 0 3px;
-  display: flex; align-items: center; border-radius: 10px; background: var(--am-surface-2);
-}
-.stat-sheet [role=switch] span::before { content: ""; background: currentColor; width: 9px; height: 9px; border-radius: 50%; }
-.stat-sheet [aria-checked=true] span { justify-content: flex-end; background: var(--stat-purple); color: #20192f; border-color: transparent; }
 @media (max-width: 320px) {
   .chat-list .session-row:has(.chat-token-count) .session-select { gap: 5px; }
   .chat-list .chat-token-count svg { display: none; }

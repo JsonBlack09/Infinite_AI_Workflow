@@ -554,6 +554,10 @@ pub async fn dispatch(core: &AppCore, req: DaemonRequest) -> Result<DaemonRespon
                 .map_err(s)?;
             A::Unit
         }
+        Q::DismissQuestions { thread_id, id } => {
+            core.dismiss_questions(&thread_id, &id).await.map_err(s)?;
+            A::Unit
+        }
         Q::AnswerQuestions {
             thread_id,
             id,

@@ -19,6 +19,7 @@ export function hasPendingRequests(): boolean {
 export function request<T = void>(message: Action): Promise<T> {
   if (!listening) {
     window.addEventListener("message", (event) => {
+      if (event.source && event.source !== window && (event.origin === "null" || event.origin !== window.origin)) return;
       const result = event.data;
       if (result?.type !== "operationResult") return;
       const operation = pending.get(result.requestId);

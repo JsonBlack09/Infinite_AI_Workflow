@@ -1,17 +1,20 @@
 <p><b>Accounts switch automatically. Your task keeps going.</b></p>
 
+<p><a href="https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/">Read the Docs</a> · <a href="https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/start.html">First chat</a> · <a href="https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/groups.html">Account groups</a></p>
+
 <p>Each time an account reaches its usage limit, Infinite AI Workflow automatically switches to the next available account. Your task continues in the same tab without you having to restart it or repeat your instructions.</p>
 
 <p><a href="https://jsonblack09.github.io/Infinite_AI_Workflow/#jetbrains">Watch the 55-second demo</a> · <a href="https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/jetbrains/PRIVACY.md">Privacy policy</a></p>
 
 <h3>Automatic account rotation</h3>
 <ul>
-  <li>Connect at least two accounts in <b>Settings → Connections</b> and enable <b>Auto-switch accounts</b> in the agent menu.</li>
-  <li>Rotation continues as long as another account is available. Choose your own order or let the plugin pick the account with the highest percentage of weekly quota left.</li>
-  <li>The next agent works on the same files with a summary of your progress. Your queued requests stay in place.</li>
+  <li>Connect eligible accounts from one or more providers in <b>Settings → Connections</b>. Create a group in <b>Settings → Groups</b>, add accounts, choose <b>In order</b> or <b>Most weekly quota left</b> and select the saved group in chat.</li>
+  <li>Use your group’s accounts first. Allow sharing with other groups, set parallel task limits or queue work. The next agent can receive a summary and recent messages. Summary requests may use provider tokens.</li>
   <li>If all accounts reach their limits, the plugin can wait and resume your task automatically when a quota resets.</li>
   <li>Send a follow-up even if the last reply used up the quota. Choose <b>New chat with context</b> to review an editable summary in a separate tab.</li>
 </ul>
+
+<p>Use ↑ and ↓ to recall a prompt or return to your draft. Minimize a question or approval to keep the task paused. Close it or press Esc to stop the task. Turn on token counts for the chat list in <b>Settings → General</b>.</p>
 
 <h3>Connections and models</h3>
 <p>Open <b>Settings → Connections → Add connection</b> to choose an installed agent, cloud provider, local model or custom API. Star favorite models and see which account can take over next. For compatible API connections, choose automatic rotation, project files and command execution separately. Each API command requires confirmation.</p>

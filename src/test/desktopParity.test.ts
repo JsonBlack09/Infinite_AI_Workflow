@@ -26,6 +26,31 @@ async function bundle(entry: string, stubVscode = false): Promise<any> {
 
 const account = { id: "codex-personal", label: "Personal", agent: "codex", enabled: true, use_credits: false, auth_mode: "system", installed: true, authenticated: true, active: true, availability: "available", reset_at: null, detail: null };
 
+test("deletion waits for the selected sign-in process to release its files", async () => {
+  const { WorkbenchController } = await bundle("src/node/workbenchController.ts", true);
+  const events: string[] = [];
+  const api = {
+    getLimitPolicy: async () => ({ accounts: [] }),
+    deleteProviderAccount: async (id: string) => { events.push("delete " + id); },
+  };
+  const controller = new WorkbenchController({ subscriptions: [] }, {
+    onEvent: () => ({dispose(){}}), getLocalClient: async () => api,
+  }, { appendLine() {} });
+  controller.refreshProviderAccounts = async () => [];
+  let release!: () => void;
+  const closed = new Promise<void>(resolve => { release = resolve; });
+  controller.trackSignIn("other", () => events.push("cancel other"), closed);
+  controller.trackSignIn(account.id, () => events.push("cancel selected"), closed);
+  try {
+    const removing = controller.handleMessage({ type: "deleteProviderAccount", accountId: account.id });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(events, ["cancel selected"]);
+    release();
+    await removing;
+    assert.deepEqual(events, ["cancel selected", "delete " + account.id]);
+  } finally { release(); controller.dispose(); }
+});
+
 test("account states distinguish missing tools, paused rotation, sign-in, limits and active selection", async () => {
   const { accountState, accountName } = await bundle("webview/src/accounts.tsx");
   assert.equal(accountState(account), "active");
@@ -960,6 +985,43 @@ test("two editor submissions bind independently and never change the other chat'
     assert.equal(a.models.codex.model, "model-a");
     assert.equal(b.models, undefined);
   } finally { release(); controller.dispose(); }
+});
+
+test("chat token visibility follows the profile after the first saved workspace choice", async () => {
+  const { WorkbenchController } = await bundle("src/node/workbenchController.ts", true);
+  const key = "multiagent.showChatTokens";
+  const profile = new Map<string, boolean>();
+  const globalState = {
+    get: (name: string) => profile.get(name),
+    update: async (name: string, value: boolean) => { profile.set(name, value); },
+  };
+  async function open(legacy: boolean | undefined, expected: boolean, change?: boolean) {
+    const workspaceState = { get: (name: string) => name === key ? legacy : undefined };
+    const controller = new WorkbenchController({ subscriptions: [], workspaceState, globalState },
+      { onEvent: () => ({ dispose() {} }) }, { appendLine() {} });
+    controller.snapshot = async () => ({});
+    try {
+      await controller.refresh();
+      assert.equal(controller.currentSnapshot.showChatTokens, expected);
+      if (change !== undefined) {
+        const updates: boolean[] = [];
+        controller.onDetectionUpdate((patch: { showChatTokens: boolean }) => updates.push(patch.showChatTokens));
+        await controller.handleMessage({ type: "setShowChatTokens", enabled: change });
+        assert.deepEqual(updates, [change]);
+        assert.equal(controller.currentSnapshot.showChatTokens, change);
+      }
+    } finally { controller.dispose(); }
+  }
+  await open(undefined, false);
+  assert.equal(profile.has(key), false);
+  await open(true, true);
+  assert.equal(profile.get(key), true);
+  await open(undefined, true, false);
+  await open(true, false);
+  profile.clear();
+  await open(false, false);
+  await open(true, false, true);
+  await open(false, true);
 });
 
 test("favorites persist and propagate between views", async () => {

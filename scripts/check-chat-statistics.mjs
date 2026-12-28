@@ -30,7 +30,9 @@ await page.setContent('<script type="application/json" id="octoai-locale">{"lang
   threads.forEach((chat,i)=>chat.provider_account_id="acc"+(i%3));
   await page.evaluate(rows => {
     let state = { foldedChats: [] };
+    window.forks = [];
     window.acquireVsCodeApi = () => ({ getState:()=>state, setState:v=>state=v, postMessage:v=>{
+      if (v.type==="newSessionWithContext") window.forks.push(v.threadId);
       if (!v.requestId) return;
       let value;
       if (v.type==="chatStatistics") {
@@ -40,7 +42,6 @@ await page.setContent('<script type="application/json" id="octoai-locale">{"lang
             estimated_time:false,messages:6,tools:19,files:4,model:"GPT-5",partial:false};
         });
       }
-      if(v.type==="setShowChatTokens") window.postMessage({type:"detectionUpdate",patch:{showChatTokens:v.enabled}},"*");
       window.postMessage({type:"operationResult",requestId:v.requestId,value},"*");
     }});
   },rows);
@@ -72,10 +73,16 @@ await page.setContent('<script type="application/json" id="octoai-locale">{"lang
       renameIcon:await rename.locator("svg").isVisible(),
       regenerateItems:await page.getByText("Обновить название",{exact:true}).count()
     },{renameIcon:true,regenerateItems:0});
+    const fork=page.getByRole("menuitem",{name:"Новый чат с контекстом",exact:true});
+    assert.ok(await fork.locator("svg").isVisible());
+    await fork.click();
+    await row.hover();
+    await row.locator(".session-remove").click();
     await rename.click();
     await page.locator(".session-edit input").waitFor();
     await page.locator(".session-edit .secondary-btn").click();
   }
+  assert.deepEqual(await page.evaluate(()=>window.forks),["row0","row2"]);
   const open = async name => {
     const row=chatRow(name);
     await row.hover();
@@ -98,9 +105,10 @@ await page.setContent('<script type="application/json" id="octoai-locale">{"lang
   assert.equal(await page.locator(".stat-metric b").last().innerText(),"2");
   await page.locator(".stat-usage").nth(1).click();
   assert.equal(await total(),41760);
-  await page.locator(".stat-sheet [role=switch]").click();
-  await page.locator(".stat-sheet [aria-checked=true]").waitFor();
+  assert.equal(await page.locator(".stat-sheet [role=switch]").count(), 0);
   await close();
+  await page.evaluate(() => window.postMessage({type:"detectionUpdate",patch:{showChatTokens:true}},"*"));
+  await page.locator(".chat-token-count").first().waitFor();
   await shot("sidebar");
   const count=chatRow(titles[2]).locator(".chat-token-count");
   assert.match(await count.getAttribute("title"),/33.420/);

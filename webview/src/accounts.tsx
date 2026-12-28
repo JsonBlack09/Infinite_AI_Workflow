@@ -1,3 +1,6 @@
+import { GroupPicker } from "./GroupPicker";
+import { groupLabel } from "../../src/accountGroups";
+import { occupiedAccounts } from "./connections";
 import { accountState, uniqueAccountChoices, connectionList, isAvailable, forecastRotation, weeklyLeft, fixedModel, type ChatRoute } from "./connections";
 export { accountState, uniqueAccountChoices } from "./connections";
 import { providerCatalog } from "../../src/providerCatalog";
@@ -5,7 +8,7 @@ import { ModelConnections, type ConnectionMethod } from "./ModelChats";
 import { ConnectionAccess, needsAgent, textOnly, accessSummary } from "./ConnectionAccess";
 import { linkedAccountId, type ModelConnection, type ApiAccess } from "../../src/modelChat";
 import { accountProviders, providerKinds } from "../../src/accountProviders";
-import { t } from "../../src/i18n";
+import { isJetBrains, t } from "../../src/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { AgentKind, ProviderAccount, ProviderAccountStatus, RotationStrategy, WorkbenchSnapshot } from "./types";
 import { Icon, ProviderLogo } from "./icons";
@@ -28,6 +31,8 @@ export function accountStateLabel(account: ProviderAccountStatus) {
   const state = accountState(account);
   return ({ missing: t("CLI not installed"), paused: t("Paused"), revoked: t("Sign-in revoked"), "signed-out": t("Signed out"), blocked: t("Refused by the provider"), limited: t("At usage limit"), active: t("Active"), ready: t("Ready") })[state];
 }
+// The daemon separates host and model in detail. Keep the original value for fixedModel.
+const connectionDetail = (account: ProviderAccountStatus) => account.detail?.replaceAll(" · ", " — ");
 const withPlan = (text: string, account: ProviderAccountStatus) => [text, planName(account.plan)].filter(Boolean).join(", ");
 export function activeAccount(snapshot: WorkbenchSnapshot | null, agent: AgentKind) {
   return snapshot?.providerAccounts.find((account) => account.agent === agent && account.enabled && account.active);
@@ -53,9 +58,18 @@ function missingLimits(account: ProviderAccountStatus, checking: boolean) {
   if (!account.authenticated) return null;
   return checking && account.agent === "codex" && account.enabled ? t("checking limits…") : t("limits unknown");
 }
+function limitStatus(account: ProviderAccountStatus) {
+  if (accountState(account) !== "limited") return null;
+  const reset = limitedUntil(account);
+  return reset != null && Number.isFinite(reset) ? t("Limited until {0}", shortTime(new Date(reset))) : t("At usage limit");
+}
 function limitsTooltip(account: ProviderAccountStatus) {
   if (!account.authenticated) return undefined;
   const lines = usageText(account.usage);
+  if (!lines.length) {
+    const status = limitStatus(account);
+    if (status) return status;
+  }
   if (!lines.length && account.agent === "model_api") return t("limits unknown");
   if (!lines.length) return account.agent === "codex" ? t("Codex has not told the limits of this account") : t("Claude Code tells its limits only while it works");
   if (account.usage?.checked_at) lines.push(t("Checked: {0}", shortTime(new Date(account.usage.checked_at))));
@@ -64,9 +78,8 @@ function limitsTooltip(account: ProviderAccountStatus) {
 /** Second line of an account in a list: its state, and what is left of its limits. */
 export function AccountSummary({ account, checking }: { account: ProviderAccountStatus; checking: boolean }) {
   const windows = account.authenticated ? usageWindows(account.usage) : [];
-  const missing = windows.length ? null : missingLimits(account, checking);
-  const reset = accountState(account) === "limited" ? limitedUntil(account) : null;
-  const until = reset != null && Number.isFinite(reset) ? t("Limited until {0}", shortTime(new Date(reset))) : null;
+  const until = limitStatus(account);
+  const missing = windows.length || until ? null : missingLimits(account, checking);
   return <small>
     <span className="account-summary-state">{withPlan(until ?? accountStateLabel(account), account)}</span>
     {windows.length > 0 && <span className="account-limits">{windows.map((window, index) => <span key={window.key}>{window.short} <b className={window.remaining <= 10 ? "low" : undefined}>{Math.round(window.remaining)}%</b>{index < windows.length - 1 ? "," : t(" left")}</span>)}</span>}
@@ -98,9 +111,34 @@ export function rotationCounts(accounts: ProviderAccountStatus[], now = Date.now
   };
 }
 
-function AccountOptions({ accounts, pinned, busy, checking, onPick }: {
+export function AccountOption({ account, checked, checking, occupied, disabled, membership, onPick }: {
+  account: ProviderAccountStatus; checked: boolean; checking: boolean; occupied: Map<string, string>;
+  disabled: boolean; membership?: boolean; onPick(): void;
+}) {
+  const model = fixedModel(account);
+  return <MenuItem role={membership ? "menuitemcheckbox" : "menuitemradio"} aria-checked={checked}
+    disabled={disabled || (!membership && !isAvailable(account))}
+    className={"account-option " + accountState(account)} title={limitsTooltip(account)}
+    onSelect={event => {
+      if (membership) event.preventDefault();
+      onPick();
+    }}>
+    <ProviderBadge agent={account.agent} />
+    <span>
+      <span className="account-option-name">
+        <strong>{accountName(account)}{model && " — " + model}</strong>
+        {checked && !membership && <Icon name="check" />}
+      </span>
+      <AccountSummary account={account} checking={checking} />
+      {occupied.has(account.id) && <small>{groupLabel("busy")} — {occupied.get(account.id)}</small>}
+      {account.api_access?.rotation === false && <small>{t("Manual")}</small>}
+    </span>
+  </MenuItem>;
+}
+
+function AccountOptions({ accounts, pinned, busy, checking, occupied, onPick }: {
   accounts: ProviderAccountStatus[]; pinned: string | null; busy: boolean; checking: boolean;
-  onPick(agent: AgentKind, id: string): void;
+  occupied: Map<string, string>; onPick(agent: AgentKind, id: string): void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [, tick] = useState(0);
@@ -111,19 +149,16 @@ function AccountOptions({ accounts, pinned, busy, checking, onPick }: {
     const timer = setTimeout(() => tick(n => n + 1), Math.min(first - Date.now() + 1, 2_147_483_647));
     return () => clearTimeout(timer);
   }, [first]);
-  const option = (account: ProviderAccountStatus) => <MenuItem key={account.id} role="menuitemradio"
-    aria-checked={account.id === pinned} disabled={busy || !isAvailable(account)}
-    className={"account-option " + accountState(account)} title={limitsTooltip(account)}
-    onSelect={() => onPick(account.agent, account.id)}>
-    <ProviderBadge agent={account.agent} /><span><span className="account-option-name"><strong>{accountName(account)}{fixedModel(account) && " · " + fixedModel(account)}</strong>{account.id === pinned && <Icon name="check" />}</span><AccountSummary account={account} checking={checking} />{account.api_access?.rotation === false && <small>{t("Manual")}</small>}</span>
-  </MenuItem>;
+  const option = (account: ProviderAccountStatus) => <AccountOption key={account.id} account={account}
+    checked={account.id === pinned} checking={checking} occupied={occupied} disabled={busy}
+    onPick={() => onPick(account.agent, account.id)} />;
   return <>
     {ready.map(option)}
     {accounts.filter(a => !isAvailable(a) && accountState(a) !== "limited").map(option)}
     {limited.length > 0 && <MenuItem className="limited-accounts" aria-expanded={expanded}
       onSelect={event => { event.preventDefault(); setExpanded(value => !value); }}>
       <Icon name="clock" />
-      <span>{t("At limit ·")} {limited.length}</span>
+      <span>{groupLabel("limited")} ({limited.length})</span>
       {limited.some(item => item.account.id === pinned) && <Icon name="check" />}
       <small>{Number.isFinite(first) ? t("Next ") + shortTime(new Date(first)) : t("Reset unknown")}</small>
       <Icon name="down" />
@@ -133,41 +168,59 @@ function AccountOptions({ accounts, pinned, busy, checking, onPick }: {
 }
 
 /** Changes the next turn in this editor only. Pool order is managed in Settings. */
-export function AccountSwitcher({ snapshot, route, currentAccountId, rotate, strategy, weeklyBudget, busy, onRotate, onManage, onPickAgent, onNotice }: {
+export function AccountSwitcher({ snapshot, route, currentAccountId, currentModel, rotate, strategy, weeklyBudget, busy, onRotate, onManage, onGroups, onPickAgent, onNotice }: {
   snapshot: WorkbenchSnapshot | null; route: ChatRoute;
-  currentAccountId?: string | null;
+  currentAccountId?: string | null; currentModel?: string;
   rotate: boolean; strategy: RotationStrategy; weeklyBudget: boolean; busy: boolean;
   onRotate(enabled: boolean, strategy: RotationStrategy): void;
-  onManage(): void; onPickAgent(agent: AgentKind, accountId: string | null): void;
+  onGroups(id?: string): void; onManage(): void; onPickAgent(agent: AgentKind, accountId: string | null, scope?: string): void;
   onNotice(message: string): void;
 }) {
   const [open, setOpen] = useState(false);
   const checking = useLimitsCheck(open);
+  const groups = snapshot?.limitPolicy?.account_groups;
+  const occupied = occupiedAccounts(snapshot);
+  const groupId = route.scope?.split("@")[0];
+  const currentGroup = groups?.find(g => g.id === groupId);
+  const locked = groups?.find(g => g.id === route.locked);
   const list = connectionList(snapshot);
   const { agent, account: selected } = route;
   const pinnedAccountId = selected?.id;
-  const choices = list.accounts.map(a => ({ ...a, active: a.id === currentAccountId }));
+  const choices = list.accounts.filter(a => !route.locked || locked?.accounts.includes(a.id)).map(a => ({ ...a, active: a.id === currentAccountId }));
   const state = resourceState(snapshot, "accounts");
   if (!choices.length && !list.text.length && state !== "ready") {
     return <ResourceState state={state} label={t("accounts")} />;
   }
-  if (!choices.length && !list.text.length) {
+  if (!choices.length && !list.text.length && !groups?.length) {
     return <button className="chip-btn" disabled={!snapshot?.trusted} onClick={onManage}><Icon name="plus" />{snapshot?.selectedThreadId ? t("Choose connection") : t("Add connection")}</button>;
   }
-  const label = selected
-    ? [accountName(selected), !route.ready && accountStateLabel(selected)].filter(Boolean).join(" · ")
-    : route.auto ? t("{0} · Auto", providerName(agent)) : t("Choose connection");
+  const limited = selected && accountState(selected) === "limited";
+  const label = currentGroup ? [currentGroup.name, selected && accountName(selected)].filter(Boolean).join(" — ")
+    : route.auto ? t("Auto") : selected
+    ? [accountName(selected), !route.ready && !limited && accountStateLabel(selected)].filter(Boolean).join(" — ")
+    : t("Choose connection");
+  const accessibleLabel = [label, route.auto && providerName(agent), limited && accountStateLabel(selected)].filter(Boolean).join(" — ");
   const canRotate = list.rotating.length > 1 || (!!selected && list.rotating.some(a => a.id !== selected.id));
+  const candidates = route.candidates ?? list.accounts;
+  const forecastList = { ...list, accounts: candidates, automatic: list.automatic.filter(a => candidates.some(c => c.id === a.id) && !occupied.has(a.id)) };
   const forecast = open && rotate && !weeklyBudget && canRotate
-    ? forecastRotation(list, route, strategy, snapshot?.details) : [];
+    ? forecastRotation(forecastList, route, strategy, snapshot?.details) : [];
+  const forecastName = (a: ProviderAccountStatus) => {
+    if (!route.scope) return accountName(a);
+    const model = fixedModel(a) || (agent === a.agent && currentModel) || snapshot?.limitPolicy?.agent_profiles?.find(p => p.agent === a.agent)?.model;
+    return [accountName(a), providerName(a.agent), model || t("Default")].join(", ");
+  };
   const autoHint = rotate && !weeklyBudget && strategy === "weekly_balance"
     ? t("Start with the most weekly quota left")
     : t("Start with the first available account in list order");
-  return <ActionMenu open={open} onOpenChange={setOpen} label={t("Agent for this chat")} side="top" align="start" className="account-switch-menu" trigger={
-    <button className="account-switch-trigger chat-agent" disabled={!snapshot?.trusted} title={t("Agent for this chat · ") + label} aria-label={t("Agent for this chat: ") + label}>
+  return <ActionMenu open={open} onOpenChange={setOpen} label={t("Agent for this chat")} side="top"
+    align={groups?.length ? "end" : "start"} className={"account-switch-menu" + (groups ? " grouped-menu" : "")} trigger={
+    <button className="account-switch-trigger chat-agent" disabled={!snapshot?.trusted} title={t("Agent for this chat") + " — " + accessibleLabel} aria-label={t("Agent for this chat: ") + accessibleLabel}>
       {selected || route.auto ? <ProviderBadge agent={agent} /> : <Icon name="plus" />}<span>{label}</span><Icon name="caret" />
     </button>
   }>
+    {groups && snapshot ? <GroupPicker snapshot={snapshot} route={route} busy={busy} onManage={onManage} onGroups={onGroups}
+      onPick={onPickAgent} onNotice={onNotice} weeklyBudget={weeklyBudget} /> : <>
     {canRotate && <>
     <MenuItem role="menuitemcheckbox" aria-checked={rotate && !weeklyBudget} className="rotation-option"
       disabled={weeklyBudget || busy} onSelect={(event) => { event.preventDefault(); onRotate(!rotate, strategy); }}>
@@ -183,38 +236,40 @@ export function AccountSwitcher({ snapshot, route, currentAccountId, rotate, str
       </MenuItem>
       <MenuItem role="menuitemradio" aria-checked={strategy === "weekly_balance"} className="rotation-option"
         disabled={busy} onSelect={(event) => { event.preventDefault(); onRotate(true, "weekly_balance"); }}>
-        <span>{t("Balance limits")}<small>{t("Most weekly quota left (%) · ties follow list order")}</small></span>
+        <span>{t("Balance limits")}<small>{t("Most weekly quota left (%) · ties follow list order").replaceAll(" · ", ", ")}</small></span>
         {strategy === "weekly_balance" && <Icon name="check" />}
       </MenuItem>
     </>}
     <MenuSeparator />
     </>}
-    {forecast.length > 1 && <div className="rotation-preview">
+    {(forecast.length > 1 || (route.scope && forecast.length > 0)) && <div className="rotation-preview">
       <MenuLabel>{t("Rotation forecast")}</MenuLabel>
       {forecast.map((a, i) => <div key={a.id}>
         <small>{i === 0 ? t("Current account") : t("Next ")}</small>
-        <span title={accountName(a)}>{accountName(a)}</span>
+        <span title={forecastName(a)}>{forecastName(a)}</span>
         {weeklyLeft(a) >= 0 && <b title={t("Weekly limit")}>{Math.round(weeklyLeft(a))}%</b>}
       </div>)}
       <MenuSeparator />
     </div>}
-    {list.providers.map(provider => <div key={provider}>
+    {list.providers.filter(provider => choices.some(a => a.agent === provider)).map(provider => <div key={provider}>
       {list.providers.length > 1 && <MenuLabel>{providerName(provider)}</MenuLabel>}
-      {list.automatic.filter(a => a.agent === provider).length > 1 && <MenuItem role="menuitemradio" aria-checked={agent === provider && route.auto} disabled={busy} title={autoHint}
+      {!groups && list.automatic.filter(a => a.agent === provider).length > 1 && <MenuItem role="menuitemradio" aria-checked={agent === provider && route.auto} disabled={busy}
+        aria-label={t("Auto") + " — " + providerName(provider)} title={providerName(provider) + " — " + autoHint}
         onSelect={() => onPickAgent(provider, null)}>
-        <ProviderBadge agent={provider} />{providerName(provider)} {t("· Auto")}
+        <ProviderBadge agent={provider} />{t("Auto")}
         {agent === provider && route.auto && <Icon name="check" />}
       </MenuItem>}
       <AccountOptions accounts={choices.filter(account => account.agent === provider)} pinned={pinnedAccountId ?? null}
-        busy={busy} checking={checking} onPick={onPickAgent} />
+        busy={busy} checking={checking} occupied={occupied} onPick={onPickAgent} />
     </div>)}
-    {list.text.length > 0 && <MenuLabel>{t("New chat")} · {t("Text only")}</MenuLabel>}
-    {list.text.map(profile => <MenuItem key={profile.id} disabled={busy}
+    {!route.locked && list.text.length > 0 && <MenuLabel>{t("New chat")} — {t("Text only")}</MenuLabel>}
+    {!route.locked && list.text.map(profile => <MenuItem key={profile.id} disabled={busy}
       onSelect={() => void request({ type: "newModelChat", id: profile.id }).catch(error => onNotice(String(error)))}>
-      <Icon name="plus" />{profile.name} · {profile.model}
+      <Icon name="plus" />{profile.name} — {profile.model}
     </MenuItem>)}
     <MenuSeparator />
     <MenuItem onSelect={onManage}><Icon name="settings" />{t("Connections")}</MenuItem>
+    </>}
   </ActionMenu>;
 }
 
@@ -245,6 +300,31 @@ function CardLimits({ account, checking }: { account: ProviderAccountStatus; che
 type AccessTarget = { name: string; detail?: string | null; accountId?: string; modelId?: string; access: ApiAccess };
 type ModelEdit = { profile: ModelConnection; remove: boolean; key: string };
 
+function AccountConfirmation({ title, detail, action, danger, busy, error, cancel, confirm }: {
+  title: string; detail: string; action: string; danger?: boolean; busy: boolean;
+  error: string | null; cancel(): void; confirm(): void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return <dialog ref={dialog} className="account-confirmation" role="alertdialog"
+    aria-labelledby="account-confirm-title" aria-describedby="account-confirm-detail"
+    onCancel={event => { event.preventDefault(); if (!busy) cancel(); }}>
+    <div className="account-form">
+      <h3 id="account-confirm-title">{title}</h3>
+      <p id="account-confirm-detail">{detail}</p>
+      {error && <div className="inline-error" role="alert">{error}</div>}
+      <div>
+        <button type="button" className="secondary-btn" disabled={busy} onClick={cancel}>{t("Cancel")}</button>
+        <button type="button" className={danger ? "primary-btn danger" : "primary-btn"} disabled={busy} onClick={confirm}>{action}</button>
+      </div>
+    </div>
+  </dialog>;
+}
+
 export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; close(): void }) {
   const [page, setPage] = useState<"list" | "choose" | "cli" | ConnectionMethod>(() =>
     resourceState(snapshot, "accounts") === "ready" && !snapshot.providerAccounts.length && !snapshot.modelConnections?.length
@@ -256,8 +336,8 @@ export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; clo
   const methods = [
     ["account", "terminal", t("Installed agent"), t("Sign in with an account")],
     ["cloud", "cloud", t("Cloud provider"), t("API providers ({0})", providerCatalog.length)],
-    ["local", "monitor", t("Local model"), "Ollama · LM Studio"],
-    ["api", "code", t("Custom API"), [t("API base URL"), t("Model ID"), t("API key")].join(" · ")],
+    ["local", "monitor", t("Local model"), "Ollama, LM Studio"],
+    ["api", "code", t("Custom API"), [t("API base URL"), t("Model ID"), t("API key")].join(", ")],
   ] as const;
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -269,9 +349,26 @@ export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; clo
     setPage("list"); setLabel(""); setAccess(undefined); setEditModel(undefined);
     setError(null); setReconnect(undefined); setReplaceApi(undefined); setAuth("isolated_cli");
   };
+  const copyLabel = t("Copy sign-in link");
+  const browserLink = (account: ProviderAccountStatus) => !isJetBrains && account.agent === "codex" && account.installed;
+  const copyLink = (accountId: string) => void run({ type: "copyProviderLoginLink", accountId });
+  const signInButtons = (account: ProviderAccountStatus) => {
+    const accountId = account.id;
+    const pending = snapshot.authPendingAccountIds?.includes(accountId);
+    const copying = snapshot.loginLinkAccountId === accountId;
+    return <span className="account-sign-in">
+      {copying
+        ? <button className="secondary-btn" disabled={busy} onClick={() => void run({ type: "cancelProviderLoginLink", accountId })}>{t("Cancel")}</button>
+        : <button className="primary-btn" disabled={busy || pending} onClick={() => void run({ type: "signInProviderAccount", accountId })}>
+            {account.auth_mode === "oauth_token" ? t("Generate setup token") : account.problem ? t("Sign in again") : t("Sign in")}
+          </button>}
+      {browserLink(account) && <button className="quiet-icon" type="button" title={copyLabel} aria-label={copyLabel}
+        disabled={busy || (pending && !copying)} onClick={() => copyLink(accountId)}><Icon name="copy" /></button>}
+    </span>;
+  };
   const configureApi = (account: ProviderAccountStatus) => { setReplaceApi(account); setPage("api"); };
   const editAccess = (account: ProviderAccountStatus) => setAccess({
-    name: account.label, detail: account.detail, accountId: account.id, access: account.api_access ?? textOnly,
+    name: account.label, detail: connectionDetail(account), accountId: account.id, access: account.api_access ?? textOnly,
   });
   const start = (account: ProviderAccountStatus) => {
     post({ type: "newSession", agent: account.agent, accountId: account.id }); close();
@@ -335,7 +432,7 @@ export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; clo
         <button className="secondary-btn" disabled={busy} onClick={() => setPage("choose")}><Icon name="plus" />{t("Add connection")}</button>
       </>}
     </div>
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {error && !remove && !credits && <p className="inline-error" role="alert">{error}</p>}
     {!snapshot.trusted ? <p>{t("Trust this workspace to edit chat settings.")}</p> : access ? <>
       {access.detail && <p className="connection-note">{access.detail}</p>}
       <ConnectionAccess disabled={busy} value={access.access} onChange={value => setAccess({ ...access, access: value })} />
@@ -391,7 +488,7 @@ export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; clo
           <div className="account-identity">
             <strong title={accountName(account)}>{accountName(account)}</strong>
             <small>{account.api_access ? <>
-              {account.detail && <><span className="connection-detail" title={account.detail}>{account.detail}</span>{" · "}</>}
+              {account.detail && <><span className="connection-detail" title={connectionDetail(account)}>{connectionDetail(account)}</span>{", "}</>}
               {accessSummary(account.api_access)}
             </> : withPlan(providerName(account.agent), account)}</small>
           </div>
@@ -402,14 +499,16 @@ export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; clo
         </div>
         {account.agent !== "model_api" && <CardLimits account={account} checking={checking} />}
         <div className="account-card-actions">
-          {account.agent === "model_api" ? !linked(account) && (!account.authenticated || account.problem) && <button className="secondary-btn" disabled={busy} onClick={() => configureApi(account)}>{t("Settings") + " · API"}</button> : !account.installed ? <button className="secondary-btn" onClick={() => post({ type: "openExternal", url: account.agent === "codex" ? "https://developers.openai.com/codex/cli" : "https://code.claude.com/docs/en/setup" })}>{t("Install CLI")}</button> : !account.authenticated ? <button className="primary-btn" disabled={busy || snapshot.authPendingAccountIds?.includes(account.id)} onClick={() => void run({ type: "signInProviderAccount", accountId: account.id })}>{account.auth_mode === "oauth_token" ? t("Generate setup token") : account.problem ? t("Sign in again") : t("Sign in")}</button> : account.problem ? <button className="secondary-btn" disabled={busy} onClick={() => void run({ type: "activateProviderAccount", accountId: account.id })}>{t("Try now")}</button> : null}
+          {account.agent === "model_api" ? !linked(account) && (!account.authenticated || account.problem) && <button className="secondary-btn" disabled={busy} onClick={() => configureApi(account)}>{t("Settings") + " API"}</button> : !account.installed ? <button className="secondary-btn" onClick={() => post({ type: "openExternal", url: account.agent === "codex" ? "https://developers.openai.com/codex/cli" : "https://code.claude.com/docs/en/setup" })}>{t("Install CLI")}</button> : !account.authenticated || snapshot.loginLinkAccountId === account.id ? signInButtons(account) : account.problem ? <button className="secondary-btn" disabled={busy} onClick={() => void run({ type: "activateProviderAccount", accountId: account.id })}>{t("Try now")}</button> : null}
           <ActionMenu label={t("Manage {0}", accountName(account))} className="account-details-menu" trigger={<button className="quiet-icon" title={t("Manage {0}", accountName(account))} aria-label={t("Manage {0}", account.label || accountName(account))} disabled={busy}><Icon name="more" /></button>}>
             <MenuLabel>{account.label || providerName(account.agent)}</MenuLabel>
             {isAvailable(account) && <MenuItem disabled={busy} onSelect={() => start(account)}><Icon name="plus" />{t("New chat")}</MenuItem>}
             {account.api_access && <MenuItem disabled={busy} onSelect={() => editAccess(account)}><Icon name="shield" />{t("Permissions")}</MenuItem>}
             {account.authenticated && account.api_access?.rotation !== false && <MenuItem disabled={busy || !account.enabled} onSelect={() => void run({ type: "activateProviderAccount", accountId: account.id })}><Icon name="up" />{t("Move to top")}</MenuItem>}
-            {account.agent === "model_api" && !linked(account) && <MenuItem disabled={busy} onSelect={() => configureApi(account)}><Icon name="settings" />{t("Settings") + " · API"}</MenuItem>}
+            {account.agent === "model_api" && !linked(account) && <MenuItem disabled={busy} onSelect={() => configureApi(account)}><Icon name="settings" />{t("Settings") + " API"}</MenuItem>}
             {accountProviders[account.agent].cli && <MenuItem disabled={busy || !account.installed || snapshot.authPendingAccountIds?.includes(account.id)} onSelect={() => void run({ type: "signInProviderAccount", accountId: account.id })}><Icon name="agent" />{account.authenticated ? t("Sign in again") : t("Sign in")}</MenuItem>}
+            {browserLink(account) && <MenuItem disabled={busy || (snapshot.authPendingAccountIds?.includes(account.id) && snapshot.loginLinkAccountId !== account.id)}
+              onSelect={() => copyLink(account.id)}><Icon name="copy" />{copyLabel}</MenuItem>}
             {accountProviders[account.agent].cli && <MenuItem disabled={busy || !account.installed} onSelect={() => void run({ type: "openProviderAccountCli", accountId: account.id })}><Icon name="terminal" />{t("Open terminal")}</MenuItem>}
             {account.auth_mode === "oauth_token" && <MenuItem disabled={busy} onSelect={() => { setTokenId(account.id); setToken(""); }}>{t("Paste setup token")}</MenuItem>}
             <MenuSeparator />
@@ -417,9 +516,12 @@ export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; clo
             <MenuItem disabled={busy || index === 0} onSelect={() => move(index, -1)}><Icon name="up" />{t("Move up")}</MenuItem>
             <MenuItem disabled={busy || index === accounts.length - 1} onSelect={() => move(index, 1)}><Icon name="down" />{t("Move down")}</MenuItem>
             <MenuItem disabled={busy} onSelect={() => update(account.id, { enabled: !account.enabled })}>{account.enabled ? t("Pause") : t("Resume")}</MenuItem>
-            {account.agent === "codex" && <MenuItem disabled={busy} onSelect={() => account.use_credits ? update(account.id, { use_credits: false }) : setCredits(account)}>{account.use_credits ? t("Stop using reset credits") : t("Use earned reset credits")}</MenuItem>}
+            {account.agent === "codex" && <MenuItem disabled={busy} onSelect={() => {
+              if (account.use_credits) update(account.id, { use_credits: false });
+              else { setError(null); setCredits(account); }
+            }}>{account.use_credits ? t("Stop using reset credits") : t("Use earned reset credits")}</MenuItem>}
             <MenuSeparator />
-            <MenuItem danger disabled={busy} onSelect={() => setRemove(account)}><Icon name="trash" />{linked(account) ? t("Return to text only") : t("Remove account")}</MenuItem>
+            <MenuItem danger disabled={busy} onSelect={() => { setError(null); setRemove(account); }}><Icon name="trash" />{linked(account) ? t("Return to text only") : t("Remove account")}</MenuItem>
           </ActionMenu>
         </div>
         {!account.api_access && account.detail && account.detail !== "Not signed in" && !account.detail.endsWith(" CLI is not installed") &&
@@ -428,10 +530,10 @@ export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; clo
       {manual.map(profile => <article key={profile.id} className="account-card">
         <div className="account-card-main">
           <span className="provider-avatar"><Icon name={profile.location === "local" ? "monitor" : "cloud"} /></span>
-          <button type="button" className="account-identity connection-start" title={t("New chat") + " · " + profile.endpoint}
+          <button type="button" className="account-identity connection-start" title={t("New chat") + " — " + profile.endpoint}
             disabled={busy} onClick={() => void run({ type: "newModelChat", id: profile.id }, close)}>
             <strong title={profile.name}>{profile.name}</strong>
-            <small><span className="connection-detail" title={profile.model}>{profile.model}</span> · {t("Text only")}</small>
+            <small><span className="connection-detail" title={profile.model}>{profile.model}</span> — {t("Text only")}</small>
           </button>
           <span className="state-badge connection-status">{t("Manual")}</span>
         </div>
@@ -441,7 +543,7 @@ export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; clo
             <MenuLabel>{profile.name}</MenuLabel>
             <MenuItem onSelect={() => void run({ type: "newModelChat", id: profile.id }, close)}><Icon name="plus" />{t("New chat")}</MenuItem>
             {ready && !profile.oauth && profile.protocol !== "vscode" && <MenuItem onSelect={() => setAccess({
-              modelId: profile.id, detail: profile.endpoint + " · " + profile.model, name: profile.name, access: textOnly,
+              modelId: profile.id, detail: profile.endpoint + " — " + profile.model, name: profile.name, access: textOnly,
             })}><Icon name="shield" />{t("Permissions")}</MenuItem>}
             <MenuItem onSelect={() => {
               if (profile.oauth) { setReconnect(profile); setPage("cloud"); }
@@ -457,8 +559,20 @@ export function Accounts({ snapshot, close }: { snapshot: WorkbenchSnapshot; clo
     <p className="connection-note"><Icon name="refresh" />{t("When a limit is reached, the next available account continues the task.")}</p>
     {editing && <form className="account-form" onSubmit={(event) => { event.preventDefault(); if (rename.trim()) update(editing, { label: rename.trim() }, () => setEditing(null)); }}><h3>{t("Rename account")}</h3><input aria-label={t("Account name")} autoFocus value={rename} disabled={busy} onChange={(event) => setRename(event.target.value)} maxLength={128} /><div><button type="button" className="secondary-btn" disabled={busy} onClick={() => setEditing(null)}>{t("Cancel")}</button><button className="primary-btn" disabled={busy || !rename.trim()}>{t("Save name")}</button></div></form>}
     {tokenId && <form className="account-form" onSubmit={(event) => { event.preventDefault(); if (token.trim()) void run({ type: "setProviderAccountToken", accountId: tokenId, token: token.trim() }, () => { setToken(""); setTokenId(null); }); }}><h3>{t("Connect with a setup token")}</h3><p>{t("Generate a token in the provider terminal, then paste it here.")}</p><input aria-label={t("Setup token")} autoFocus type="password" autoComplete="off" value={token} disabled={busy} onChange={(event) => setToken(event.target.value)} /><div><button type="button" className="secondary-btn" disabled={busy} onClick={() => { setToken(""); setTokenId(null); }}>{t("Cancel")}</button><button className="primary-btn" disabled={busy || !token.trim()}>{busy ? t("Connecting…") : t("Store token")}</button></div></form>}
-    {remove && <div className="account-form" role="alertdialog" aria-label={t("Remove account")}><h3>{t("Remove")} {accountName(remove)}?</h3><p>{linked(remove) ? t("Return to text only") : remove.auth_mode === "system" ? t("Your shared CLI sign-in will stay signed in.") : t("This removes the saved credentials and isolated profile from Infinite AI Workflow.")} {t("Existing conversations stay available.")}</p><div><button className="secondary-btn" disabled={busy} onClick={() => setRemove(null)}>{t("Cancel")}</button><button className="primary-btn danger" disabled={busy} onClick={() => void run({ type: "deleteProviderAccount", accountId: remove.id }, () => setRemove(null))}>{linked(remove) ? t("Return to text only") : t("Remove account")}</button></div></div>}
-    {credits && <div className="account-form" role="alertdialog" aria-label={t("Use reset credits")}><h3>{t("Use earned reset credits?")}</h3><p>{t("This allows Codex to use optional reset credits for")} {accountName(credits)}. {t("It is off by default.")}</p><div><button className="secondary-btn" disabled={busy} onClick={() => setCredits(null)}>{t("Cancel")}</button><button className="primary-btn" disabled={busy} onClick={() => update(credits.id, { use_credits: true }, () => setCredits(null))}>{t("Enable credits")}</button></div></div>}
+    {remove && <AccountConfirmation busy={busy} error={error} danger
+      title={t("Remove") + " " + accountName(remove) + "?"}
+      detail={(linked(remove) ? t("Return to text only") : remove.auth_mode === "system"
+        ? t("Your shared CLI sign-in will stay signed in.")
+        : t("This removes the saved credentials and isolated profile from Infinite AI Workflow.")) + " " + t("Existing conversations stay available.")}
+      action={linked(remove) ? t("Return to text only") : t("Remove account")}
+      cancel={() => { setError(null); setRemove(null); }}
+      confirm={() => void run({ type: "deleteProviderAccount", accountId: remove.id }, () => setRemove(null))} />}
+    {credits && <AccountConfirmation busy={busy} error={error}
+      title={t("Use earned reset credits?")}
+      detail={t("This allows Codex to use optional reset credits for") + " " + accountName(credits) + ". " + t("It is off by default.")}
+      action={t("Enable credits")}
+      cancel={() => { setError(null); setCredits(null); }}
+      confirm={() => update(credits.id, { use_credits: true }, () => setCredits(null))} />}
     </>}
   </div>;
 }

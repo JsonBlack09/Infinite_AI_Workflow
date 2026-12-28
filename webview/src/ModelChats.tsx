@@ -5,6 +5,7 @@ import type { ApiSettings, ModelApi, BrowserProvider, AgentPrompt, ModelConnecti
 import { providerCatalog } from "../../src/providerCatalog";
 import type { AgentThread, WorkbenchSnapshot } from "./types";
 import type { ComposerDrafts } from "./composerDrafts";
+import { recallPrompt } from "./promptHistory";
 import { request, post } from "./bridge";
 import { Icon } from "./icons";
 import { ExtensionMenu } from "./ExtensionMenu";
@@ -13,6 +14,7 @@ import { LanguageSwitch } from "./language";
 import { AccountProviders, LocalProviders, browserNames } from "./ProviderChooser";
 import { ConnectionAccess, needsAgent, textOnly } from "./ConnectionAccess";
 import { AutopilotBar } from "./AutopilotBar";
+import { PromptHeader } from "./PromptHeader";
 
 type Login = { provider: BrowserProvider; id: string; models: string[]; model: string };
 const custom: ApiSettings = { name: "", model: "", endpoint: "", protocol: "openai", key: "" };
@@ -80,7 +82,10 @@ export function ModelConnections({ snapshot, close, accounts, tab, done, reconne
     if (startNow) await start(id); else done();
   });
   const patch = (change: Partial<ApiSettings>) => { setError(""); setSettings({ ...settings!, ...change }); };
-  const valid = login ? login.model.trim() : settings?.name.trim() && settings.endpoint.trim() && settings.model.trim();
+  const agentProfile = !!replaceApi || needsAgent(access);
+  const size = settings?.contextWindow;
+  const validWindow = !agentProfile || size === undefined || (Number.isInteger(size) && size >= 1024 && size <= 10000000);
+  const valid = login ? login.model.trim() : validWindow && settings?.name.trim() && settings.endpoint.trim() && settings.model.trim();
   const choosing = !settings && !login;
   return <>
     {signingIn && <div className="model-buttons login-progress" role="status">
@@ -141,6 +146,11 @@ export function ModelConnections({ snapshot, close, accounts, tab, done, reconne
         </select>}
       </div>
       {snapshot.limitPolicy && <ConnectionAccess value={access} onChange={setAccess} />}
+      {agentProfile && <label>{t("Context window in tokens (optional)")}
+        <input type="number" min={1024} max={10000000} step={1} placeholder="1024 – 10000000"
+          value={size ?? ""} aria-invalid={!validWindow}
+          onChange={e => patch({ contextWindow: e.target.value === "" ? undefined : e.target.valueAsNumber })} />
+      </label>}
       <p>{(replaceApi || needsAgent(access)) ? t("Agent credentials are stored in the system vault.") : t("Text chat only. No project files or commands.")} {t("Your provider may charge for usage.")}</p>
     </>}
     {!choosing && <>
@@ -164,8 +174,16 @@ function AgentRequest({ prompt, threadId }: { prompt: AgentPrompt; threadId: str
     try { await request({ type:"agentAnswer", threadId, promptId:prompt.id, option, answers }); }
     catch (e) { setError((e as Error).message); setBusy(false); }
   }
-  return <form className="approval-card acp-request" onSubmit={e => { e.preventDefault(); if (prompt.fields) void answer(undefined, values); }}>
-    <small>{prompt.options ? t("Permission request") : t("Question form")}</small>
+  return <form className="approval-card acp-request" onSubmit={e => { e.preventDefault(); if (prompt.fields) void answer(undefined, values); }}
+    onKeyDown={e => {
+      if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void answer();
+    }}>
+    <PromptHeader summary={prompt.title} approval={!!prompt.options} disabled={busy} onStop={() => void answer()}>
+      <small>{prompt.options ? t("Permission request") : t("Question form")}</small>
+    </PromptHeader>
     <strong>{prompt.title}</strong>
     {prompt.details && <pre className="approval-cmd">{prompt.details}</pre>}
     {prompt.fields?.map(f => <label key={f.id}>{f.label}
@@ -177,7 +195,7 @@ function AgentRequest({ prompt, threadId }: { prompt: AgentPrompt; threadId: str
     </label>)}
     {error && <p className="inline-error" role="alert">{error}</p>}
     <div className="approval-actions">
-      <button type="button" disabled={busy} className="approval-btn" onClick={() => void answer()}>{t("Cancel")}</button>
+      <button type="button" disabled={busy} className="approval-btn" onClick={() => void answer()}>{t("Stop run")}</button>
       {prompt.options?.map(opt => <button key={opt.optionId} type="button" disabled={busy}
         className={"approval-btn " + (opt.kind.startsWith("reject") ? "deny" : "allow")}
         onClick={() => void answer(opt.optionId)}>{t(opt.name)}</button>)}
@@ -198,7 +216,7 @@ export function ModelComposer({ thread, drafts, open, snapshot }: { snapshot: Wo
     setBusy(true); setError("");
     try {
       await request({ type: "sendModelChat", threadId: thread.id, text });
-      if (drafts.get(thread.id).text === text) drafts.setText(thread.id, "");
+      if (drafts.get(thread.id).text === text) drafts.setText(thread.id, "", null);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -219,6 +237,7 @@ export function ModelComposer({ thread, drafts, open, snapshot }: { snapshot: Wo
       <div className="model-compose-input">
         <textarea rows={3} value={text} placeholder={t("Message {0}", info.name)} aria-label={t("Message {0}", info.name)}
           onChange={e => drafts.setText(thread.id, e.target.value)} onKeyDown={e => {
+            recallPrompt(e, drafts, thread.id, snapshot);
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
           }} />
         {running ? <button className="primary-btn" aria-label={t("Stop")} onClick={stop}><Icon name="stop" /></button>

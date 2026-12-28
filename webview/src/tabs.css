@@ -467,9 +467,11 @@ body:has(> #root[data-view="sidebar"]) {
   text-align: left;
 }
 .continuation-link:hover { background: var(--am-hover); color: inherit; }
-.context-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px var(--chat-inset); font-size: 12px; color: var(--am-muted); }
-.context-actions .continuation-link { color: var(--vscode-textLink-foreground, var(--chat-accent)); padding: 4px 0; }
 .archived-chat { border-top: 1px solid var(--am-border-soft); padding: 8px 0; }
 .archived-chat .continuation-link { color: var(--vscode-textLink-foreground, var(--chat-accent)); }
 .archived-draft { display: grid; padding: 8px var(--chat-inset); gap: 6px; }
 .archived-draft textarea { background: var(--am-composer-bg); padding: 8px; }
+
+.group-edit:has(input + select) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; }
+.group-edit input + select { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+.account-switch-menu .rotation-preview span { white-space: normal; overflow-wrap: anywhere; }

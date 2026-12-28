@@ -1,3 +1,5 @@
+import { groupLabel } from "../accountGroups";
+import { sessionBranches } from "../sessionBranches";
 import * as fs from "fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -246,6 +248,19 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     }));
     panel.onDidDispose(() => {
       if (this.active === view) this.active = undefined;
+      // Only a user closing the last editor dismisses a live MCP request.
+      // Hidden tabs and webview recovery must keep waiting for the user.
+      const editor = view.editor;
+      if (this.views.has(view) && editor?.threadId &&
+          ![...this.views].some(other => other !== view && other.editor?.threadId === editor.threadId)) {
+        for (const prompt of editor.details?.questions ?? []) {
+          if (prompt.questions[0]?.mcp && prompt.thread_id === editor.threadId) {
+            void this.controller.handleMessage({ type: "dismissQuestions", threadId: editor.threadId,
+              id: prompt.id }, undefined, editor);
+            break;
+          }
+        }
+      }
       this.removeView(view);
       this.updateSidebar();
     });
@@ -383,7 +398,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     const pinnedRepoIds = this.context.workspaceState.get<string[]>(PINNED_FOLDERS_KEY, []);
     const hiddenRepoIds = this.context.workspaceState.get<string[]>(HIDDEN_FOLDERS_KEY, []);
     this.post(view, { type: "snapshot", snapshot: {
-      ...snapshot, selectedThreadId: threadId, details, modelSelections: editor.models,
+      ...snapshot, sessionGroups: this.context.workspaceState.get(SESSION_GROUPS_KEY, []), selectedThreadId: threadId, details, modelSelections: editor.models,
       defaultRepoIds, explicitFolderChoice: !!initial, hiddenRepoIds, pinnedRepoIds, initialAgent: threadId ? undefined : view.initialAgent,
       initialAccountId: threadId ? undefined : view.initialAccountId,
       initialPermission: threadId ? undefined : view.initialPermission,
@@ -484,6 +499,49 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     await setViewHidden(view.viewId, false);
     await new Promise((resolve) => setTimeout(resolve, 250));
     if (!this.disposed) await vscode.commands.executeCommand(`${view.viewId}.focus`, { preserveFocus: true });
+  }
+
+  // Draft text lives only in the source editor. Never send it through the sidebar.
+  private async readContextDraft(source: View, threadId: string): Promise<string> {
+    const requestId = randomUUID();
+    const unavailable = new Error(t("Reopen the chat from the sidebar."));
+    let subscription: vscode.Disposable | undefined;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await new Promise<string>((resolve, reject) => {
+        subscription = source.webview.onDidReceiveMessage(reply => {
+          if (reply?.type !== "contextDraftText" || reply.requestId !== requestId) return;
+          if (source.editor?.threadId === threadId && typeof reply.text === "string") resolve(reply.text);
+          else reject(unavailable);
+        });
+        timer = setTimeout(() => reject(unavailable), 5000);
+        void source.webview.postMessage({ type: "readContextDraft", threadId, requestId })
+          .then(sent => { if (!sent) reject(unavailable); }, reject);
+      });
+    } finally {
+      clearTimeout(timer);
+      subscription?.dispose();
+    }
+  }
+
+  private async newSessionWithContext(view: View, id: string): Promise<void> {
+    const available = () => {
+      const snapshot = this.controller.currentSnapshot;
+      return snapshot?.trusted && snapshot.threads.some(thread => thread.id === id && !thread.modelChat);
+    };
+    if (!id || typeof id !== "string" || isModelChat(id) || !available()) {
+      throw new Error(t("This chat is no longer available."));
+    }
+    const source = [...this.views].find(item => item.editor?.threadId === id && item.draft);
+    const [options, draft] = await Promise.all([
+      this.controller.contextDraft(id),
+      source ? this.readContextDraft(source, id) : "",
+    ]);
+    if (!this.views.has(view)) return;
+    if (!available() || (source && source.editor?.threadId !== id)) {
+      throw new Error(t("This chat is no longer available."));
+    }
+    this.openChat(null, { ...options, initialDraft: options.initialDraft + draft });
   }
 
   private async post(view: View, message: unknown): Promise<void> {
@@ -659,6 +717,12 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
         if (message?.type === "markdownImage" || message?.type === "openMarkdownFile") {
           return this.markdownFile(view, message);
         }
+        if (message?.type === "setAccountGroups" && Array.isArray(message.groups)) {
+          const folders = this.context.workspaceState.get<{ accountGroupId?: string }[]>(SESSION_GROUPS_KEY, []);
+          if (folders.some(f => f.accountGroupId && !message.groups.some((g: { id: string }) => g?.id === f.accountGroupId))) {
+            return this.post(view, { type: "operationResult", requestId: message.requestId, error: groupLabel("bound") });
+          }
+        }
         if (message?.type === "setSessionGroups" && viewId) {
           return this.saveSessionGroups(view, message.groups, message.requestId);
         }
@@ -691,15 +755,14 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
           }
           return;
         }
+        if (message?.type === "contextDraftText") return;
         if (message?.type === "newSessionWithContext") {
-          const id = view.editor?.threadId;
-          if (!id || id !== message.threadId || isModelChat(id)) return;
-          return this.controller.contextDraft(id).then(options => {
-            if (this.views.has(view) && view.editor?.threadId === id) {
-              const draft = typeof message.draft === "string" ? message.draft : "";
-              this.openChat(null, { ...options, initialDraft: options.initialDraft + draft });
-            }
-          }, error => this.post(view, { type: "error", message: String(error) }));
+          const { requestId, threadId } = message;
+          return this.newSessionWithContext(view, threadId).then(
+            () => this.post(view, { type: "operationResult", requestId }),
+            reason => this.post(view, { type: "operationResult", requestId,
+              error: reason instanceof Error ? reason.message : String(reason) }),
+          );
         }
         if (message?.type === "newSession" && message.repoIds !== undefined) {
           const snapshot = this.controller.currentSnapshot;
@@ -782,8 +845,28 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
       if (new Set(names).size !== names.length || new Set(ids).size !== ids.length) {
         throw new Error(t("Duplicate group name or session."));
       }
-      await this.context.workspaceState.update(SESSION_GROUPS_KEY, groups.map(({ name, threadIds }) => ({ name: name.trim(), threadIds })));
+      type Folder = { name: string; threadIds: string[]; accountGroupId?: string; id?: string };
+      const previous = this.context.workspaceState.get<Folder[]>(SESSION_GROUPS_KEY, []);
+      const next: Folder[] = groups.map(({ name, threadIds, id, accountGroupId }) =>
+        ({ id: id || randomUUID(), name: name.trim(), threadIds, ...(accountGroupId && { accountGroupId }) }));
+      if (new Set(next.map(g => g.id)).size !== next.length || next.some(folder => folder.accountGroupId &&
+        !this.controller.currentSnapshot?.limitPolicy?.account_groups?.some(g => g.id === folder.accountGroupId))) {
+        throw new Error(t("Invalid session groups."));
+      }
+      const changes = new Map<string, string>();
+      const threads = this.controller.currentSnapshot?.threads ?? [];
+      const branches = sessionBranches(threads);
+      const bindings = (folders: Folder[]) => new Map(folders.flatMap(folder => folder.threadIds.map(id =>
+        [branches.get(id)?.head.id ?? id, folder.accountGroupId] as const)));
+      const before = bindings(previous), after = bindings(next);
+      for (const thread of threads) {
+        if (!thread.modelChat && thread.handoff_state !== "continued" && before.get(thread.id) !== after.get(thread.id))
+          changes.set(thread.id, after.get(thread.id) ?? "");
+      }
+      if (changes.size) await this.controller.bindChatGroups(changes);
+      await this.context.workspaceState.update(SESSION_GROUPS_KEY, next);
       this.updateSidebar();
+      if (changes.size) await this.controller.refresh();
     } catch (reason) {
       error = reason instanceof Error ? reason.message : String(reason);
     }
@@ -791,7 +874,7 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
   }
 
   private html(webview: vscode.Webview, sidebar: boolean): string {
-    const nonce = getNonce();
+    const nonce = randomUUID();
     const scriptPath = vscode.Uri.joinPath(this.context.extensionUri, "dist", "webview", "assets", "index.js");
     const stylePath = vscode.Uri.joinPath(this.context.extensionUri, "dist", "webview", "assets", "index.css");
     // The bundle filenames are stable, so VS Code's webview cache would keep
@@ -803,8 +886,8 @@ export class WorkbenchWebviewProvider implements vscode.WebviewViewProvider, vsc
     const iconUri = webview.asWebviewUri(iconPath).with({ query: `v=${assetVersion(iconPath)}` });
     const csp = [
       "default-src 'none'",
-      `img-src ${webview.cspSource} data:`,
-      `style-src ${webview.cspSource}`,
+      `img-src ${webview.cspSource} data: https://files.openai.com`,
+      `style-src ${webview.cspSource} 'nonce-${nonce}'`,
       `script-src 'nonce-${nonce}'`,
       `font-src ${webview.cspSource}`,
     ].join("; ");
@@ -835,14 +918,6 @@ function assetVersion(uri: vscode.Uri): string {
   }
 }
 
-function getNonce(): string {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  let out = "";
-  for (let i = 0; i < 32; i++) {
-    out += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return out;
-}
 
 /** See the `when` clauses of the views in package.json. */
 export function setViewHidden(viewId: string, hidden: boolean): Thenable<unknown> {

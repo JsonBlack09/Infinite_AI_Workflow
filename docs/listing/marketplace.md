@@ -2,6 +2,8 @@
 
 **Accounts switch automatically. Your task keeps going.**
 
+**[Project website](https://jsonblack09.github.io/Infinite_AI_Workflow/)** · **[Read the Docs](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/)** · [GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow) · [Project guide](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/docs/README.md)
+
 Each time an account reaches its usage limit, Infinite AI Workflow
 automatically switches to the next available account. Your task continues
 in the same tab without you having to restart it or repeat your instructions.
@@ -15,14 +17,14 @@ before use. Donations do not buy a license.
 
 <img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/banner.png" width="860" alt="Free to use. Powered by your support. Every donation helps. Every bug report matters.">
 
-If Infinite AI Workflow saves you time, consider donating via Tribute.
+If Infinite AI Workflow saves you time, consider [donating via Tribute][donate].
 Found a bug? Tell us how to reproduce it.
 
 [<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/donate.png" width="90" alt="Donate via Tribute">][donate]
 [<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/report-bug.png" width="120" alt="Report a bug">][bug]
 [<img src="https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/support/suggest-feature.png" width="150" alt="Suggest a feature">][feature]
 
-By **JsonBlack Oleg Y.** · [GitHub repository](https://github.com/JsonBlack09/Infinite_AI_Workflow)
+By **JsonBlack Oleg Y.**
 · [License](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE)
 · [Known issues](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues)
 
@@ -61,13 +63,14 @@ Check the endpoint before entering a key. Provider charges may apply.
 
 ## Continue a task after a usage limit
 
-Connect at least two accounts in **Settings → Connections**
-and enable **Auto-switch accounts** in the chat’s agent menu. Each time an
-account hits a limit, the extension automatically moves the task to the next
-available account. Rotation skips API profiles that cannot use the tools the task has already used.
+Connect at least two eligible accounts from one or more providers in
+**Settings → Connections**. Create a group in **Settings → Groups**, add the
+accounts and choose a strategy under **Rotation**. Save it and click its name
+in chat. Rotation skips API profiles that lack tools the task has used.
 
-The next agent works on the same files in the same tab and gets a locally
-generated progress summary. If work never started, the full request is retried.
+When a limit interrupts work, the next agent can receive a summary, recent
+messages and task progress. This may share context with another provider.
+Preparing a summary can consume tokens. If work never started, the full request is retried.
 Earlier parts stay in the sidebar under the current chat.
 Use **Open current chat** to return from an earlier part.
 
@@ -85,16 +88,37 @@ Rotation continues as long as another account is available. Infinite AI
 Workflow tracks each account separately and skips accounts at their limit.
 
 - **In order** starts at the top of the list and wraps around on later switches.
-- **Balance limits** (default for new chats) picks the available account with
+- **Most weekly quota left** (default for new chats) picks the available account with
   the highest percentage of weekly quota left. Ties follow your account order.
 - **Wait for a reset.** Enable automatic resume to wait for the earliest
   known reset and continue when access returns.
   If the reset time is unknown, the extension retries every 10 minutes.
 
-Choose a strategy for each chat under **Auto-switch accounts** in the agent menu.
-Choose **Auto** to apply that strategy from the first message, or pick a
+Choose **Auto** to apply the strategy from the first message, or pick a
 specific starting account. Follow-up messages keep the current account.
-You can use multiple accounts from one provider or combine accounts from different providers.
+
+### Account groups
+
+The selected group uses its own eligible accounts first. It prefers a free
+account, then the least busy one. The strategy breaks ties.
+For example, set **Most weekly quota left** and **Use any available account**
+in two groups with 6 and 10 accounts. When all six reach their limits, the
+same task can continue on an eligible account from the other group.
+This works both ways. Ungrouped accounts can also qualify.
+
+With **Advanced settings** off, groups allow sharing and parallel tasks.
+**Wait for reset** keeps a group's own tasks there. To stop other groups
+from using its members, turn on advanced settings and disable sharing.
+To queue work on a busy account, allow multiple tasks and clear **Allow
+tasks to run in parallel**. A task summary may reach another provider.
+
+Press **↑** and **↓** in the message box to recall a prompt from that chat.
+Move forward past the newest one to restore your draft. Edit before sending.
+Minimize a question or approval to read the conversation while the task stays
+paused. Closing the request or pressing **Esc** stops the task. To show token
+counts in the chat list, open **Settings → General**.
+
+[Set up account sharing](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/sharing.html) · [Reuse a prompt](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/history.html)
 
 ![Active account, remaining five-hour and weekly quotas, and rotation forecast](https://github.com/JsonBlack09/Infinite_AI_Workflow/raw/HEAD/media/marketplace-account-quota.png)
 
@@ -109,7 +133,7 @@ sign-in, usage state, and place in the rotation.*
 ### Continue after the last reply
 
 If the last reply used up the quota, send your next request in the same chat.
-With **Auto-switch accounts** enabled, the next available account takes over.
+With automatic rotation enabled, the next available account takes over.
 If all eligible accounts are at their limits, **Waiting for quota** shows the
 pending request. Choose **New chat with context** to review and edit a summary
 and your draft in a separate tab before sending.

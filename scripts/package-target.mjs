@@ -30,9 +30,7 @@ try {
     "--out",
     vsix,
     "--readme-path",
-    // VS Code cannot show package-relative images on the extension details page.
-    // Local builds have no published screenshots to link to.
-    args.includes("--local") ? "docs/listing/local.md" : "docs/listing/marketplace.md",
+    "docs/listing/marketplace.md",
     "--ignoreFile",
     ignoreFile,
   ]);

@@ -428,6 +428,9 @@ impl AppCore {
     pub async fn delete_provider_account(&self, id: &str) -> Result<(), CoreError> {
         validate_id(id)?;
         let mut policy = self.get_limit_policy().await?;
+        for group in &mut policy.account_groups {
+            group.accounts.retain(|member| member != id);
+        }
         let removed = policy.accounts.iter().find(|a| a.id == id).cloned();
         // On a vault error leave the profile visible so removal can be retried.
         if removed
@@ -932,13 +935,10 @@ async fn probe_cli_account_with_timeout(
 
 fn login_status_authenticated(agent: AgentKind, stdout: &[u8], stderr: &[u8]) -> bool {
     if agent == AgentKind::Codex {
-        let text = format!(
-            "{}\n{}",
-            String::from_utf8_lossy(stdout),
-            String::from_utf8_lossy(stderr)
+        am_agents::codex::login_status_authenticated(
+            &String::from_utf8_lossy(stdout),
+            &String::from_utf8_lossy(stderr),
         )
-        .to_lowercase();
-        text.contains("logged in") && !text.contains("not logged in")
     } else {
         serde_json::from_slice::<serde_json::Value>(stdout)
             .ok()

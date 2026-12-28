@@ -1,0 +1,21 @@
+{% extends "!layout.html" %}
+{% block extrahead %}
+  {{ super() }}
+  <script defer src="{{ pathto('_static/guide-' + language + '.js', 1) }}"></script>
+{% endblock %}
+{% block menu %}
+  <div id="guide-results" hidden aria-live="polite" data-empty="{{ labels['No results']|e }}"></div>
+  <div id="guide-menu" dir="{{ 'rtl' if rtl else 'ltr' }}">
+    {% for section, items in groups.items() %}
+      <p class="caption" role="heading"><span class="caption-text">{{ labels[section]|e }}</span></p>
+      <ul {% if chapter in items %}class="current"{% endif %}>
+        {% for item in items %}
+          <li class="toctree-l1{% if item == chapter %} current{% endif %}">
+            <a class="reference internal{% if item == chapter %} current{% endif %}" href="{{ pathto(chapter_path(language, item)) or '#' }}"{% if item == chapter %} aria-current="page"{% endif %}>{{ headings[item]|e }}</a>
+            {% if item == chapter and display_toc %}<div class="chapter-toc">{{ toc }}</div>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endfor %}
+  </div>
+{% endblock %}

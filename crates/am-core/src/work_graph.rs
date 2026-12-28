@@ -167,6 +167,7 @@ impl AppCore {
                         objective: input.description.clone(),
                         repo_ids: repo_ids.clone(),
                         preferred_agent: input.primary_agent,
+                        account_route: None,
                         pinned_account_id: None,
                         rotate_accounts: None,
                         rotation_strategy: Default::default(),

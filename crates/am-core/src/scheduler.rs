@@ -709,6 +709,18 @@ impl AppCore {
             if self.sessions.is_active(&thread.id).await {
                 continue;
             }
+            if matches!(
+                thread.handoff_state.as_str(),
+                "waiting_for_slot" | "waiting_for_pool" | "waiting_for_account_queue"
+            ) {
+                let agent = thread
+                    .active_agent
+                    .or(thread.preferred_agent)
+                    .unwrap_or(AgentKind::Codex);
+                self.try_thread_scheduler_start(thread, agent, "scheduler.account_slot")
+                    .await;
+                continue;
+            }
             if thread.rotate_accounts == Some(true) {
                 let _guard = self.sessions.lock_start(&thread.id).await;
                 let Some(latest) = self.get_agent_thread(&thread.id).await? else {
@@ -727,11 +739,19 @@ impl AppCore {
                     .pinned_account_id
                     .as_deref()
                     .or(latest.provider_account_id.as_deref());
-                if self
+                if let Some((next, child)) = self
                     .continue_on_next_account(&latest, current, current_id, "reset")
                     .await?
-                    .is_some()
                 {
+                    // Start this continuation in queue order. Waiting for the next
+                    // tick lets a later same-account request jump ahead.
+                    drop(_guard);
+                    self.try_thread_scheduler_start(
+                        child,
+                        next.agent,
+                        "scheduler.thread_queued_continue",
+                    )
+                    .await;
                     continue;
                 }
                 if latest.handoff_state == "retrying_after_error"
@@ -1170,6 +1190,7 @@ mod tests {
             switch_back: true,
             handoff_state: "waiting_for_reset".into(),
             provider_account_id: None,
+            account_route: None,
             pinned_account_id: None,
             rotate_accounts: None,
             rotation_strategy: Default::default(),

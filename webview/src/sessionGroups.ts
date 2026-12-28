@@ -18,7 +18,7 @@ export function sessionMembership(history: AgentThread[], groups: SessionGroup[]
     return groups.map(group => {
       const threadIds = group.threadIds.filter(id => rootOf(id) !== root);
       if (group.name === name) threadIds.push(...parts);
-      return { name: group.name, threadIds };
+      return { ...group, threadIds };
     });
   };
   return { groupOf, assign };

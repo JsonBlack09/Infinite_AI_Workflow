@@ -79,7 +79,10 @@ test("license covers starting and resuming tasks but leaves stop, decline and ex
   const { needsLicense } = await bundle("src/node/usageLicense.ts", stub);
   for (const type of ["submit", "sendModelChat", "answerQuestions", "agentAnswer", "applyThreadChanges",
     "launchCloudHandoff", "retryCollaborationAssignment"]) assert.equal(needsLicense({ type }), true, type);
-  for (const type of ["stopThread", "exportChat", "selectThread", "ready"]) assert.equal(needsLicense({ type }), false, type);
+  for (const type of ["stopThread", "dismissQuestions", "exportChat", "selectThread", "ready"]) assert.equal(needsLicense({ type }), false, type);
+  assert.equal(needsLicense({type:"agentAnswer",promptId:"cancel"}), false);
+  assert.equal(needsLicense({type:"agentAnswer",promptId:"send",answers:{}}), true);
+  assert.equal(needsLicense({type:"resolveApproval",decision:"abort"}), false);
   for (const enabled of [false, true]) {
     assert.equal(needsLicense({ type: "setAutopilot", config: { enabled } }), enabled);
     assert.equal(needsLicense({ type: "setAutopilot", resume: enabled }), enabled);

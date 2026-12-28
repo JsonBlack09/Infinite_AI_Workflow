@@ -1089,6 +1089,7 @@ impl AppCore {
         policy: am_proto::LimitPolicy,
     ) -> Result<am_proto::LimitPolicy, CoreError> {
         let policy = normalize_limit_policy(policy);
+        crate::account_groups::validate(&policy)?;
         let raw = serde_json::to_string(&policy).unwrap_or_default();
         am_db::repos::settings::set(&self.db.pool, LIMIT_POLICY_KEY, &raw).await?;
         self.activity(
@@ -2813,6 +2814,29 @@ fn map_event(session_id: &str, task_id: &str, ev: &NormalizedEvent) -> SessionEv
             Some(compact_event_detail(summary)),
             json!({ "ok": ok, "summary": capped_event_detail(summary), "call_id": call_id }),
         ),
+        NormalizedEvent::McpWidget { data } => ("app", "mcp_widget", None, data.clone()),
+        NormalizedEvent::ProviderActivity { activity, detail } => (
+            "app",
+            "provider_activity",
+            Some(activity.clone()),
+            json!({"detail":detail}),
+        ),
+        NormalizedEvent::PluginSuggestions {
+            call_id,
+            suggestions,
+        } => {
+            let summary = suggestions
+                .iter()
+                .map(|app| app.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
+            (
+                "tool",
+                "tool_result",
+                Some(summary.clone()),
+                json!({"ok":true, "summary":summary, "call_id":call_id, "plugin_suggestions":suggestions}),
+            )
+        }
         NormalizedEvent::FileChanged { path, change } => (
             "app",
             "file_changed",
@@ -2823,6 +2847,10 @@ fn map_event(session_id: &str, task_id: &str, ev: &NormalizedEvent) -> SessionEv
             )),
             json!({ "change": change }),
         ),
+        NormalizedEvent::AnswerFinished => ("system", "answer_finished", None, json!({})),
+        NormalizedEvent::ContextWindow { tokens } => {
+            ("system", "context_window", None, json!({"tokens":tokens}))
+        }
         NormalizedEvent::TokenUsage { input, output } => (
             "system",
             "token_usage",

@@ -49,9 +49,12 @@
 |---|---|
 | Продукт, аудитория, лицензия и поддержка | [PRODUCT.md](PRODUCT.md), [карта продукта](docs/product/README.md), [LICENSE](LICENSE) |
 | Инструкции, настройки, выбор подключения | [Документация](docs/README.md), [русская версия](docs/ru/README.md), [справочник](docs/REFERENCE.md) |
+| Руководство для Read the Docs | [Русский](docs/manual/index.md), [English](docs/manual/en/index.md), [сборка из GitHub и проверка](docs/development/readthedocs.md) |
 | Запуск расширения VS Code и команды | [Манифест](package.json), [точка входа](src/extension.ts), [контроллер](src/node/workbenchController.ts) |
 | Чат, меню моделей, дерево сессий | [Интерфейс](webview/src/App.tsx), [модели](webview/src/modelControls.tsx), [сессии](webview/src/sessions.tsx) |
 | Ротация аккаунтов и квоты | [Выбор аккаунта](crates/am-core/src/chat_rotation.rs), [продолжение задачи](crates/am-core/src/fallback.rs), [прогноз](crates/am-core/src/usage_forecast.rs), [интерфейс](webview/src/accounts.tsx) |
+| Группы и очередь аккаунтов | [Правила выбора](crates/am-core/src/account_groups.rs), [редактор](webview/src/AccountGroupEditor.tsx), [совместимость настроек](src/accountGroups.ts), [сценарии](docs/ru/usage.md#группы-аккаунтов-в-локальной-сборке-vs-code) |
+| Вопросы в чате | [Форма](webview/src/UserQuestionCard.tsx), [инструкция](docs/ru/usage.md#вопросы-агента), [проверки](docs/development/verification.md#вопросы-в-чате) |
 | Служба, протокол и хранение | [Служба](crates/am-daemon/), [протокол](crates/am-proto/), [хранилище](crates/am-db/), [клиент](src/node/daemonClient.ts) |
 | JetBrains и сайт | [Руководство JetBrains](jetbrains/README.md), [сайт](landing/README.md) |
 | Сборка, проверки, публикация | [Разработка](docs/development/README.md), [скрипты](scripts/README.md), [выпуск](docs/development/publishing.md) |

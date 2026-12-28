@@ -97,7 +97,6 @@ export function ChatStatisticsDialog({snapshot, id, status, onClose}: {
   snapshot: WorkbenchSnapshot; id: string; status(thread: AgentThread): string; onClose(): void;
 }) {
   const [selected, select] = useState<string | null>(id);
-  const [saving, setSaving] = useState(false);
   const branch = useMemo(() => sessionBranches(snapshot.threads).get(id), [snapshot.threads, id]);
   const chats = useMemo(() => branch ? [branch.head, ...branch.earlier] : [], [branch]);
   const { rows, failed, retry } = useChatStatistics(chats, false);
@@ -135,12 +134,6 @@ export function ChatStatisticsDialog({snapshot, id, status, onClose}: {
     return previous && accountId(previous) && accountId(chat) && accountId(previous) !== accountId(chat);
   }).length;
   const max = Math.max(1, ...entries.map(row => tokenCount(row) ?? 0));
-  const toggle = async () => {
-    setSaving(true);
-    try { await request({type: "setShowChatTokens", enabled: !snapshot.showChatTokens}); }
-    catch { /* The host reports the failed settings update. */ }
-    finally { setSaving(false); }
-  };
   return <div className="sheet-backdrop stat-backdrop" onClick={onClose}>
     <section className="sheet stat-sheet" role="dialog" aria-modal="true" aria-label={t("Chat statistics")} onClick={e => e.stopPropagation()}>
       <header><Icon name="statistics" /><strong>{t("Chat statistics")}</strong>
@@ -187,8 +180,6 @@ export function ChatStatisticsDialog({snapshot, id, status, onClose}: {
           </>}
         </>}
       </div>
-      <footer><button role="switch" aria-checked={!!snapshot.showChatTokens} disabled={saving} onClick={() => void toggle()}>
-        {t("Show tokens in the chat list")}<span /></button></footer>
     </section>
   </div>;
 }

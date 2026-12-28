@@ -130,6 +130,10 @@ impl AgentAdapter for ClaudeAdapter {
         })
     }
 
+    async fn compact_dialogue(&self, spec: &SessionSpec, text: &str) -> Option<crate::Compaction> {
+        crate::memory::cli(BIN, spec, text, policy_env(spec)).await
+    }
+
     async fn start(&self, spec: SessionSpec) -> Result<SessionHandle, AgentError> {
         self.launch(spec, None).await
     }
@@ -239,7 +243,7 @@ fn budgeted_host_run(spec: &SessionSpec) -> bool {
 }
 
 fn stream_input(spec: &SessionSpec) -> bool {
-    (spec.prompt.contains("<octoai-attachments>")
+    ((spec.prompt.contains("<octoai-attachments>") || spec.prompt.len() > 12_000)
         && matches!(spec.runtime, crate::SessionRuntime::Host { .. }))
         || budgeted_host_run(spec)
         || (spec.approver.is_some() && matches!(spec.runtime, crate::SessionRuntime::Host { .. }))
@@ -262,6 +266,7 @@ fn handle_control_request(
     input_tx: mpsc::Sender<String>,
     worktree: std::path::PathBuf,
     questions: &mut QuestionTasks,
+    question_ids: &mut HashSet<String>,
     events: &mpsc::Sender<NormalizedEvent>,
 ) {
     let Some(request_id) = value
@@ -273,6 +278,14 @@ fn handle_control_request(
     };
     let request = value.get("request").cloned().unwrap_or(Value::Null);
     if request["subtype"] == "can_use_tool" && request["tool_name"] == "AskUserQuestion" {
+        if approver
+            .as_ref()
+            .is_some_and(ApprovalResponder::supports_questions)
+        {
+            if let Some(id) = request["tool_use_id"].as_str().filter(|id| !id.is_empty()) {
+                question_ids.insert(id.to_owned());
+            }
+        }
         let events = events.clone();
         questions.start(request_id.clone(), async move {
             let input = &request["input"];
@@ -534,6 +547,8 @@ async fn drive(
     let mut saw_structured_output = false;
     let mut seen_usage_message_ids = HashSet::new();
     let mut questions = QuestionTasks::default();
+    let mut input = crate::questions::InputClock::new(approver.as_ref());
+    let mut question_ids = HashSet::new();
     let mut usage_totals = MessageUsageTotals::default();
     let hard_timeout = tokio::time::sleep(limits.run_timeout);
     let idle_timeout = tokio::time::sleep(limits.idle_timeout);
@@ -549,7 +564,7 @@ async fn drive(
                     let trimmed = line.trim();
                     if trimmed.is_empty() { continue; }
                     match serde_json::from_str::<Value>(trimmed) {
-                        Ok(value) => {
+                        Ok(mut value) => {
                             saw_structured_output = true;
                             if value["type"] == "system" && value["subtype"] == "init" &&
                                 expected_resume.as_ref().is_some_and(|(id, mode)| !confirms_resume(&value, id, *mode)) {
@@ -559,7 +574,7 @@ async fn drive(
                             idle_timeout.as_mut().reset(tokio::time::Instant::now() + limits.idle_timeout);
                             if value.get("type").and_then(Value::as_str) == Some("control_request") {
                                 if let Some(sender) = input_tx.as_ref() {
-                                    handle_control_request(value, approver.clone(), sender.clone(), worktree.clone(), &mut questions, &tx);
+                                    handle_control_request(value, approver.clone(), sender.clone(), worktree.clone(), &mut questions, &mut question_ids, &tx);
                                 }
                                 continue;
                             }
@@ -570,6 +585,7 @@ async fn drive(
                                 continue;
                             }
                             if value.get("type").and_then(|t| t.as_str()) == Some("result") {
+                                remove_question_denials(&mut value, &question_ids);
                                 saw_result = true;
                                 // Print-mode stream input is bidirectional. Once Claude has
                                 // emitted its terminal result, close our side of the pipe so
@@ -578,6 +594,12 @@ async fn drive(
                             }
                             let message_id = usage_message_id(&value);
                             let is_result = value.get("type").and_then(Value::as_str) == Some("result");
+                            if is_result {
+                                if let Some(tokens) = value["modelUsage"].as_object()
+                                    .and_then(|models| models.values().filter_map(|m| m["contextWindow"].as_u64()).min()) {
+                                    let _ = tx.send(NormalizedEvent::ContextWindow { tokens }).await;
+                                }
+                            }
                             for event in parse_line(&value) {
                                 let event = match event {
                                     // The live control channel owns this card and emits a
@@ -624,11 +646,18 @@ async fn drive(
                 }
             }
             _ = &mut cancel_rx => { cancelled = true; break; }
-            _ = &mut hard_timeout => {
+            elapsed = input.changed() => {
+                if let Some(elapsed) = elapsed {
+                    let deadline = hard_timeout.deadline() + elapsed;
+                    hard_timeout.as_mut().reset(deadline);
+                    idle_timeout.as_mut().reset(tokio::time::Instant::now() + limits.idle_timeout);
+                }
+            }
+            _ = &mut hard_timeout, if input.running() => {
                 timeout_message = Some(limits.run_message());
                 break;
             }
-            _ = &mut idle_timeout => {
+            _ = &mut idle_timeout, if input.running() => {
                 timeout_message = Some(limits.idle_message(AgentKind::ClaudeCode));
                 break;
             }
@@ -925,6 +954,22 @@ fn usage_message_id(value: &Value) -> Option<String> {
         .map(str::to_string)
 }
 
+// Claude Code reports closing a question as a denied tool call. It does not
+// require a permission change. Keep denials for tools outside our form handler.
+fn remove_question_denials(result: &mut Value, question_ids: &HashSet<String>) {
+    if let Some(denials) = result
+        .get_mut("permission_denials")
+        .and_then(Value::as_array_mut)
+    {
+        denials.retain(|entry| {
+            entry["tool_name"] != "AskUserQuestion"
+                || !entry["tool_use_id"]
+                    .as_str()
+                    .is_some_and(|id| question_ids.contains(id))
+        });
+    }
+}
+
 /// Summarize a `result.permission_denials` array into a human detail string, or
 /// `None` when there were no denials. Each entry names the blocked `tool_name`.
 fn permission_denials_detail(value: Option<&Value>) -> Option<String> {
@@ -1035,6 +1080,7 @@ mod tests {
             tx,
             ".".into(),
             &mut tasks,
+            &mut HashSet::new(),
             &events,
         );
         let reply: Value = serde_json::from_str(&rx.recv().await.unwrap()).unwrap();
@@ -1050,6 +1096,43 @@ mod tests {
     }
 
     use serde_json::json;
+
+    #[tokio::test]
+    async fn closing_a_question_does_not_request_more_permissions() {
+        let responder = ApprovalResponder::new(|_| panic!("not an approval"))
+            .with_questions(|_| async { None });
+        let (tx, mut rx) = mpsc::channel(1);
+        let (events, _rx) = mpsc::channel(1);
+        let mut tasks = QuestionTasks::default();
+        let mut ids = HashSet::new();
+        handle_control_request(
+            json!({"request_id":"r2","request":{
+                "subtype":"can_use_tool","tool_name":"AskUserQuestion","tool_use_id":"ask",
+                "input":{"questions":[{"question":"Which?"}]}
+            }}),
+            Some(responder),
+            tx,
+            ".".into(),
+            &mut tasks,
+            &mut ids,
+            &events,
+        );
+        let reply: Value = serde_json::from_str(&rx.recv().await.unwrap()).unwrap();
+        assert_eq!(reply["response"]["response"]["behavior"], "deny");
+        let closed = json!({"tool_name":"AskUserQuestion","tool_use_id":"ask"});
+        let mut result = json!({"type":"result","permission_denials":[closed]});
+        remove_question_denials(&mut result, &ids);
+        assert!(parse_line(&result).is_empty());
+
+        result["permission_denials"] = json!([
+            closed, {"tool_name":"Read","tool_use_id":"read"},
+            {"tool_name":"AskUserQuestion","tool_use_id":"unhandled"}
+        ]);
+        remove_question_denials(&mut result, &ids);
+        assert!(matches!(parse_line(&result).as_slice(),
+            [NormalizedEvent::AwaitingApproval { detail }]
+                if detail.contains("2 actions blocked") && detail.contains("Read, AskUserQuestion")));
+    }
 
     #[test]
     fn builds_args_with_model_and_effort() {
