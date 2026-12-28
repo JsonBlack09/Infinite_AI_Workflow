@@ -1,0 +1,8 @@
+{% if pagename.startswith("en/") %}
+<form class="sidebar-search-container" method="get" action="{{ pathto('search') }}" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+</form>
+<div id="searchbox"></div>
+{% else %}
+  {% include "!sidebar/search.html" %}
+{% endif %}
