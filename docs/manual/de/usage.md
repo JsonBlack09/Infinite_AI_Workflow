@@ -12,9 +12,9 @@ Rotation kann Anbieter überschreiten. Die Prognose verwendet Messungen des aktu
 
 ## Festlegen eines Vorgangsbudgets
 
-Öffne die Budgetanzeige neben dem Komponisten. Das Ziel umfasst die Aufgabe und die Folgemaßnahmen. Überprüfungen finden an Antwortgrenzen statt, so dass eine Antwort über dem Ziel enden kann. Verwenden Sie Anbietersteuerungen, um die tatsächlichen Gebühren zu begrenzen.
+Öffne die Budgetanzeige neben dem Eingabefeld. Das Ziel umfasst die Aufgabe und die Folgemaßnahmen. Überprüfungen finden an Antwortgrenzen statt, so dass eine Antwort über dem Ziel enden kann. Verwenden Sie Anbietersteuerungen, um die tatsächlichen Gebühren zu begrenzen.
 
-| Mode | Wann man es benutzt |
+| Modus | Wann man es benutzt |
 | --- | --- |
 | **Keine Grenze** | Stoppen Sie manuell. Provider-Limits bleiben bestehen |
 | Token | Verfolgen Sie mehrere Turns und Kontowechsel. Modell API erfordert gemeldete Eingangs- und Ausgangs-Tokenzählungen |

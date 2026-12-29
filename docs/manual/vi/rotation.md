@@ -5,8 +5,8 @@ Khi một tài khoản đạt đến giới hạn của nó, phần mở rộng 
 ## Bật chuyển đổi tự động
 
 1. Mở **Cài đặt → Kết nối**. Đăng nhập vào ít nhất hai tài khoản có thể. Đối với các hồ sơ API cho phép **Tự động luân phiên** và cấp các công cụ cần thiết cho nhiệm vụ.
-2. Mở **Cài đặt → Nhóm** và [thêm tài khoản vào nhóm](groups.md). Dưới **Xoay**, chọn một chiến lược và quyết định điều gì sẽ xảy ra ở giới hạn. Cứu nhóm đi.
-3. Trong trình chọn tài khoản, nhấn vào tên nhóm để dùng thành viên của nó trước. Dùng biểu tượng bên cạnh tên để thay đổi chiến lược. **Tắt** tắt chuyển đổi.
+2. Mở **Settings → Groups** và [thêm tài khoản vào nhóm](groups.md). Dưới **Rotation**, chọn một chiến lược và quyết định điều gì sẽ xảy ra ở giới hạn. Cứu nhóm đi.
+3. Trong trình chọn tài khoản, nhấn vào tên nhóm để dùng thành viên của nó trước. Dùng biểu tượng bên cạnh tên để thay đổi chiến lược. **Off** tắt chuyển đổi.
 4. Kiểm tra [ngân sách](usage.md). Một mục tiêu token cho phép chuyển đổi. Một tỷ lệ phần trăm ngân sách hàng tuần ghim nhiệm vụ vào một tài khoản.
 
 ## So sánh chiến lược
@@ -15,8 +15,8 @@ Tài khoản đầu tiên đã đến giới hạn. Người thứ hai có 40% h
 
 | Chiến lược | Tài khoản tiếp theo |
 | --- | --- |
-| **Theo thứ tự danh sách** | Tài khoản thứ hai. Lập vòng chọn ở cuối danh sách |
-| **Thứ tự tuần còn lại nhiều nhất** | Tài khoản thứ ba. Đây là mặc định cho các cuộc nói chuyện mới. Đặt theo thứ tự danh sách |
+| **In order** | Tài khoản thứ hai. Lập vòng chọn ở cuối danh sách |
+| **Most weekly quota left** | Tài khoản thứ ba. Đây là mặc định cho các cuộc nói chuyện mới. Đặt theo thứ tự danh sách |
 
 Các tài khoản không có đọc hàng tuần xếp sau những người đo lường. Nếu không có đọc, thì theo thứ tự danh sách. Tiếp theo và thay đổi chiến lược giữ tài khoản hiện tại. Chọn **Tự động** một lần nữa để chọn lại. Với việc chuyển đổi bị tắt, **Tự động** bắt đầu với tài khoản sẵn có đầu tiên và ở lại đó.
 

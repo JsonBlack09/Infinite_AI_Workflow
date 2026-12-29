@@ -4,7 +4,7 @@ Una domanda chiarisce le tue istruzioni. Un'approvazione concede l'accesso a un'
 
 ## Rispondi a una domanda
 
-Nelle chat locali Codex e Claude Code il modulo appare sopra il compositore. Una domanda aperta aggiunge **?** accanto alla chat e la mantiene in **Chat attive**. Rispondi a domande di testo ordinarie in chat.
+Nelle chat locali Codex e Claude Code il modulo appare sopra il campo del messaggio. Una domanda aperta aggiunge **?** accanto alla chat e la mantiene in **Chat attive**. Rispondi a domande di testo ordinarie in chat.
 
 ## Spostarsi tra le domande
 

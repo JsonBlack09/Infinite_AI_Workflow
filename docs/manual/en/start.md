@@ -11,11 +11,11 @@
 
 In an IDE version 2026.1 or later, open **Settings → Plugins → Marketplace**, find [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow) and choose **Install**. For manual installation from 2024.3, download the JetBrains plugin ZIP for your platform. Select the intact archive in **Settings → Plugins → ⚙ → Install Plugin from Disk…**.
 
-Restart if prompted. Open a trusted local project and choose **View → Tool Windows → Infinite AI Workflow → New session**. Use the tool window actions for settings and license management.
+Restart if prompted. Open a trusted local project and choose **View → Tool Windows → Infinite AI Workflow → New chat**. Use the tool window actions for settings and license management.
 
 ## Before you send
 
-Confirm your use. In VS Code run **Infinite AI Workflow: License**. The choice is stored locally. Individuals can use the project for free, including commercial client work. Organizations need a paid license for work on their behalf. See the [project terms](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE) or [request a license](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml).
+Confirm your use. In VS Code run **Infinite AI Workflow: License** (`octoaiInfinite.license`). The choice is stored locally. Individuals can use the project for free, including commercial client work. Organizations need a paid license for work on their behalf. See the [project terms](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE) or [request a license](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml).
 
 1. Open **☰ → Open Settings → Connections → Add connection** and [choose a model or agent](connections.md).
 2. Choose **New chat** or **Save and start chat**. For your first agent run select **Read only** and check the folder.

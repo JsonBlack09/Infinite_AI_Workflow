@@ -13,9 +13,9 @@
 
 | 형식 | 기본 | 결과 경로 |
 | --- | --- | --- |
-| OpenAI 채팅 완료 | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI 응답 | `https://example.com/v1` | `/v1/responses` |
-| 메시지 읽기 | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## 필요한 액세스만 부여
 

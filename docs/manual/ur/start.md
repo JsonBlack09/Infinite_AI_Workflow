@@ -4,18 +4,18 @@
 
 1. VS Code 1.99 يا بعد ميں ، کھوليں **توسیع** اور **Darklight** سے [Infinite AI Workflow](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite) تلاش کريں `Darklight.octoai-infinite` کے ليے تلاش کريں اور **انسٹال کریں** کو منتخب کريں
 2. دستی انسٹالیشن کے لیے، **VSIX** کو [رليز](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) سے Windows ، Linux یا macOS کے لیے ڈاؤنلوڈ کریں اور مطابقت رکھنے والا x64 یا ARM64 فن تعمیر. **توسیع → … → VSIX سے انسٹال کریں...** منتخب کريں اور فائل منتخب کريں
-3. ایک معتبر فولڈر کھولیں جسے آپ جانتے ہیں. فعاليت بار ميں آکٹوپس آئکن منتخب کريں يا کمانڈ پاليٹ ميں **Infinite AI Workflow: بات چیت کھولیں** چلا ئيں
-4. انٹرفیس انگریزی میں شروع ہوتا ہے۔ گيلوب کو کامپوزر کے پاس يا **☰ → ترتیبات کھولیں → عمومی → انٹرفیس کی زبان** استعمال کريں ايڈيٽر کو ملنے کے ليے **VS Code کی زبان استعمال کریں** منتخب کريں کمانڈ پالٹ ہمیشہ ایڈیٹر زبان کے مطابق ہوتا ہے
+3. ایک معتبر فولڈر کھولیں جسے آپ جانتے ہیں. فعاليت بار ميں آکٹوپس آئکن منتخب کريں يا کمانڈ پاليٹ ميں **Infinite AI Workflow: چیٹ کھولیں** چلا ئيں
+4. انٹرفیس انگریزی میں شروع ہوتا ہے۔ گيلوب کو پیغام کا خانہ کے پاس يا **☰ → Open Settings → General → Interface language** استعمال کريں ايڈيٽر کو ملنے کے ليے **Follow VS Code** منتخب کريں کمانڈ پالٹ ہمیشہ ایڈیٹر زبان کے مطابق ہوتا ہے
 
 ## JetBrains
 
-ایک IDE ورژن 2026.1 یا بعد میں، کھولو **ترتیبات → پلگ ان → بازار**، تلاش کرو [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow) اور منتخب کرو **انسٹال کریں**. 2024.3 سے دستی انسٹالیشن کے لیے، اپنے پلیٹ فارم کے لیے JetBrains پلگ ان ZIP ڈائون لوڈ کریں. محفوظہ **ترتیبات → پلگ ان → ⚙ → ڈسک سے پلگ ان انسٹال کریں...** میں منتخب کریں
+ایک IDE ورژن 2026.1 یا بعد میں، کھولو **Settings → Plugins → Marketplace**، تلاش کرو [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow) اور منتخب کرو **Install**. 2024.3 سے دستی انسٹالیشن کے لیے، اپنے پلیٹ فارم کے لیے JetBrains پلگ ان ZIP ڈائون لوڈ کریں. محفوظہ **Settings → Plugins → ⚙ → Install Plugin from Disk…** میں منتخب کریں
 
-اگر پوچھا جائے تو دوبارہ شروع کریں. ایک معتبر مقامی پروجیکٹ کھولیں اور **نگا ه → ٹول Windows → Infinite AI Workflow → نئی چیٹ** منتخب کریں. ترتیبات اور لائسنس انتظام کے لیے ٹول وینڈو عمل استعمال کریں.
+اگر پوچھا جائے تو دوبارہ شروع کریں. ایک معتبر مقامی پروجیکٹ کھولیں اور **View → Tool Windows → Infinite AI Workflow → New chat** منتخب کریں. ترتیبات اور لائسنس انتظام کے لیے ٹول وینڈو عمل استعمال کریں.
 
 ## آپ کو بھیجنے سے پہلے
 
-آپ کے استعمال کی تصدیق. VS Code میں چلو **Infinite AI Workflowلائسنس:** انتخاب مقامی طور پر محفوظ ہے. افراد اس پروجیکٹ کو مفت استعمال کرسکتے ہیں، جس میں تجارتی کلائنٹ کام بھی شامل ہے۔ تنظیموں کو ان کی طرف سے کام کرنے کے لئے ایک ادا کردہ لائسنس کی ضرورت ہے۔ [پروجيکٹ](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE) يا [لائسنس کی درخواست کریں](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml) کو دیکھيں
+آپ کے استعمال کی تصدیق. VS Code میں چلو **Infinite AI Workflow: License** (`octoaiInfinite.license`) انتخاب مقامی طور پر محفوظ ہے. افراد اس پروجیکٹ کو مفت استعمال کرسکتے ہیں، جس میں تجارتی کلائنٹ کام بھی شامل ہے۔ تنظیموں کو ان کی طرف سے کام کرنے کے لئے ایک ادا کردہ لائسنس کی ضرورت ہے۔ [پروجيکٹ](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE) يا [لائسنس کی درخواست کریں](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml) کو دیکھيں
 
 1. **☰ → ترتیبات کھولیں → کنکشن → کنکشن شامل کریں** اور [ماڈل يا ايجنٹ منتخب کريں](connections.md) کھوليں
 2. **نئی چیٹ** يا **محفوظ کریں اور بات چیت شروع کریں** منتخب کريں آپ کے پہلی ایجنٹ چلنے کے لیے **صرف پڑھنے کے لیے** منتخب کریں اور فولڈر چکیں.

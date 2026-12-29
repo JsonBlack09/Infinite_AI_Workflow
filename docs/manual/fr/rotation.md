@@ -5,8 +5,8 @@ Lorsqu'un compte atteint sa limite, l'extension choisit automatiquement le proch
 ## Activer la commutation automatique
 
 1. Ouvrez le **Paramètres → Connexions**. Connectez-vous à au moins deux comptes admissibles. Pour les profils API activez **Rotation automatique** et accordez les outils nécessaires à la tâche.
-2. Ouvrez **Paramètres → Groupes** et [Ajouter les comptes à un groupe](groups.md). Sous **Rotation**, choisissez une stratégie et décidez ce qui se passe à la limite. Enregistrez le groupe.
-3. Dans le sélecteur de compte, cliquez sur le nom du groupe pour utiliser ses membres en premier. Utilisez l'icône à côté du nom pour changer la stratégie. **Désactivé** désactive la commutation.
+2. Ouvrez **Settings → Groups** et [Ajouter les comptes à un groupe](groups.md). Sous **Rotation**, choisissez une stratégie et décidez ce qui se passe à la limite. Enregistrez le groupe.
+3. Dans le sélecteur de compte, cliquez sur le nom du groupe pour utiliser ses membres en premier. Utilisez l'icône à côté du nom pour changer la stratégie. **Off** désactive la commutation.
 4. Vérifiez le [budget](usage.md). Une cible de token permet le basculement. Un budget hebdomadaire en pourcentage épingle la tâche à un compte.
 
 ## Comparer les stratégies
@@ -15,8 +15,8 @@ Le premier compte est à sa limite. Le second a 40% quota hebdomadaire restant e
 
 | Stratégie | Prochain compte |
 | --- | --- |
-| **Dans l’ordre** | Le deuxième compte. La sélection se déplace à la fin de la liste |
-| **Quota hebdomadaire le plus restant** | Le troisième compte. C'est la valeur par défaut pour les nouveaux chats. Les liens suivent l'ordre de la liste |
+| **In order** | Le deuxième compte. La sélection se déplace à la fin de la liste |
+| **Most weekly quota left** | Le troisième compte. C'est la valeur par défaut pour les nouveaux chats. Les liens suivent l'ordre de la liste |
 
 Les comptes sans lectures hebdomadaires se classent derrière les comptes mesurés. En l'absence de lectures, l'ordre de liste s'applique. Les suivis et les changements de stratégie maintiennent le compte courant. Sélectionnez **Auto** à nouveau pour choisir à nouveau. Avec le basculement désactivé, **Auto** commence avec le premier compte disponible et reste là.
 

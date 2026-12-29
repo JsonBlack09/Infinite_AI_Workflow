@@ -4,7 +4,7 @@ Une question clarifie vos instructions. Une approbation donne accès à une acti
 
 ## Répondre à une question
 
-Dans les chats locaux Codex et Claude Code, le formulaire apparaît au-dessus du compositeur. Une question ouverte ajoute **?** à côté du chat et le garde dans **Actives**. Répondez aux questions de texte ordinaire dans le chat.
+Dans les chats locaux Codex et Claude Code, le formulaire apparaît au-dessus du champ de saisie. Une question ouverte ajoute **?** à côté du chat et le garde dans **Actives**. Répondez aux questions de texte ordinaire dans le chat.
 
 ## Déplacer entre les questions
 

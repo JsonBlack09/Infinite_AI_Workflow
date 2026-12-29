@@ -4,7 +4,7 @@ Een vraag verduidelijkt uw instructies. Een goedkeuring geeft toegang tot een sp
 
 ## Een vraag beantwoorden
 
-In lokale Codex en Claude Code chats verschijnt het formulier boven de composer. Een open vraag voegt **?** toe naast de chat en houdt deze in **Actieve chats**. Beantwoord gewone tekstvragen in de chat.
+In lokale Codex en Claude Code chats verschijnt het formulier boven het invoerveld. Een open vraag voegt **?** toe naast de chat en houdt deze in **Actieve chats**. Beantwoord gewone tekstvragen in de chat.
 
 ## Naar een andere vraag gaan
 

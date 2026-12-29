@@ -1,17 +1,17 @@
 # Dois grupos com contas 6 e 10
 
-Dois grupos podem ajudar um ao outro sem uma etapa de permissão extra. Com **Configurações avançadas** desligado, o compartilhamento já é permitido.
+Dois grupos podem ajudar um ao outro sem uma etapa de permissão extra. Com **Advanced settings** desligado, o compartilhamento já é permitido.
 
 ## Configurar acesso mútuo
 
-Abra cada grupo em **Configurações → Grupos**. Verifique estas definições na guia **Rotação** e guarde cada grupo.
+Abra cada grupo em **Settings → Groups**. Verifique estas definições na guia **Rotation** e guarde cada grupo.
 
 | Definição | Grupo A | Grupo B |
 | --- | --- | --- |
 | Membros | A1…A6 | B1…B10 |
-| Auto-switching | Maior quota semanal restante | Maior quota semanal restante |
-| Quando o grupo atinge seus limites | Use qualquer conta disponível | Use qualquer conta disponível |
-| Configurações avançadas | Desligado | Desligado |
+| Auto-switching | Most weekly quota left | Most weekly quota left |
+| When the group reaches its limits | Use any available account | Use any available account |
+| Advanced settings | Off | Off |
 
 Selecione **A** no chat. Suponha que todos os membros estejam conectados, suportem as ferramentas necessárias para a tarefa e sejam as únicas contas disponíveis. Deixe o orçamento semanal percentual desativado.
 
@@ -29,16 +29,16 @@ A ação no limite controla onde o trabalho desse grupo pode ir. O compartilhame
 | Alteração da configuração inicial | Pode A usar B? | Pode B usar A? |
 | --- | --- | --- |
 | Mantenha as configurações iniciais | Sim | Sim |
-| Definir B para **Aguarde para reiniciar** | Sim | Não |
+| Definir B para **Wait for reset** | Sim | Não |
 | Habilitar configurações avançadas em B e desabilitar o compartilhamento lá | Não | Sim |
-| Defina ambos para **Aguarde para reiniciar** | Não | Não |
+| Defina ambos para **Wait for reset** | Não | Não |
 
-Esta tabela assume uma estratégia ativa em ambos os grupos. Escolhendo **Desativado** em **Auto-switching** em B impede B de oferecer um candidato e de mudar automaticamente para A.
+Esta tabela assume uma estratégia ativa em ambos os grupos. Escolhendo **Off** em **Auto-switching** em B impede B de oferecer um candidato e de mudar automaticamente para A.
 
 ## Limite o escopo
 
-- **Apenas A e B.** A opção ampla pode incluir um futuro terceiro grupo ou contas não agrupadas. Defina **Usar outro grupo** em cada um e escolha o outro pelo nome.
-- **Só o trabalho deste grupo.** Selecione **Aguarde para reiniciar** e desative o compartilhamento nas configurações avançadas. Atribua este grupo específico ao chat. **Auto** tem um escopo mais amplo.
+- **Apenas A e B.** A opção ampla pode incluir um futuro terceiro grupo ou contas não agrupadas. Defina **Use another group** em cada um e escolha o outro pelo nome.
+- **Só o trabalho deste grupo.** Selecione **Wait for reset** e desative o compartilhamento nas configurações avançadas. Atribua este grupo específico ao chat. **Auto** tem um escopo mais amplo.
 - **Compartilhe, uma tarefa de cada vez.** No grupo proprietário, permita várias tarefas e desmarque a opção paralela aninhada. Desmarque ambos se você também quiser evitar atribuir uma tarefa pendente a uma conta específica.
 
 ## Se o chat estiver esperando

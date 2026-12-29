@@ -15,7 +15,7 @@ Utilizza il menu delle lingue in alto per aprire lo stesso capitolo in un'altra 
 
 | Obiettivo | Capitolo |
 | --- | --- |
-| Impostare l'ordine e condividere i conti | [Gruppi di account](groups.md) |
+| Impostare l’ordine e condividere gli account | [Gruppi di account](groups.md) |
 | Controlla cosa riceve il prossimo agente | [Memoria di conversazione](rotation.md) |
 | Rispondere, minimizzare o interrompere una richiesta | [Domande e approvazioni](questions.md) |
 | Richiama un prompt con ↑ e ↓ | [Cronologia delle chat](history.md) |

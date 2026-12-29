@@ -5,10 +5,10 @@ Sebuah grup akun menentukan siapa yang dapat menjalankan tugas. Folder obrolan m
 ## Buat dan pilih sebuah grup
 
 1. Buka **Pengaturan → Koneksi**. Aktifkan akun, selesaikan log masuk dan izinkan [Rotasi otomatis](api.md) pada profil API yang berpartisipasi.
-2. Pilih **Pengaturan → Grup → Grup Baru**. Pilih nama unik hingga 60 karakter. Nama tidak sensitif huruf besar.
+2. Pilih **Settings → Groups → New group**. Pilih nama unik hingga 60 karakter. Nama tidak sensitif huruf besar.
 3. Tambahkan anggota pada tab **Akun**. Setiap akun paling banyak milik satu kelompok. Gunakan **…** pada anggota untuk menyusun ulang atau memindahkan antara kelompok.
-4. Di bawah **Putar**, atur strategi dan tindakan yang akan diambil pada batas. Pilih **Simpan kelompok**.
-5. Klik **group name** di pemilih akun untuk memilihnya untuk permintaan berikutnya. Ikon di sebelah kiri mengubah strategi kelompok. Periksa nama sebelum mengirim. Anda juga dapat menetapkan kelompok saat membuat atau mengganti nama folder obrolan. **Tidak ada pembatasan kelompok** menghapus tugas itu.
+4. Di bawah **Rotation**, atur strategi dan tindakan yang akan diambil pada batas. Pilih **Save group**.
+5. Klik **group name** di pemilih akun untuk memilihnya untuk permintaan berikutnya. Ikon di sebelah kiri mengubah strategi kelompok. Periksa nama sebelum mengirim. Anda juga dapat menetapkan kelompok saat membuat atau mengganti nama folder obrolan. **No group restriction** menghapus tugas itu.
 
 ![Tab Akun menunjukkan enam anggota dan menu pada setiap baris](../../product/vscode-groups-members-0928.png)
 
@@ -24,11 +24,11 @@ Akun yang bisa dimulai sekarang lebih diutamakan. Dari mereka, layanan lebih suk
 
 | Strategi | Hasil |
 | --- | --- |
-| **Kuota mingguan tersisa terbanyak** | Persentase mingguan tertinggi yang tersisa menang. Bacaan yang sama mengikuti urutan daftar |
-| **Dalam urutan daftar** | Ikuti urutan anggota kelompok |
-| **Nonaktif** | Menonaktifkan switching otomatis. Kelompok ini juga berhenti menawarkan kandidat ke kelompok lain |
+| **Most weekly quota left** | Persentase mingguan tertinggi yang tersisa menang. Bacaan yang sama mengikuti urutan daftar |
+| **In order** | Ikuti urutan anggota kelompok |
+| **Off** | Menonaktifkan switching otomatis. Kelompok ini juga berhenti menawarkan kandidat ke kelompok lain |
 
-Dalam obrolan baru, **Otomatis** dapat memilih di antara penyedia yang layak. Seleksi model dapat membatasi penyedia. Ikon di sebelah **Tidak Dikelompokkan** juga mengontrol **Otomatis**. Pilih sebuah kelompok secara eksplisit untuk dimulai dengan anggotanya.
+Dalam obrolan baru, **Otomatis** dapat memilih di antara penyedia yang layak. Seleksi model dapat membatasi penyedia. Ikon di sebelah **Ungrouped** juga mengontrol **Otomatis**. Pilih sebuah kelompok secara eksplisit untuk dimulai dengan anggotanya.
 
 ## Membaca jumlah kelompok
 
@@ -52,10 +52,10 @@ Tabel dibuka di sebelah kanan daftar kelompok, atau di sebelah kiri dalam tata l
 ![Contoh ramalan kuota dalam 0.9.32 dengan tabel akun di sebelah kanan daftar kelompok](../../product/vscode-group-side-0932.png)
 
 - **Reset** daftar reset terkini yang diketahui pertama. Akun yang telah mencapai dua batas mungkin harus menunggu untuk keduanya. Hari kerja muncul sebelum waktu lokal. Tekan tombol panah di atas waktu untuk tanggal lengkap.
-- Klik **Akun**, **Rencana**, **5h**, **Minggu** atau **Reset**. Klik lagi untuk membalikkan urutan. Nilai yang hilang muncul sebagai tanda kurung dan tetap di akhir.
-- Mengusir hanya mempengaruhi tampilan. Ubah urutan rotasi di bawah **Pengaturan → Grup → Akun**.
+- Klik **Account**, **Plan**, **5h**, **Week** atau **Reset**. Klik lagi untuk membalikkan urutan. Nilai yang hilang muncul sebagai tanda kurung dan tetap di akhir.
+- Mengusir hanya mempengaruhi tampilan. Ubah urutan rotasi di bawah **Settings → Groups → Accounts**.
 
-Klik **folder di sebelah kiri ikon penyedia** untuk melihat alamat lengkap dan jumlah ketersediaan untuk kelompok lain. Pilih tujuan, **Tidak Dikelompokkan** atau **Buat grup...**. Perubahan disimpan dengan segera dan akun bergabung dengan akhir daftar tujuan. Tugas yang berjalan terus berjalan dan obrolan mempertahankan kelompok yang dipilih.
+Klik **folder di sebelah kiri ikon penyedia** untuk melihat alamat lengkap dan jumlah ketersediaan untuk kelompok lain. Pilih tujuan, **Ungrouped** atau **Buat grup...**. Perubahan disimpan dengan segera dan akun bergabung dengan akhir daftar tujuan. Tugas yang berjalan terus berjalan dan obrolan mempertahankan kelompok yang dipilih.
 
 Meja tetap terbuka untuk gerakan selanjutnya. Ketika pemilih terbuka, **_Buat ulang** mengembalikan akun terakhir yang dipindahkan ke posisi aslinya. Tekan **Esc** untuk menutup daftar tujuan, kemudian tabel, kemudian pemilih.
 
@@ -71,25 +71,25 @@ Dengan switching diaktifkan, aksi yang dipilih berlaku setelah semua anggota yan
 
 | Aksi | Dimana layanan terlihat |
 | --- | --- |
-| **Tunggu untuk reset** | Grup asli setelah reset |
-| **Gunakan akun yang tidak dikelompokkan** | Akun yang dipilih atau pilihan strategi Tidak Dikelompokkan |
-| **Gunakan kelompok lain** | Satu kelompok tertentu atau semua kelompok yang mengizinkan berbagi |
-| **Gunakan akun yang tersedia** | Berbagi kelompok dan akun yang tidak dikelompokkan |
+| **Wait for reset** | Grup asli setelah reset |
+| **Use an ungrouped account** | Akun yang dipilih atau pilihan strategi Tidak Dikelompokkan |
+| **Use another group** | Satu kelompok tertentu atau semua kelompok yang mengizinkan berbagi |
+| **Use any available account** | Berbagi kelompok dan akun yang tidak dikelompokkan |
 
 Setiap sumber menawarkan seorang kandidat menggunakan strateginya sendiri. Jika beberapa kandidat memenuhi syarat, kelompok asli membandingkan mereka dengan beban dan strateginya sendiri. Jika Anda menamakan satu sumber, pencarian tetap berada dalam pilihan itu bahkan ketika tidak tersedia. Tinjau [apa yang bisa pergi ke penyedia lain](rotation.md) sebelum mengaktifkan berbagi.
 
 ## Pengaturan Lanjutan
 
-Kelompok baru dimulai dengan **Pengaturan Lanjutan** off. Berbagi, tugas ganda dan eksekusi paralel diizinkan. Karya kelompok sendiri tidak memiliki prioritas. Kelompok yang disimpan sebelum switch ini ada mempertahankan pembatasan mereka dengan pengaturan canggih aktif. Mematikannya menerapkan aturan biasa. Menyalakan kembali akan mengembalikan pilihan yang telah Anda simpan.
+Kelompok baru dimulai dengan **Advanced settings** off. Berbagi, tugas ganda dan eksekusi paralel diizinkan. Karya kelompok sendiri tidak memiliki prioritas. Kelompok yang disimpan sebelum switch ini ada mempertahankan pembatasan mereka dengan pengaturan canggih aktif. Mematikannya menerapkan aturan biasa. Menyalakan kembali akan mengembalikan pilihan yang telah Anda simpan.
 
 ![Kelompok terjemahan memungkinkan berbagi dan tugas paralel dan memprioritaskan permintaannya sendiri](../../product/vscode-groups-advanced-0928.png)
 
-Periksa kelompok **yang memiliki akun**. Hapus **Izinkan kelompok lain untuk menggunakan akun kelompok ini** untuk berhenti menawarkan anggota ke kelompok lain. Dengan sharing diaktifkan, **Prioritaskan tugas kelompok ini** memberikan prioritas pekerjaan yang menunggu dari pemilik. Agen terus menjalankan tugas yang sudah dimulai.
+Periksa kelompok **yang memiliki akun**. Hapus **Allow other groups to use this group’s accounts** untuk berhenti menawarkan anggota ke kelompok lain. Dengan sharing diaktifkan, **Prioritize this group’s tasks** memberikan prioritas pekerjaan yang menunggu dari pemilik. Agen terus menjalankan tugas yang sudah dimulai.
 
-| Izinkan beberapa tugas pada satu akun | Izinkan tugas untuk berjalan paralel | Ketika semua anggota yang layak sibuk |
+| Allow multiple tasks on one account | Allow tasks to run in parallel | Ketika semua anggota yang layak sibuk |
 | --- | --- | --- |
-| Mati | Tersembunyi | Tunggu untuk akun bebas tanpa menetapkan satu |
-| On | Mati | Berikan baris tunggu pada akun tertentu sampai bebas |
+| Off | Hidden | Tunggu untuk akun bebas tanpa menetapkan satu |
+| On | Off | Berikan baris tunggu pada akun tertentu sampai bebas |
 | On | On | Mulai tugas lain jika kuota dan kapasitas layanan mengizinkan |
 
 Percakapan paralel dapat mengedit berkas yang sama. Gunakan folder kerja terpisah atau jalankan perubahan terkait secara berurutan. [pesan berbaris tunggu](queue.md) mengendalikan permintaan dalam satu obrolan.

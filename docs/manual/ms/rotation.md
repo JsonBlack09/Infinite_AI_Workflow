@@ -5,8 +5,8 @@ Apabila akaun mencapai hadnya, sambungan secara automatik memilih akaun yang ada
 ## Aktifkan penukaran automatik
 
 1. Buka **Tetapan → Sambungan**. Log masuk ke sekurang-kurangnya dua akaun yang layak. Untuk profil API benarkan **Putaran automatik** dan beri alat yang diperlukan untuk tugas.
-2. Buka **Tetapan → Kumpulan** dan [tambah akaun ke kumpulan](groups.md). Di bawah **Putaran**, pilih strategi dan tentukan apa yang berlaku pada had. Selamatkan kumpulan.
-3. Dalam pemilih akaun, klik nama kumpulan untuk menggunakan ahlinya terlebih dahulu. Guna ikon di sebelah nama untuk menukar strategi. **Tidak aktif** melumpuhkan pertukaran.
+2. Buka **Settings → Groups** dan [tambah akaun ke kumpulan](groups.md). Di bawah **Rotation**, pilih strategi dan tentukan apa yang berlaku pada had. Selamatkan kumpulan.
+3. Dalam pemilih akaun, klik nama kumpulan untuk menggunakan ahlinya terlebih dahulu. Guna ikon di sebelah nama untuk menukar strategi. **Off** melumpuhkan pertukaran.
 4. Periksa [anggaran](usage.md). Sasaran token membenarkan pertukaran. Peratusan bajet mingguan mengikat tugas ke satu akaun.
 
 ## Bandingkan strategi
@@ -15,8 +15,8 @@ Akaun pertama sudah sampai hadnya. Yang kedua mempunyai kuota mingguan 40% yang 
 
 | Strategi | Akaun seterusnya |
 | --- | --- |
-| **Dalam tertib senarai** | Akaun kedua. Pemilihan berputar pada hujung senarai |
-| **Kuota mingguan tertinggi yang tinggal** | Akaun ketiga. Ini adalah piawai bagi sembang baru. Ikatan ikut tertib senarai |
+| **In order** | Akaun kedua. Pemilihan berputar pada hujung senarai |
+| **Most weekly quota left** | Akaun ketiga. Ini adalah piawai bagi sembang baru. Ikatan ikut tertib senarai |
 
 Akaun tanpa bacaan mingguan diletakkan di belakang yang diukur. Tanpa bacaan, susunan senarai akan digunakan. Perubahan strategi dan pelaksanaan tetapkan akaun semasa. Pilih **Auto** lagi untuk memilih semula. Dengan pertukaran dilumpuhkan, **Auto** bermula dengan akaun yang ada pertama dan kekal di situ.
 

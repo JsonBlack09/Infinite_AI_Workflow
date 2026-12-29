@@ -4,7 +4,7 @@ Pertanyaan yang jelaskan instruksimu. Sebuah persetujuan memberikan akses ke aks
 
 ## Jawab pertanyaan
 
-Dalam percakapan lokal Codex dan Claude Code form muncul di atas komponis. Pertanyaan terbuka menambahkan **?** di samping obrolan dan menyimpannya di **Percakapan aktif**. Jawab pertanyaan teks biasa dalam obrolan.
+Dalam percakapan lokal Codex dan Claude Code form muncul di atas kolom pesan. Pertanyaan terbuka menambahkan **?** di samping obrolan dan menyimpannya di **Percakapan aktif**. Jawab pertanyaan teks biasa dalam obrolan.
 
 ## Berpindah antara pertanyaan
 

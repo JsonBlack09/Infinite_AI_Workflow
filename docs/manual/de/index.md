@@ -13,12 +13,12 @@ Verwenden Sie das Sprachenmenü oben, um das gleiche Kapitel in einer anderen Sp
 
 ## Schnelle Links
 
-| Goal | Kapitel |
+| Ziel | Kapitel |
 | --- | --- |
-| Ordnung und Aktienkonten festlegen | [Kontogruppen](groups.md) |
+| Reihenfolge festlegen und Konten freigeben | [Kontogruppen](groups.md) |
 | Überprüfen Sie, was der nächste Agent erhält | [Gesprächsgedächtnis](rotation.md) |
 | Beantworten, Minimieren oder Stoppen einer Anfrage | [Fragen und Freigaben](questions.md) |
-| Einen Eingabeaufforderung mit ↑ und ↓ aufrufen | [Chat-Verlauf](history.md) |
+| Eine frühere Eingabe mit ↑ und ↓ aufrufen | [Chat-Verlauf](history.md) |
 | Einstellungen auf einen anderen Computer verschieben | [Export und Import](transfer.md) |
 
 [Befehle und Einstellungen](reference.md) · [API Katalog](catalog.md) · [GitHub](https://github.com/JsonBlack09/Infinite_AI_Workflow) · [Unterstützen Sie den Autor](https://web.tribute.tg/d/Xmp)

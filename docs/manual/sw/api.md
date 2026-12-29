@@ -13,9 +13,9 @@ Kuwezesha mzunguko au wakala ruhusa inatoa **Ukubwa wa muktadha kwa tokeni (si l
 
 | Ukubwa | Msingi | Njia ya matokeo |
 | --- | --- | --- |
-| OpenAI Mazungumzo ya kukamilika | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Majibu | `https://example.com/v1` | `/v1/responses` |
-| Ujumbe wa Anthropic | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Kutoa tu ufikiaji unahitaji
 

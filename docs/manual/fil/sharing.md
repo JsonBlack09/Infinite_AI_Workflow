@@ -1,17 +1,17 @@
 # Dalawang grupo na may 6 at 10 account
 
-Dalawang grupo ay maaaring makatulong sa bawat isa nang walang isang karagdagang pahintulot hakbang. Sa **Advanced na mga setting** off, pagbabahagi ay pinapayagan na.
+Dalawang grupo ay maaaring makatulong sa bawat isa nang walang isang karagdagang pahintulot hakbang. Sa **Advanced settings** off, pagbabahagi ay pinapayagan na.
 
 ## I-set up ang magkasamang access
 
-Buksan ang bawat grupo sa ilalim ng **Mga setting → Mga grupo**. Tingnan ang mga setting na ito sa **Paglipat** tab at i-save ang bawat grupo.
+Buksan ang bawat grupo sa ilalim ng **Settings → Groups**. Tingnan ang mga setting na ito sa **Rotation** tab at i-save ang bawat grupo.
 
 | Pag-set up | Grupo A | Grupo B |
 | --- | --- | --- |
 | Mga miyembro | A1…A6 | B1…B10 |
-| Awtomatikong paglipat | Karamihan sa lingguhang quota kaliwa | Karamihan sa lingguhang quota kaliwa |
-| Kapag ang grupo ay umabot sa mga limitasyon nito | Gamitin ang anumang magagamit na account | Gamitin ang anumang magagamit na account |
-| Advanced na mga setting | Hindi | Hindi |
+| Auto-switching | Most weekly quota left | Most weekly quota left |
+| When the group reaches its limits | Use any available account | Use any available account |
+| Advanced settings | Off | Off |
 
 Pumili ng **A** sa chat. Ipagpalagay na ang lahat ng mga miyembro ay naka-sign in, suportado ang mga tool na kailangan ng gawain at ay ang tanging mga account na magagamit. Iwan ang lingguhang porsyento ng badyet off.
 
@@ -20,7 +20,7 @@ Pumili ng **A** sa chat. Ipagpalagay na ang lahat ng mga miyembro ay naka-sign i
 3. Kahit na ang lahat ng sampung mga miyembro ay abala, isang angkop na miyembro ng B na may quota ay maaaring magsimula ng isa pang gawain sa parallel, sa ilalim ng kapasidad ng serbisyo.
 4. Kung quota A ay reset mid-task, ang tumatakbo na gawain ay nananatili sa B. Ang susunod na kahilingan ay maaaring bumalik sa A. Ito ay gumagana sa parehong direksyon.
 
-**Gumagana halimbawa.** Sa pantay na load at walang lingguhang mga pagbasa, isang pagsubok server ibabalik HTTP 429 para sa bawat miyembro ng orihinal na grupo. A1 → … → A6 → B1 · B1 → … → B10 → A1. Aktibong order ay nag-iiba sa availability, load at quota pagbabasa.
+**Gumagana halimbawa.** Sa pantay na load at walang lingguhang mga pagbasa, isang pagsubok server ibabalik HTTP 429 para sa bawat miyembro ng orihinal na grupo. A1 → … → A6 → B1 · B1 → … → B10 → A1. Ang aktuwal na pagkakasunod-sunod ay nag-iiba sa availability, load at quota pagbabasa.
 
 ## Baguhin ang isang direksyon
 
@@ -29,16 +29,16 @@ Ang aksyon sa limitasyon control kung saan ang grupong ito ng trabaho ay maaarin
 | Bago mula sa unang setup | Maaaring gamitin ng A ang B? | Maaaring gamitin ng B ang A? |
 | --- | --- | --- |
 | Panatilihin ang mga unang setting | Oo | Oo |
-| Itakda B sa **Maghintay para sa reset** | Oo | Hindi |
+| Itakda B sa **Wait for reset** | Oo | Hindi |
 | Payagan ang mga advanced na setting sa B at huwag paganahin ang pagbabahagi doon | Hindi | Oo |
-| Itakda ang parehong sa **Maghintay para sa reset** | Hindi | Hindi |
+| Itakda ang parehong sa **Wait for reset** | Hindi | Hindi |
 
-Ang talahanayan na ito ay umaangkop sa isang aktibong diskarte sa parehong grupo. Pagpili **Naka-off** sa ilalim ng **Awtomatikong paglipat** sa B stops B mula sa nag-aalok ng isang kandidato at mula sa paglipat ng awtomatikong sa A.
+Ang talahanayan na ito ay umaangkop sa isang aktibong diskarte sa parehong grupo. Pagpili **Off** sa ilalim ng **Auto-switching** sa B stops B mula sa nag-aalok ng isang kandidato at mula sa paglipat ng awtomatikong sa A.
 
 ## Limitahan ang saklaw
 
-- **Lamang A at B.** Ang malawak na pagpipilian ay maaaring isama ang isang hinaharap na ikatlong grupo o hindi nagrupong mga account. Itakda ang **Gamitin ang ibang grupo** sa bawat isa at pumili ng iba pang mga sa pamamagitan ng pangalan.
-- **Lahat ng mga ito ay mga grupong ito.** Piliin ang **Maghintay para sa reset** at huwag paganahin ang pagbabahagi sa advanced na mga setting. Magtalaga ng partikular na grupong ito sa chat. **Awtomatiko** ay may isang mas malawak na saklaw.
+- **Lamang A at B.** Ang malawak na pagpipilian ay maaaring isama ang isang hinaharap na ikatlong grupo o hindi nagrupong mga account. Itakda ang **Use another group** sa bawat isa at pumili ng iba pang mga sa pamamagitan ng pangalan.
+- **Lahat ng mga ito ay mga grupong ito.** Piliin ang **Wait for reset** at huwag paganahin ang pagbabahagi sa advanced na mga setting. Magtalaga ng partikular na grupong ito sa chat. **Awtomatiko** ay may isang mas malawak na saklaw.
 - **Ibahagi, isang gawain sa isang oras.** Sa pagmamay-ari ng grupo, payagan ang maraming mga gawain at malinaw na ang nested parallel na opsyon. I-clear ang parehong kung gusto mo ring maiwasan ang pagtatalaga ng isang naghihintay na gawain sa isang partikular na account.
 
 ## Kung naghihintay ang chat

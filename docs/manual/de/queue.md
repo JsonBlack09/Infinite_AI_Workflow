@@ -1,6 +1,6 @@
 # Nachrichtenwarteschlange
 
-**Warteschlange** unter dem Verfasser steuert die Zustellung in einem Chat. Es beginnt. Ihre Wahl übersteht Neustarts und Kontoänderungen.
+**Warteschlange** unter dem Eingabefeld steuert die Zustellung in einem Chat. Es beginnt. Ihre Wahl übersteht Neustarts und Kontoänderungen.
 
 | Staat | Enter oder Senden | Alt+Enter |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 ## Aufgaben in der Reihenfolge planen
 
-Aktivieren Sie Warteschlange, während der Agent einen Export schreibt. Senden Sie „Test CSV Felder mit Kommas“, dann „Aktualisieren Sie das Beispiel im Guide“. Beide werden über dem Komponisten angezeigt. Verwenden Sie **Alt+Enter** für eine sofortige Klärung wie „Die aktuellen Spaltennamen beibehalten“.
+Aktivieren Sie Warteschlange, während der Agent einen Export schreibt. Senden Sie „Test CSV Felder mit Kommas“, dann „Aktualisieren Sie das Beispiel im Guide“. Beide werden über dem Eingabefeld angezeigt. Verwenden Sie **Alt+Enter** für eine sofortige Klärung wie „Die aktuellen Spaltennamen beibehalten“.
 
 - Neuanordnen, Bearbeiten, Senden oder Löschen von Elementen in der Liste. **Rückgängig** ist zehn Sekunden nach dem letzten Löschen verfügbar.
 - Das Bearbeiten einer Zeile hält die automatische Zustellung. **Speichern** oder Enter bewahrt Anhänge mit dem überarbeiteten Text. **Abbrechen** oder Esc behält das Original. Wenn Sie den Tab während der Bearbeitung geschlossen haben, markieren Sie **Bearbeiten wieder öffnen** und **Bearbeiten abbrechen**.
@@ -28,7 +28,7 @@ Wenn Sie während eines Laufvorgangs Gruppen ändern oder ein anderes Konto ausw
 
 | Was Sie sehen | Was wartet auf Sie |
 | --- | --- |
-| Nachricht über dem Komponisten | Die nächste Anfrage in diesem Chat |
+| Nachricht über dem Eingabefeld | Die nächste Anfrage in diesem Chat |
 | **Warten auf ein idle Konto** | Noch kein Konto zugewiesen. Prüfen, ob mehrere Aufgaben erlaubt sind |
 | **Warteschlange auf Konto** und ein Name | Einem Konto zugewiesen, dessen Gruppe parallele Ausführung deaktiviert hat |
 | **Warten auf Quote** | Benötigt ein verfügbares Konto oder eine Quotenzurücksetzung |

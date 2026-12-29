@@ -14,7 +14,7 @@ Chagua mfano inapatikana na kiwango cha hoja kama kuunga mkono. Uchaguzi wa mtoa
 | **Eneo la kazi** | Mradi wa marekebisho na maombi ya ruhusa kwa ajili ya tathmini |
 | **Ufikiaji kamili** | Kuaminika kazi kwamba zinahitaji amri au faili nje ya mradi. kawaida maombi inaweza kuepukwa |
 
-Katika ndani Codex au Claude Code kuzungumza, kutumia udhibiti wa upatikanaji karibu na composer au kuingia `/permissions read-only`, `/permissions write` au `/permissions full-access`. Kubadilisha upatikanaji wakati wa mbio kuvuruga hatua ya sasa na resumes kazi na ruhusa mpya. Matendo ya awali bado yapo. Kuendelea inaweza kutumia quota.
+Katika ndani Codex au Claude Code kuzungumza, kutumia udhibiti wa upatikanaji karibu na kisanduku cha ujumbe au kuingia `/permissions read-only`, `/permissions write` au `/permissions full-access`. Kubadilisha upatikanaji wakati wa mbio kuvuruga hatua ya sasa na resumes kazi na ruhusa mpya. Matendo ya awali bado yapo. Kuendelea inaweza kutumia quota.
 
 API wasifu kuwa [ruhusa ya ziada](api.md). Pamoja na ACP mpango imewekwa udhibiti wa upatikanaji. Autopilot shughulikia tu maombi ambayo kweli kufikia mazungumzo.
 

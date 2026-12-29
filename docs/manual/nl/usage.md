@@ -12,7 +12,7 @@ Rotatie kan providers kruisen. De prognose maakt gebruik van metingen van de hui
 
 ## Een taakbudget instellen
 
-Open de budgetmeter bij de componist. Het doel omvat de taak en de opvolging. Controles vinden plaats bij antwoordgrenzen, dus een antwoord kan eindigen over doel. Gebruik provider controles om de werkelijke kosten te beperken.
+Open de budgetmeter bij het invoerveld. Het doel omvat de taak en de opvolging. Controles vinden plaats bij antwoordgrenzen, dus een antwoord kan eindigen over doel. Gebruik provider controles om de werkelijke kosten te beperken.
 
 | Modus | Wanneer te gebruiken |
 | --- | --- |

@@ -13,9 +13,9 @@ Activarea rotației sau a permisiunilor agentului dezvăluie **Fereastra de cont
 
 | Format | Bază | Calea rezultată |
 | --- | --- | --- |
-| OpenAI Completări de chat | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Răspunsuri la întrebări | `https://example.com/v1` | `/v1/responses` |
-| Mesaje antropice | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Acordați doar accesul de care aveți nevoie
 

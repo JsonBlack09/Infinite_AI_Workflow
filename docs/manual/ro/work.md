@@ -14,7 +14,7 @@ Alegeți un model disponibil și un nivel de raționament dacă este acceptat. A
 | **Spațiu de lucru** | Editările proiectului cu cereri de permisiune pentru revizuire |
 | **Acces complet** | Activități de încredere care necesită comenzi sau fișiere din afara proiectului. Prompt-urile obișnuite pot fi ignorate |
 
-Într-un chat local Codex sau Claude Code, utilizaţi controlul de acces de lângă compozitor sau introduceţi `/permissions read-only`, `/permissions write` sau `/permissions full-access`. Modificarea accesului în timpul unei rulări întrerupe pasul curent și reia sarcina cu noile permisiuni. Acțiunile anterioare rămân în vigoare. Reluarea poate utiliza cota.
+Într-un chat local Codex sau Claude Code, utilizaţi controlul de acces de lângă câmpul de mesaje sau introduceţi `/permissions read-only`, `/permissions write` sau `/permissions full-access`. Modificarea accesului în timpul unei rulări întrerupe pasul curent și reia sarcina cu noile permisiuni. Acțiunile anterioare rămân în vigoare. Reluarea poate utiliza cota.
 
 Profilurile API au [Obține permisiuni suplimentare](api.md). Cu ACP programul instalat controlează accesul. Pilotul automat gestionează numai solicitările care ajung efectiv la chat.
 

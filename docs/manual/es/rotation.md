@@ -5,8 +5,8 @@ Cuando una cuenta alcanza su límite, la extensión elige automáticamente la si
 ## Habilitar el cambio automático
 
 1. Abre **Configuración → Conexiones**. Inicia sesión en al menos dos cuentas elegibles. Para perfiles API habilitar **Rotación automática** y conceder las herramientas necesarias para la tarea.
-2. Abra **Configuración → Grupos** y [Agregar las cuentas a un grupo](groups.md). En **Rotación**, elija una estrategia y decida qué sucede en el límite. Guarde el grupo.
-3. En el selector de cuentas, haga clic en el nombre del grupo para usar primero sus miembros. Utilice el icono junto al nombre para cambiar la estrategia. **Desactivado** desactiva la conmutación.
+2. Abra **Settings → Groups** y [Agregar las cuentas a un grupo](groups.md). En **Rotation**, elija una estrategia y decida qué sucede en el límite. Guarde el grupo.
+3. En el selector de cuentas, haga clic en el nombre del grupo para usar primero sus miembros. Utilice el icono junto al nombre para cambiar la estrategia. **Off** desactiva la conmutación.
 4. Compruebe la [Presupuesto](usage.md). Un token target permite el cambio. Un presupuesto semanal porcentual fija la tarea a una cuenta.
 
 ## Compare las estrategias
@@ -15,8 +15,8 @@ La primera cuenta está en su límite. El segundo tiene 40% cuota semanal restan
 
 | Estrategia | Siguiente cuenta |
 | --- | --- |
-| **En orden** | La segunda cuenta. Ajuste de selección al final de la lista |
-| **Más cuota semanal restante** | El tercer relato. Este es el valor predeterminado para los nuevos chats. Los lazos siguen el orden de la lista |
+| **In order** | La segunda cuenta. Ajuste de selección al final de la lista |
+| **Most weekly quota left** | El tercer relato. Este es el valor predeterminado para los nuevos chats. Los lazos siguen el orden de la lista |
 
 Las cuentas sin lecturas semanales se ubican detrás de las cuentas medidas. Sin lecturas, se aplica el orden de la lista. Los seguimientos y los cambios de estrategia mantienen la cuenta corriente. Seleccione **Auto** de nuevo para elegir de nuevo. Con el cambio desactivado, **Auto** comienza con la primera cuenta disponible y se queda allí.
 

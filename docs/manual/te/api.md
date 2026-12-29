@@ -13,9 +13,9 @@
 
 | ఫార్మాట్ | ఆధారం | ఫలిత మార్గము |
 | --- | --- | --- |
-| OpenAI చాట్ పూర్తయినవి | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI ప్రతిస్పందనలు | `https://example.com/v1` | `/v1/responses` |
-| ఆంథొపిక్ సందేశాలు | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## మీకు కావలసిన అనుమతి మాత్రమే ఇవ్వండి
 

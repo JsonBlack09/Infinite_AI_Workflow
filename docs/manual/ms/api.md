@@ -13,9 +13,9 @@ Menghidupkan putaran atau keizinan agen menampakkan **Tetingkap konteks dalam to
 
 | Format | Asas | Laluan Hasil |
 | --- | --- | --- |
-| OpenAI Selesai Sembang | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Balasan | `https://example.com/v1` | `/v1/responses` |
-| Mesej Antropik | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Berikan hanya akses yang anda perlukan
 

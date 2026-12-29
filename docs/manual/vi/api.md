@@ -13,9 +13,9 @@ Cho phép quay hoặc quyền truy cập của nhân viên tiết lộ **Cửa s
 
 | Định dạng | Cơ bản | Đường dẫn kết quả |
 | --- | --- | --- |
-| OpenAI Thảo luận hoàn thành | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Trả lời | `https://example.com/v1` | `/v1/responses` |
-| Thông điệp Anthropic | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Chỉ cho phép truy cập khi bạn cần
 

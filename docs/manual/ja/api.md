@@ -5,7 +5,7 @@
 ## 接続を入力
 
 1. 認識できるラベルを選択します。 サーバに合う API フォーマットを設定します。
-2. EnterはベースURLをそのバージョンプレフィックスで表現する。 拡張子は操作パスを追加する。 表は例のドメインを用いた。
+2. EnterはベースURLをそのバージョンプレフィックスで表現する。 拡張機能は操作パスを追加する。 表は例のドメインを用いた。
 3. Enter モデルIDを入力するか **ロードプロバイダモデル** を選択します。 キーを API キーフィールドに入力します。 クレジットカードとクエリパラメータを URL から外す。 リモートサーバは HTTPS を必要とします。 これは、HTTPの 鍵を持たないホストを 指定するためのものです。
 4. 接続を保存し、個人情報なしで短いメッセージを送信します。 1つ目の要求はモデルアクセスをチェックする。 モデル発見に失敗した場合、正確なモデルIDを手動で試してください。
 
@@ -13,9 +13,9 @@
 
 | フォーマット | ベース | 結果パス |
 | --- | --- | --- |
-| OpenAI チャット完了 | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI 応答 | `https://example.com/v1` | `/v1/responses` |
-| アンソロピック・メッセージズ | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## 必要なアクセスのみを許可します
 

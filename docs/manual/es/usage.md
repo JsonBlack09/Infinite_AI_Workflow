@@ -12,7 +12,7 @@ La rotación puede cruzar proveedores. El pronóstico utiliza mediciones del pro
 
 ## Establecer un presupuesto de tarea
 
-Abre el medidor de presupuesto cerca del compositor. El objetivo abarca la tarea y los seguimientos. Las comprobaciones se producen en los límites de respuesta, por lo que una respuesta puede terminar sobre el objetivo. Utilice los controles del proveedor para limitar los cargos reales.
+Abre el medidor de presupuesto cerca del campo de mensaje. El objetivo abarca la tarea y los seguimientos. Las comprobaciones se producen en los límites de respuesta, por lo que una respuesta puede terminar sobre el objetivo. Utilice los controles del proveedor para limitar los cargos reales.
 
 | Modo | Cuándo usarlo |
 | --- | --- |

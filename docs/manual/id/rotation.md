@@ -5,8 +5,8 @@ Ketika sebuah akun mencapai batasnya, ekstensi secara otomatis memilih akun yang
 ## Aktifkan pergantian otomatis
 
 1. Buka **Pengaturan → Koneksi**. Log masuk ke setidaknya dua akun yang layak. Untuk profil API aktifkan **Rotasi otomatis** dan berikan alat yang diperlukan untuk tugas.
-2. Buka **Pengaturan → Grup** dan [tambahkan akun ke sebuah grup](groups.md). Di bawah **Putar**, pilih strategi dan memutuskan apa yang terjadi pada batas. Selamatkan kelompok.
-3. Dalam pemilih akun, klik nama kelompok untuk menggunakan anggotanya terlebih dahulu. Gunakan ikon di sebelah nama untuk mengubah strategi. **Nonaktif** mematikan switching.
+2. Buka **Settings → Groups** dan [tambahkan akun ke sebuah grup](groups.md). Di bawah **Rotation**, pilih strategi dan memutuskan apa yang terjadi pada batas. Selamatkan kelompok.
+3. Dalam pemilih akun, klik nama kelompok untuk menggunakan anggotanya terlebih dahulu. Gunakan ikon di sebelah nama untuk mengubah strategi. **Off** mematikan switching.
 4. Periksa [anggaran](usage.md). Target token memungkinkan switching. Anggaran persentase mingguan mengikat tugas ke satu akun.
 
 ## Bandingkan strategi
@@ -15,8 +15,8 @@ Akun pertama sudah mencapai batasnya. Yang kedua memiliki 40% kuota mingguan ter
 
 | Strategi | Akun berikutnya |
 | --- | --- |
-| **Dalam urutan daftar** | Akun kedua. Pemilihan berputar pada akhir daftar |
-| **Kuota mingguan tersisa terbanyak** | Akun ketiga. Ini adalah default untuk obrolan baru. Ties mengikuti urutan daftar |
+| **In order** | Akun kedua. Pemilihan berputar pada akhir daftar |
+| **Most weekly quota left** | Akun ketiga. Ini adalah default untuk obrolan baru. Ties mengikuti urutan daftar |
 
 Akun tanpa bacaan mingguan berada di belakang yang diukur. Tanpa bacaan, urutan daftar berlaku. Perubahan strategi dan follow-up menjaga akun saat ini. Pilih **Otomatis** lagi untuk memilih lagi. Dengan switching dimatikan, **Otomatis** dimulai dengan akun yang tersedia pertama dan tetap di sana.
 

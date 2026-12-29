@@ -5,8 +5,8 @@ Gdy konto osiągnie swój limit, rozszerzenie automatycznie wybiera następne do
 ## Włącz automatyczne przełączanie
 
 1. Otwórz **Ustawienia → Połączenia**. Zaloguj się na co najmniej dwóch kwalifikujących się kontach. Dla profili API włącz **Automatyczna rotacja** i przyznaj narzędzia potrzebne do wykonania zadania.
-2. Otwórz **Ustawienia → Grupy** i [Dodaj konta do grupy](groups.md). W **Rotacja** wybierz strategię i zdecyduj, co się stanie przy limit. Zapisz grupę.
-3. W selektorze kont kliknij nazwę grupy, aby najpierw użyć jej członków. Użyj ikony obok nazwy, aby zmienić strategię. **Wyłączone** wyłącza przełączanie.
+2. Otwórz **Settings → Groups** i [Dodaj konta do grupy](groups.md). W **Rotation** wybierz strategię i zdecyduj, co się stanie przy limit. Zapisz grupę.
+3. W selektorze kont kliknij nazwę grupy, aby najpierw użyć jej członków. Użyj ikony obok nazwy, aby zmienić strategię. **Off** wyłącza przełączanie.
 4. Sprawdź [budżet](usage.md). Token target pozwala na przełączanie. Tygodniowy procentowy budżet przypięte jest do jednego konta.
 
 ## Porównaj strategie
@@ -15,8 +15,8 @@ Pierwsze konto jest na swoim limit. Drugi ma 40% tygodniowego limitu pozostałeg
 
 | Strategia | Następne konto |
 | --- | --- |
-| **W kolejności listy** | Drugie konto. Zawijanie zaznaczenia na końcu listy |
-| **Najwięcej tygodniowych kwot pozostało** | Trzecie konto. Jest to ustawienie domyślne dla nowych czatów. Krawaty są w kolejności listy |
+| **In order** | Drugie konto. Zawijanie zaznaczenia na końcu listy |
+| **Most weekly quota left** | Trzecie konto. Jest to ustawienie domyślne dla nowych czatów. Krawaty są w kolejności listy |
 
 Konta bez tygodniowych odczytów plasują się za kontami mierzonym. W przypadku braku odczytów obowiązuje kolejność listy. Śledzenie i zmiany strategii utrzymują rachunek bieżący. Wybierz ponownie **Auto**, aby wybrać ponownie. Po wyłączeniu przełączania, **Auto** rozpoczyna się od pierwszego dostępnego konta i pozostaje tam.
 

@@ -12,7 +12,7 @@ Rotasi bisa melintasi penyedia. Ramalan menggunakan pengukuran dari penyedia saa
 
 ## Tetapkan anggaran tugas
 
-Buka meter anggaran di dekat komponis. Target mencakup tugas dan pelaksanaan. Pemeriksaan terjadi pada batas respons, sehingga respons dapat berakhir di atas target. Gunakan kontrol penyedia untuk membatasi biaya sebenarnya.
+Buka meter anggaran di dekat kolom pesan. Target mencakup tugas dan pelaksanaan. Pemeriksaan terjadi pada batas respons, sehingga respons dapat berakhir di atas target. Gunakan kontrol penyedia untuk membatasi biaya sebenarnya.
 
 | Mode | Kapan untuk menggunakannya |
 | --- | --- |

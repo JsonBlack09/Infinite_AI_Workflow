@@ -1,6 +1,6 @@
 # Berichtwachtrij
 
-**Wachtrij** onder de composer regelt de levering in één chat. Het begint. Uw keuze blijft behouden bij herstart en accountwijzigingen.
+**Wachtrij** onder het invoerveld regelt de levering in één chat. Het begint. Uw keuze blijft behouden bij herstart en accountwijzigingen.
 
 | Staat | Enter of Verzenden | Alt+Enter |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 ## Taken in volgorde plannen
 
-Schakel Wachtrij in terwijl de agent een export schrijft. Verstuur “Test CSV velden met komma’s”, vervolgens “Update het voorbeeld in de gids”. Beide verschijnen boven de componist. Gebruik **Alt+Enter** voor een onmiddellijke verduidelijking zoals “Behoud de huidige kolomnamen”.
+Schakel Wachtrij in terwijl de agent een export schrijft. Verstuur “Test CSV velden met komma’s”, vervolgens “Update het voorbeeld in de gids”. Beide verschijnen boven het invoerveld. Gebruik **Alt+Enter** voor een onmiddellijke verduidelijking zoals “Behoud de huidige kolomnamen”.
 
 - Items in de lijst opnieuw rangschikken, bewerken, verzenden of verwijderen. **Ongedaan maken** is beschikbaar voor tien seconden na de laatste verwijdering.
 - Het bewerken van een rij houdt automatische levering in. **Opslaan** of Enter behoudt bijlagen met de herziene tekst. **Annuleren** of Esc behoudt het origineel. Als je het tabblad hebt gesloten tijdens het bewerken, vink dan **Open bewerken opnieuw** en **Bewerken annuleren** aan.
@@ -28,7 +28,7 @@ Als u tijdens een run van groep verandert of een andere account selecteert, blij
 
 | Wat je ziet | Wat wacht er op je |
 | --- | --- |
-| Bericht boven de componist | Het volgende verzoek in deze chat |
+| Bericht boven het invoerveld | Het volgende verzoek in deze chat |
 | **Wachten op een inactieve account** | Geen account toegewezen. Controleren of meerdere taken zijn toegestaan |
 | **In de wachtrij op rekening** en een naam | Toegewezen aan een account waarvan de groep parallelle uitvoering heeft uitgeschakeld |
 | **Wachten op quota** | Een beschikbare account of quotareset is vereist |

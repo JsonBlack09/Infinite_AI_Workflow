@@ -14,7 +14,7 @@
 2. Pilih akun, provider dan model default, resume otomatis dan profil Autopilot apapun yang Anda inginkan. Tinjau label dan instruksi untuk informasi pribadi.
 3. Pilih berkas `.octoai` yang terlindungi sandi. Simpan sandi terpisah. Bisa dibaca JSON hanya cocok jika Anda mengontrol akses ke isinya.
 4. Pada tujuan pilih **Impor** dan cek tambahan dan perubahan. Akun yang ada tetap mempertahankan urutan dan pengaturannya. Profil Autopilot baru terlihat dimatikan di ruang kerja ini.
-5. Buka **Koneksi → Masuk** untuk setiap akun baru. Masukkan kembali protokol, titik akhir, model dan kunci dalam pengaturan Model API. Tinjau izin dan jalankan [short test](start.md) sementara instalasi asli masih tersedia.
+5. Buka **Koneksi → Masuk** untuk setiap akun baru. Masukkan kembali protokol, titik akhir, model dan kunci dalam pengaturan Model API. Tinjau izin dan jalankan [uji singkat](start.md) sementara instalasi asli masih tersedia.
 
 ## Pindahkan kelompok akun
 

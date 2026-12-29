@@ -13,8 +13,8 @@ Die Aktivierung der Rotation oder Agentenberechtigungen zeigt **Kontextfenster i
 
 | Format | Base | Ergebnispfad |
 | --- | --- | --- |
-| OpenAI Chat-Abschlüsse | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Antworten auf Fragen | `https://example.com/v1` | `/v1/responses` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
 | Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Geben Sie nur den Zugriff, den Sie benötigen
@@ -23,7 +23,7 @@ Neue Verbindungen starten als Text-Chat. Überprüfen Sie **… → Berechtigung
 
 ![Ein Demoprofil ermöglicht das Drehen und Projektieren von Dateien mit deaktivierten Befehlen](../../product/connections/vscode-permissions.png)
 
-| Permission | Was sich ändert |
+| Berechtigung | Was sich ändert |
 | --- | --- |
 | **Automatischer Wechsel** | Dieses Profil kann die Aufgabe eines anderen Kontos fortsetzen. Aktivieren Sie [Schaltung](rotation.md) auch im Chat oder in der Gruppe |
 | **Projektdateien** | Ein Modell, das Tools unterstützt, kann mit Dateien innerhalb der Zugriffsebene des Chats arbeiten |

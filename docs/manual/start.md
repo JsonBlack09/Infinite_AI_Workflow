@@ -11,11 +11,11 @@
 
 Для IDE версии 2026.1 или новее откройте **Settings → Plugins → Marketplace**, найдите [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow) и нажмите **Install**. Для ручной установки с 2024.3 скачайте ZIP плагина с пометкой JetBrains для своей платформы. Через **Settings → Plugins → ⚙ → Install Plugin from Disk…** выберите архив целиком.
 
-Если IDE предложит перезапуск, сохраните работу и согласитесь. В доверенном локальном проекте откройте **View → Tool Windows → Infinite AI Workflow → New session**. Для настроек и лицензии используйте кнопки окна плагина.
+Если IDE предложит перезапуск, сохраните работу и согласитесь. В доверенном локальном проекте откройте **View → Tool Windows → Infinite AI Workflow → New chat**. Для настроек и лицензии используйте кнопки окна плагина.
 
 ## До первой отправки
 
-Подтвердите вариант использования. В VS Code откройте **Infinite AI Workflow: License**. Решение сохраняется локально. Частному пользователю доступна бесплатная лицензия, в том числе для коммерческих заказов. Для работы от имени организации требуется её платная лицензия. [Условия проекта](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE) и [запрос лицензии](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml).
+Подтвердите вариант использования. В VS Code откройте **Infinite AI Workflow: License** (`octoaiInfinite.license`). Решение сохраняется локально. Частному пользователю доступна бесплатная лицензия, в том числе для коммерческих заказов. Для работы от имени организации требуется её платная лицензия. [Условия проекта](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE) и [запрос лицензии](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml).
 
 1. Откройте **☰ → Открыть настройки → Подключения → Добавить подключение** и [выберите модель или агента](connections.md).
 2. Нажмите **Новый чат** или **Сохранить и начать чат**. Для первого опыта с агентом выберите **Только чтение** и проверьте папку.

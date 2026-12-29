@@ -4,7 +4,7 @@ Soalan yang jelaskan arahan awak. Kelulusan memberi akses kepada tindakan terten
 
 ## Jawab soalan
 
-Dalam sembang setempat Codex dan Claude Code borang muncul di atas penggubah. Soalan terbuka menambah **?** di sebelah sembang dan menyimpannya dalam **Sembang aktif**. Jawab soalan teks biasa dalam sembang.
+Dalam sembang setempat Codex dan Claude Code borang muncul di atas ruang mesej. Soalan terbuka menambah **?** di sebelah sembang dan menyimpannya dalam **Sembang aktif**. Jawab soalan teks biasa dalam sembang.
 
 ## Alih antara soalan
 

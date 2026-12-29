@@ -13,9 +13,9 @@
 
 | બંધારણ | આધાર | પરિણામ પાથ |
 | --- | --- | --- |
-| OpenAI વાતચીત સમાપ્તિઓ | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI જવાબો | `https://example.com/v1` | `/v1/responses` |
-| અંતરિક્ષ સંદેશાઓ | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## ફક્ત તમારી જરૂરિયાતની પ્રવેશને જ પરવાનગી આપો
 

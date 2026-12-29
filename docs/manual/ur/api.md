@@ -13,9 +13,9 @@
 
 | فارمیٹ | بنياد | نتيجہ پاتھ |
 | --- | --- | --- |
-| OpenAI بات چیت مکمل | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI جواب | `https://example.com/v1` | `/v1/responses` |
-| انسانيت کا پیغام | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## صرف آپ کو ضرورت ہے رسائی عطا کریں
 

@@ -15,7 +15,7 @@ Folosiți meniul de limbă din partea de sus pentru a deschide același capitol 
 
 | Scop | Capitolul |
 | --- | --- |
-| Setați ordinea și conturile de acțiuni | [Grupuri de conturi](groups.md) |
+| Stabiliți ordinea și partajați conturile | [Grupuri de conturi](groups.md) |
 | Verificați ce primește următorul agent | [Memorie de conversație](rotation.md) |
 | Răspundeți, minimizați sau opriți o solicitare | [Întrebări și aprobări](questions.md) |
 | Readuceți un prompt cu ↑ și ↓ | [Istoricul de chat](history.md) |

@@ -4,7 +4,7 @@ Uma pergunta esclarece suas instruções. Uma aprovação concede acesso a uma a
 
 ## Responder a uma pergunta
 
-Em chats locais Codex e Claude Code o formulário aparece acima do compositor. Uma pergunta aberta adiciona **?** ao lado do chat e mantém-no em **Chats ativos**. Responda a perguntas de texto comuns no chat.
+Em chats locais Codex e Claude Code o formulário aparece acima do campo de mensagem. Uma pergunta aberta adiciona **?** ao lado do chat e mantém-no em **Chats ativos**. Responda a perguntas de texto comuns no chat.
 
 ## Mover-se entre perguntas
 

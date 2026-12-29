@@ -12,7 +12,7 @@ A rotação pode cruzar provedores. A previsão usa medições do provedor atual
 
 ## Definir um orçamento de tarefa
 
-Abra o medidor de orçamento perto do compositor. O objetivo abrange a tarefa e os acompanhamentos. As verificações ocorrem nos limites de resposta, então uma resposta pode terminar sobre o alvo. Use controles de provedor para limitar as cobranças reais.
+Abra o medidor de orçamento perto do campo de mensagem. O objetivo abrange a tarefa e os acompanhamentos. As verificações ocorrem nos limites de resposta, então uma resposta pode terminar sobre o alvo. Use controles de provedor para limitar as cobranças reais.
 
 | Modo | Quando usá-lo |
 | --- | --- |

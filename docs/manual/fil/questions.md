@@ -4,7 +4,7 @@ Ang isang tanong ay nagpapaliwanag ng iyong mga tagubilin. Ang isang pag-apruba 
 
 ## Sumagot sa isang tanong
 
-Sa lokal na Codex at Claude Code chat ang form ay lilitaw sa itaas ng kompositor. Ang isang bukas na katanungan ay nagdaragdag ng **?** sa tabi ng chat at pinapanatili ito sa **Aktibong chat**. Sagot sa mga karaniwang mga katanungan sa teksto sa chat.
+Sa lokal na Codex at Claude Code chat ang form ay lilitaw sa itaas ng kahon ng mensahe. Ang isang bukas na katanungan ay nagdaragdag ng **?** sa tabi ng chat at pinapanatili ito sa **Aktibong chat**. Sagot sa mga karaniwang mga katanungan sa teksto sa chat.
 
 ## Maglipat sa pagitan ng mga katanungan
 

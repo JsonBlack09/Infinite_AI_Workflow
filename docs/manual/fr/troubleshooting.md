@@ -1,4 +1,4 @@
-# Troubleshooting
+# Dépannage
 
 Ouvrez la partie actuelle du chat. Vérifiez son état, son compte et la dernière action effectuée. Dans VS Code ouvrez **Vue → Sortie → Infinite AI Workflow**. Avant de réessayer une commande, vérifiez ses effets dans les fichiers ou le journal.
 

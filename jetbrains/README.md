@@ -22,7 +22,7 @@ Choose one installation method for Windows, Linux or macOS on x64 or ARM64.
 
 Restart the IDE if requested, open a trusted local project and choose
 **View → Tool Windows → Infinite AI Workflow**.
-Select **New session** to open a chat. Use the tool window actions for settings,
+Select **New chat** to open a chat. Use the tool window actions for settings,
 refresh and license management.
 
 To set up automatic rotation, connect at least two accounts in the plugin’s

@@ -14,7 +14,7 @@ Pilih model yang ada dan tahap pemikiran jika disokong. Pilihan penyedia boleh b
 | **Ruang kerja** | Edit projek dengan permintaan keizinan untuk penilaian |
 | **Akses penuh** | Tugas dipercayai yang memerlukan arahan atau fail di luar projek. Prompt biasa boleh dilangkau |
 
-Dalam sembang setempat Codex atau Claude Code, gunakan kawalan akses di sebelah penggubah atau masukkan `/permissions read-only`, `/permissions write` atau `/permissions full-access`. Mengubah akses semasa pelaksanaan mengganggu langkah semasa dan meneruskan tugas dengan keizinan baru. Tindakan sebelumnya tetap di tempatnya. Memulakan semula boleh menggunakan kuota.
+Dalam sembang setempat Codex atau Claude Code, gunakan kawalan akses di sebelah ruang mesej atau masukkan `/permissions read-only`, `/permissions write` atau `/permissions full-access`. Mengubah akses semasa pelaksanaan mengganggu langkah semasa dan meneruskan tugas dengan keizinan baru. Tindakan sebelumnya tetap di tempatnya. Memulakan semula boleh menggunakan kuota.
 
 Profil API mempunyai [keizinan tambahan](api.md). Dengan ACP program yang dipasang mengawal akses. Autopilot hanya mengendalikan permintaan yang benar-benar mencapai sembang.
 

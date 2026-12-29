@@ -8,13 +8,13 @@ Wählen Sie ein verfügbares Modell und eine Argumentationsebene aus, falls unte
 
 ## Wählen Sie Zugang aus
 
-| Mode | Geeignet für alle |
+| Modus | Geeignet für alle |
 | --- | --- |
 | **Schreibgeschützt** | Code- und Planungsänderungen erkunden |
 | **Arbeitsbereich** | Projektbearbeitungen mit Berechtigungsanfragen zur Überprüfung |
 | **Vollzugriff** | Vertrauenswürdige Aufgaben, die Befehle oder Dateien außerhalb des Projekts erfordern. Gewöhnliche Eingabeaufforderungen können umgangen werden |
 
-In einem lokalen Codex oder Claude Code Chat verwenden Sie die Zugriffssteuerung neben dem Verfasser oder geben `/permissions read-only`, `/permissions write` oder `/permissions full-access` ein. Ändert man den Zugriff während einer Ausführung, wird der aktuelle Schritt unterbrochen und die Aufgabe mit den neuen Berechtigungen fortgesetzt. Frühere Aktionen bleiben bestehen. Fortsetzen kann Quote verwenden.
+In einem lokalen Codex oder Claude Code Chat verwenden Sie die Zugriffssteuerung neben dem Eingabefeld oder geben `/permissions read-only`, `/permissions write` oder `/permissions full-access` ein. Ändert man den Zugriff während einer Ausführung, wird der aktuelle Schritt unterbrochen und die Aufgabe mit den neuen Berechtigungen fortgesetzt. Frühere Aktionen bleiben bestehen. Fortsetzen kann Quote verwenden.
 
 API Profile haben [Zusätzliche Berechtigungen anfordern](api.md). Mit ACP steuert das installierte Programm den Zugriff. Der Autopilot verarbeitet nur Anfragen, die tatsächlich den Chat erreichen.
 

@@ -14,7 +14,7 @@ Pumili ng isang magagamit na modelo at pag-iisip antas kung suportado. Ang mga p
 | **Workspace** | Pag-edit ng proyekto na may mga kahilingan sa pahintulot para sa pagsusuri |
 | **Buong access** | Trusted gawain na nangangailangan ng mga utos o mga file sa labas ng proyekto. Karaniwang prompt ay maaaring bypassed |
 
-Sa isang lokal na Codex o Claude Code chat, gamitin ang access control sa tabi ng kompositor o ipasok ang `/permissions read-only`, `/permissions write` o `/permissions full-access`. Pagbabago access sa panahon ng isang run interrupts ang kasalukuyang hakbang at resumes ang gawain sa mga bagong pahintulot. Ang mga naunang mga aksyon ay nananatiling nasa lugar. Resuming maaaring gamitin quota.
+Sa isang lokal na Codex o Claude Code chat, gamitin ang access control sa tabi ng kahon ng mensahe o ipasok ang `/permissions read-only`, `/permissions write` o `/permissions full-access`. Pagbabago access sa panahon ng isang run interrupts ang kasalukuyang hakbang at resumes ang gawain sa mga bagong pahintulot. Ang mga naunang mga aksyon ay nananatiling nasa lugar. Resuming maaaring gamitin quota.
 
 API profile ay may [karagdagang mga pahintulot](api.md). Sa ACP ang naka-install na programa ay kinokontrol ang pag-access. Ang Autopilot ay humahawak lamang ng mga kahilingan na aktwal na maabot ang chat.
 

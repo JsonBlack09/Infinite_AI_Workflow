@@ -12,7 +12,7 @@ Ang pag-ikot ay maaaring cross provider. Ang forecast ay gumagamit ng mga sukat 
 
 ## Magtakda ng isang gawain badyet
 
-Buksan ang badyet gauge malapit sa kompositor. Ang target ay sumasaklaw sa gawain at follow-ups. Checks mangyari sa mga hangganan ng tugon, kaya ang isang tugon ay maaaring tapusin sa target. Gamitin ang mga control ng provider upang limitahan ang aktwal na singil.
+Buksan ang badyet gauge malapit sa kahon ng mensahe. Ang target ay sumasaklaw sa gawain at follow-ups. Checks mangyari sa mga hangganan ng tugon, kaya ang isang tugon ay maaaring tapusin sa target. Gamitin ang mga control ng provider upang limitahan ang aktwal na singil.
 
 | Mode | Kapag gamitin ito |
 | --- | --- |

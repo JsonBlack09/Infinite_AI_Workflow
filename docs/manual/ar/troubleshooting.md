@@ -31,4 +31,4 @@
 
 في [تقرير عن خطأ](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=bug_report.yml)، يدرج نظام التشغيل وبنيته، وإصدارات برنامج التطوير المتكامل للتطبيقات والتوسعات، وطريقة التركيب، ونوع الاتصال، والخطوات، والنتائج المتوقعة والفعلية. أرفق مقتطفا من السجل المأمون بدون تفاصيل الحساب، أو الشفرة، أو عناوين الدخول أو المفاتيح.
 
-[إبلاغ عن نقطة ضعف بشكل خاص](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/.github/SECURITY.md) · [دال - المناقشات](https://github.com/JsonBlack09/Infinite_AI_Workflow/discussions) · [دعم المؤلف من خلال الإشادة](https://web.tribute.tg/d/Xmp). التبرعات اختيارية ولا توفر ترخيصا للمنظمة.
+[إبلاغ عن نقطة ضعف بشكل خاص](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/.github/SECURITY.md) · [دال - المناقشات](https://github.com/JsonBlack09/Infinite_AI_Workflow/discussions) · [دعم حقل الرسالة من خلال الإشادة](https://web.tribute.tg/d/Xmp). التبرعات اختيارية ولا توفر ترخيصا للمنظمة.

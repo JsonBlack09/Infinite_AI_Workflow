@@ -4,8 +4,8 @@
 
 - [Votre premier chat](start.md) Installez l'extension, définissez la langue et vérifiez la première réponse dans VS Code ou JetBrains.
 - [Connexions](connections.md) Choisissez un modèle local, un service cloud ou un agent de codage avec accès aux fichiers.
-- [Deux groupes avec des comptes 6 et 10](sharing.md) Voir qui obtient la tâche suivante et comment limiter le partage.
-- [Message queue](queue.md) Clarifier la tâche en cours ou planifier la prochaine.
+- [Deux groupes de 6 et 10 comptes](sharing.md) Voir qui obtient la tâche suivante et comment limiter le partage.
+- [File de messages](queue.md) Clarifier la tâche en cours ou planifier la prochaine.
 - [Quotas et statistiques](usage.md) Comparer les rapports de prévision, de budget des tâches et de token.
 - [Lorsqu'une tâche s'arrête](troubleshooting.md) Trouver la cause par message, statut HTTP ou état de chat.
 

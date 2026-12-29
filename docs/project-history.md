@@ -4,20 +4,29 @@
 
 ## 29 декабря 2026 года
 
-- Все шесть VSIX 0.9.35 прошли проверки [на целевых системах](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/52412386115)
-  и отправлены в Visual Studio Marketplace. JetBrains принял шесть ZIP
-  на проверку. Для Open VSX подготовили шесть VSIX и сверили контрольные суммы.
-  Издатель и токен пока недоступны.
-- [Справка](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/)
-  опубликована. Ссылку в описании и начальной инструкции JetBrains проверили
-  без авторизации. В [протоколе](development/verification.md#проверка-выпуска-0935)
-  приведены версия сайта и проверка VSIX из Actions.
-
-- В рабочем VS Code запущена служба 0.9.34. Подготовили [0.9.35](development/verification.md)
-  с прямой ссылкой на руководство в карточках VS Code и JetBrains.
-- По [Р70](product/decisions.md) заменили Furo на официальную тему Read the Docs,
-  добавили выбор языка с поиском и навигацию по тому же разделу для 36 языков.
-- В [план](backlog/later.md) добавлен поиск в истории текущего чата или всех чатов.
+- По [Р70](product/decisions.md) выпустили [0.9.35](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.35)
+  с прямой ссылкой на руководство в начале обеих карточек. Сверили
+  SHA-256 всех 13 файлов GitHub. Шесть VSIX прошли проверки
+  [до отправки в каталог](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/52412386115).
+- Visual Studio Marketplace и JetBrains Marketplace выдают 0.9.35
+  на Windows, Linux и macOS для x64 и ARM64. В чистом VS Code проверили
+  установку по идентификатору и Details. В JetBrains сверили одобрение,
+  файлы каждого архива и выбор по параметрам IDE. В рабочем VS Code
+  оставили установленную 0.9.34. Для Open VSX подготовили шесть VSIX
+  и контрольные суммы. Издатель и токен пока недоступны.
+- Опубликованные служба VS Code и хост JetBrains прошли проверку на
+  [пяти платформах](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/52416482181)
+  и [macOS 26 ARM64](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/52419479529).
+  В [протоколе](development/verification.md#проверка-выпуска-0935) приведены
+  номера обновлений и ограничения проверки.
+- Заменили Furo на официальную тему Read the Docs. Все 36 изданий
+  [справки](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/)
+  содержат 17 глав. Одна кнопка с поиском открывает ту же главу на другом
+  языке. В [сборке 5018648](development/readthedocs.md) исправили
+  [переводы и названия команд](issues/owner.md). Для [№69](issues/interface.md)
+  добавили в инструкции идентификатор команды лицензии.
+- По [Р71](product/decisions.md) в [план](backlog/later.md) добавлен
+  поиск в истории текущего чата или всех чатов.
 
 ## 28 декабря 2026 года
 

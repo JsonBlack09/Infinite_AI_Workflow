@@ -13,9 +13,9 @@
 
 | फ़ॉर्मेट | आधार | परिणाम पथ |
 | --- | --- | --- |
-| OpenAI गपशप पूर्णता | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI प्रतिक्रियाएँ | `https://example.com/v1` | `/v1/responses` |
-| एंथ्रोपिक संदेश | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## सिर्फ वह पहुँच प्रदान करें जिसकी आपको आवश्यकता है
 

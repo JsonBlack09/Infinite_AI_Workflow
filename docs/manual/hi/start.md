@@ -5,17 +5,17 @@
 1. VS Code 1.99 या बाद में, **एक्सटेंशन** खोलें और **Darklight** द्वारा [Infinite AI Workflow](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite) ढूंढें. `Darklight.octoai-infinite` के लिए खोजें और **संस्थापित करें** चुनें.
 2. हस्तचालित संस्थापना के लिए, **VSIX** को [रिलीज](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest) से डाउनलोड करें Windows, Linux या macOS के लिए और मिलता जुलता x64 या ARM64 आर्किटेक्चर. **एक्सटेंशन → … → VSIX से संस्थापित करें...** चुनें और उस फ़ाइल को चुनें.
 3. एक विश्वसनीय फ़ोल्डर खोलें जिसे आप जानते हैं. क्रिया पट्टी में ऑक्टोपस प्रतीक चुनें या कमांड पैलेट में **Infinite AI Workflow: चैट खोलें** चलाएँ.
-4. यह अंग्रेजी में शुरू होता है। कम्पोजर के बगल में ग्लोब या **☰ → सेटिंग्स खोलें → सामान्य → इंटरफ़ेस की भाषा** का प्रयोग करें. संपादक के साथ मेल खाने के लिए **VS Code की भाषा का प्रयोग करें** चुनें. कमांड पैलेट हमेशा संपादक भाषा का पालन करता है।
+4. यह अंग्रेजी में शुरू होता है। संदेश बॉक्स के बगल में ग्लोब या **☰ → Open Settings → General → Interface language** का प्रयोग करें. संपादक के साथ मेल खाने के लिए **Follow VS Code** चुनें. कमांड पैलेट हमेशा संपादक भाषा का पालन करता है।
 
 ## JetBrains
 
-एक IDE संस्करण 2026.1 या बाद में, खोलें **सेटिंग्स → प्लगइन → बाजार**, ढूंढें [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow) और चुनें **संस्थापित करें**. 2024.3 से हस्तचालित संस्थापना के लिए, अपने प्लेटफार्म के लिए JetBrains प्लगइन ZIP डाउनलोड करें. **सेटिंग्स → प्लगइन → ⚙ → डिस्क से प्लगइन संस्थापित करें...** में अखंड अभिलेख चुनें.
+एक IDE संस्करण 2026.1 या बाद में, खोलें **Settings → Plugins → Marketplace**, ढूंढें [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow) और चुनें **Install**. 2024.3 से हस्तचालित संस्थापना के लिए, अपने प्लेटफार्म के लिए JetBrains प्लगइन ZIP डाउनलोड करें. **Settings → Plugins → ⚙ → Install Plugin from Disk…** में अखंड अभिलेख चुनें.
 
-यदि पूछा जाए तो फिर से प्रारंभ करें. एक विश्वसनीय स्थानीय परियोजना खोलें और चुनें **दृश्य → औज़ार Windows → Infinite AI Workflow → नई चैट**. विन्यास तथा लाइसेंस प्रबंधन के लिए औज़ार विंडो क्रियाएँ इस्तेमाल करें.
+यदि पूछा जाए तो फिर से प्रारंभ करें. एक विश्वसनीय स्थानीय परियोजना खोलें और चुनें **View → Tool Windows → Infinite AI Workflow → New chat**. विन्यास तथा लाइसेंस प्रबंधन के लिए औज़ार विंडो क्रियाएँ इस्तेमाल करें.
 
 ## भेजने से पहले
 
-अपने उपयोग की पुष्टि करें. VS Code में चलाएँ **Infinite AI Workflow: लाइसेंस**. यह स्थान स्थानीय रूप से गढ़वाल कहा जाता है। व्यक्ति परियोजना का उपयोग मुफ्त में कर सकते हैं, जिसमें वाणिज्यिक ग्राहक कार्य भी शामिल है। संगठनों को अपने काम के लिए भुगतान लाइसेंस की आवश्यकता होती है। [परियोजना शर्तें](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE) या [लाइसेंस अनुरोध करें](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml) देखें
+अपने उपयोग की पुष्टि करें. VS Code में चलाएँ **Infinite AI Workflow: License** (`octoaiInfinite.license`). यह स्थान स्थानीय रूप से गढ़वाल कहा जाता है। व्यक्ति परियोजना का उपयोग मुफ्त में कर सकते हैं, जिसमें वाणिज्यिक ग्राहक कार्य भी शामिल है। संगठनों को अपने काम के लिए भुगतान लाइसेंस की आवश्यकता होती है। [परियोजना शर्तें](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE) या [लाइसेंस अनुरोध करें](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml) देखें
 
 1. **☰ → सेटिंग्स खोलें → कनेक्शन → कनेक्शन जोड़ें** और [मॉडल या एजेंट चुनें](connections.md) खोलें.
 2. **नई चैट** या **सहेजें और गपशप प्रारंभ करें** चुनें. अपने पहले एजेंट चलाने के लिए **केवल पढ़ें** चुनें और फ़ोल्डर जाँचें.

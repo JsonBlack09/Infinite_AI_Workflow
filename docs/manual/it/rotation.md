@@ -5,8 +5,8 @@ Quando un account raggiunge il limite, l'estensione sceglie automaticamente il s
 ## Abilitare la commutazione automatica
 
 1. Aprire il **Impostazioni → Connessioni**. Accedi ad almeno due account idonei. Per i profili API abilitare **Rotazione automatica** e concedere gli strumenti necessari per l'attività.
-2. Aprire **Impostazioni → Gruppi** e [Aggiungere gli account a un gruppo](groups.md). Sotto **Rotazione**, scegli una strategia e decidi cosa succede al limite. Salvare il gruppo.
-3. Nel selettore account, fare clic sul nome del gruppo per utilizzare prima i suoi membri. Usa l'icona accanto al nome per cambiare la strategia. **Disattivato** disabilita la commutazione.
+2. Aprire **Settings → Groups** e [Aggiungere gli account a un gruppo](groups.md). Sotto **Rotation**, scegli una strategia e decidi cosa succede al limite. Salvare il gruppo.
+3. Nel selettore account, fare clic sul nome del gruppo per utilizzare prima i suoi membri. Usa l'icona accanto al nome per cambiare la strategia. **Off** disabilita la commutazione.
 4. Controllare il [bilancio](usage.md). Un token target consente la commutazione. Un budget percentuale settimanale fissa l'attività a un account.
 
 ## Confronta le strategie
@@ -15,8 +15,8 @@ Il primo conto è al suo limite. Il secondo ha 40% quota settimanale rimanente e
 
 | Strategia | Prossimo account |
 | --- | --- |
-| **In ordine di lista** | Il secondo conto. La selezione si conclude alla fine dell'elenco |
-| **Quota settimanale rimanente** | Il terzo racconto. Questo è l'impostazione predefinita per le nuove chat. Le cravatte seguono l'ordine della lista |
+| **In order** | Il secondo conto. La selezione si conclude alla fine dell'elenco |
+| **Most weekly quota left** | Il terzo racconto. Questo è l'impostazione predefinita per le nuove chat. Le cravatte seguono l'ordine della lista |
 
 I conti senza letture settimanali si classificano dietro quelli misurati. Senza letture, si applica l'ordine della lista. Seguire e cambiare strategia mantenendo il conto corrente. Selezionare nuovamente **Auto** per scegliere nuovamente. Con lo switching disabilitato, **Auto** inizia con il primo account disponibile e rimane lì.
 

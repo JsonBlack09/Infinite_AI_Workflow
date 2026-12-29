@@ -5,8 +5,8 @@ Bir hesap limitine ulaştığında, uzantısı otomatik olarak aynı veya başka
 ## Otomatik geçiş etkinleştir
 
 1. Aç **Ayarlar → Bağlantılar**. En az iki uygun hesaba giriş yapın. API profilleri için **Otomatik geçiş**'yi etkinleştir ve görev için gerekli araçları sağla.
-2. **Ayarlar → Gruplar** ve [hesapları bir gruba ekle](groups.md)'yi açın. **Dönme** altında, bir strateji seç ve limitte ne olacağına karar ver. Grubu kurtar.
-3. Hesap seçicisinde, üyelerini önce kullanmak için grubun adını tıklayın. Strateji değiştirmek için adının yanındaki simgeyi kullanın. **Kapalı** geçişi engeller.
+2. **Settings → Groups** ve [hesapları bir gruba ekle](groups.md)'yi açın. **Rotation** altında, bir strateji seç ve limitte ne olacağına karar ver. Grubu kurtar.
+3. Hesap seçicisinde, üyelerini önce kullanmak için grubun adını tıklayın. Strateji değiştirmek için adının yanındaki simgeyi kullanın. **Off** geçişi engeller.
 4. [bütçe](usage.md)'i kontrol et. Bir sembolik hedef değişimi sağlar. Haftalık yüzde bütçesi görevi tek bir hesaba bağlar.
 
 ## Stratejileri karşılaştır
@@ -15,8 +15,8 @@ Birinci hesabın geri kalan kotası yok. İkincisinin haftalık kotası 40% ve �
 
 | Strateji | Sonraki hesap |
 | --- | --- |
-| **Liste düzeniyle** | İkinci hesap. Seçim listenin sonunda döndürülür |
-| **Haftalık kotanın geri kalanının çoğu** | Üçüncü hesap. Bu yeni sohbetler için varsayılandır. Bağlar liste sırasına göre |
+| **In order** | İkinci hesap. Seçim listenin sonunda döndürülür |
+| **Most weekly quota left** | Üçüncü hesap. Bu yeni sohbetler için varsayılandır. Bağlar liste sırasına göre |
 
 Haftalık okuma olmayan hesaplar ölçülen hesapların gerisinde yer alıyor. Okuma yoksa, liste sırası geçerli. İzleme ve strateji değişiklikleri cari hesabın açık kalmasını sağlar. Yeniden seçmek için **Otomatik**'i tekrar seçin. Değişim engellenmişse, **Otomatik** ilk mevcut hesapla başlar ve orada kalır.
 

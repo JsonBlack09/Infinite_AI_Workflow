@@ -12,7 +12,7 @@ Rotational inaweza kuvuka watoa. utabiri hutumia vipimo kutoka kwa mtoa sasa. **
 
 ## Kuanzisha kazi bajeti
 
-Kufungua bajeti gauge karibu na mtungaji. lengo linajumuisha kazi na kufuatilia. Uchunguzi hutokea katika mipaka ya majibu, hivyo majibu inaweza kumalizika juu ya lengo. Matumizi ya udhibiti wa mtoa kudhibiti ada halisi.
+Kufungua bajeti gauge karibu na kisanduku cha ujumbe. lengo linajumuisha kazi na kufuatilia. Uchunguzi hutokea katika mipaka ya majibu, hivyo majibu inaweza kumalizika juu ya lengo. Matumizi ya udhibiti wa mtoa kudhibiti ada halisi.
 
 | Mtindo | Wakati wa kutumia |
 | --- | --- |

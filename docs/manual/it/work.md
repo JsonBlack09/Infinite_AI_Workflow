@@ -14,7 +14,7 @@ Scegliere un modello disponibile e un livello di ragionamento se supportato. Le 
 | **Area di lavoro** | Modifiche di progetto con richieste di autorizzazione per la revisione |
 | **Accesso completo** | Attività attendibili che richiedono comandi o file esterni al progetto. I prompt ordinari possono essere ignorati |
 
-In una chat locale Codex o Claude Code, usare il controllo di accesso accanto al compositore o inserire `/permissions read-only`, `/permissions write` o `/permissions full-access`. La modifica dell'accesso durante un'esecuzione interrompe il passaggio corrente e riprende l'attività con le nuove autorizzazioni. Le azioni precedenti rimangono in vigore. La ripresa può utilizzare quota.
+In una chat locale Codex o Claude Code, usare il controllo di accesso accanto al campo del messaggio o inserire `/permissions read-only`, `/permissions write` o `/permissions full-access`. La modifica dell'accesso durante un'esecuzione interrompe il passaggio corrente e riprende l'attività con le nuove autorizzazioni. Le azioni precedenti rimangono in vigore. La ripresa può utilizzare quota.
 
 I profili API hanno [Permessi aggiuntivi](api.md). Con ACP il programma installato controlla l'accesso. Autopilot gestisce solo le richieste che raggiungono effettivamente la chat.
 

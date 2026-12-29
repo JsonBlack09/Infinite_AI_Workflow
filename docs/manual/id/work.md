@@ -14,7 +14,7 @@ Pilih model dan tingkat penalaran yang tersedia jika didukung. Pilihan penyedia 
 | **Ruang kerja** | Proyek mengedit dengan permintaan izin untuk tinjauan |
 | **Akses penuh** | Tugas yang dipercaya yang memerlukan perintah atau berkas di luar proyek. Prompt biasa dapat diabaikan |
 
-Dalam obrolan lokal Codex atau Claude Code, gunakan kontrol akses di samping komponis atau masukkan `/permissions read-only`, `/permissions write` atau `/permissions full-access`. Mengubah akses selama berjalan mengganggu langkah saat ini dan melanjutkan tugas dengan izin baru. Tindakan sebelumnya tetap berlaku. Melanjutkan bisa menggunakan kuota.
+Dalam obrolan lokal Codex atau Claude Code, gunakan kontrol akses di samping kolom pesan atau masukkan `/permissions read-only`, `/permissions write` atau `/permissions full-access`. Mengubah akses selama berjalan mengganggu langkah saat ini dan melanjutkan tugas dengan izin baru. Tindakan sebelumnya tetap berlaku. Melanjutkan bisa menggunakan kuota.
 
 Profil API memiliki [keizinan tambahan](api.md). Dengan ACP program yang terinstal mengendalikan akses. Autopilot hanya menangani permintaan yang benar-benar mencapai obrolan.
 

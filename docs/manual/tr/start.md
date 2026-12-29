@@ -4,18 +4,18 @@
 
 1. VS Code 1.99 veya daha sonra, **Uzantılar**'ü açın ve [Infinite AI Workflow](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite)'ü **Darklight** ile bulun. `Darklight.octoai-infinite` için ara ve **Kurul** seçin.
 2. El ile kurulum için, **VSIX**'i [Yayınlanmalar](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/latest)'den Windows, Linux veya macOS için ve eşleşen x64 veya ARM64 mimarisini indirin. **Uzantılar → … → VSIX'ten Kurulum...**'i seçin ve dosyayı seçin.
-3. Bilidiğiniz güvenilir bir klasörü açın. Aktivite Çubuğu' nda ahtapot simgesini seçin veya Komut Paleti' nde **Infinite AI Workflow: Sohbet Aç**' i çalıştırın.
-4. Arayüz İngilizce başlar. Kompozitörün yanındaki küre veya **☰ → Ayarları aç → Genel → Arayüz dili**'i kullanın. Düzenleyiciye eşleşmek için **VS Code dilini kullan** seçin. Komut Paleti her zaman editör dilini izler.
+3. Bilidiğiniz güvenilir bir klasörü açın. Aktivite Çubuğu' nda ahtapot simgesini seçin veya Komut Paleti' nde **Infinite AI Workflow: Sohbeti aç**' i çalıştırın.
+4. Arayüz İngilizce başlar. Mesaj kutusunun yanındaki küre veya **☰ → Open Settings → General → Interface language**'i kullanın. Düzenleyiciye eşleşmek için **Follow VS Code** seçin. Komut Paleti her zaman editör dilini izler.
 
 ## JetBrains
 
-IDE sürümü 2026.1 veya daha sonraki bir sürümde, **Ayarlar → Eklentiler → Pazar yeri** açın, [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow) bul ve **Kurul** seçin. 2024.3'den el ile kurulum için, platformunuz için JetBrains eklenti ZIP'ini indirin. **Ayarlar → Eklentiler → ⚙ → Eklentiyi Diskten Yükle...**'de bozulmadan arşivi seç.
+IDE sürümü 2026.1 veya daha sonraki bir sürümde, **Settings → Plugins → Marketplace** açın, [Infinite AI Workflow](https://plugins.jetbrains.com/plugin/37714-infinite-ai-workflow) bul ve **Install** seçin. 2024.3'den el ile kurulum için, platformunuz için JetBrains eklenti ZIP'ini indirin. **Settings → Plugins → ⚙ → Install Plugin from Disk…**'de bozulmadan arşivi seç.
 
-Sorun çıkarsa yeniden başlat. Güvenilir bir yerel projeyi açın ve **Görüntü → Araç Windows → Infinite AI Workflow → Yeni sohbet** seçin. Ayarlamalar ve lisans yönetimi için araç penceresinin eylemlerini kullanın.
+Sorun çıkarsa yeniden başlat. Güvenilir bir yerel projeyi açın ve **View → Tool Windows → Infinite AI Workflow → New chat** seçin. Ayarlamalar ve lisans yönetimi için araç penceresinin eylemlerini kullanın.
 
 ## Göndermeden önce
 
-Kullanımını doğrula. VS Code'de **Infinite AI Workflow: Lisans**'yi çalıştır. Seçim yerel olarak depolanıyor. Bireysel kullanıcılar projeyi ücretsiz olarak kullanabilirler, ticari müşteri çalışmaları da dahil. Örgütler, kendi adına çalışmak için ücretli bir lisansa ihtiyaç duyarlar. [proje şartı](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE) veya [lisans iste](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml)'ye bakınız.
+Kullanımını doğrula. VS Code'de **Infinite AI Workflow: License** (`octoaiInfinite.license`)'yi çalıştır. Seçim yerel olarak depolanıyor. Bireysel kullanıcılar projeyi ücretsiz olarak kullanabilirler, ticari müşteri çalışmaları da dahil. Örgütler, kendi adına çalışmak için ücretli bir lisansa ihtiyaç duyarlar. [proje şartı](https://github.com/JsonBlack09/Infinite_AI_Workflow/blob/main/LICENSE) veya [lisans iste](https://github.com/JsonBlack09/Infinite_AI_Workflow/issues/new?template=organization_license.yml)'ye bakınız.
 
 1. **☰ → Ayarları aç → Bağlantılar → Bağlantı ekle** ve [Model veya ajan seç](connections.md)'yi açın.
 2. **Yeni sohbet** veya **Kaydet ve sohbete başla** seçin. İlk ajanınızı çalıştırmak için **Salt okunur** seçin ve dizini kontrol edin.

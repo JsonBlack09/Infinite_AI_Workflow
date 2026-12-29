@@ -5,10 +5,10 @@ Um grupo de conta determina quem pode executar uma tarefa. Uma pasta de chat org
 ## Criar e selecionar um grupo
 
 1. Abra o **Configurações → Conexões**. Ative as contas, termine o login e permita [Rotação automática](api.md) nos perfis participantes API.
-2. Selecione **Configurações → Grupos → Novo grupo de pessoas**. Escolha um nome exclusivo até 60 caracteres. Os nomes são insensitivos a maiúsculas e minúsculas.
+2. Selecione **Settings → Groups → New group**. Escolha um nome exclusivo até 60 caracteres. Os nomes são insensitivos a maiúsculas e minúsculas.
 3. Adicione membros na guia **Contas**. Cada conta pertence a no máximo um grupo. Use **…** em um membro para reorganizá-lo ou movê-lo entre grupos.
-4. Em **Rotação**, defina a estratégia e a ação a ser tomada no limite. Escolha **Salvar o grupo**.
-5. Clique no **nome do grupo** no seletor de conta para selecioná-la para sua próxima solicitação. O ícone à esquerda muda a estratégia do grupo. Verifique o nome antes de enviar. Você também pode atribuir um grupo ao criar ou renomear uma pasta de bate-papo. **Nenhuma restrição de grupo** remove essa atribuição.
+4. Em **Rotation**, defina a estratégia e a ação a ser tomada no limite. Escolha **Save group**.
+5. Clique no **nome do grupo** no seletor de conta para selecioná-la para sua próxima solicitação. O ícone à esquerda muda a estratégia do grupo. Verifique o nome antes de enviar. Você também pode atribuir um grupo ao criar ou renomear uma pasta de bate-papo. **No group restriction** remove essa atribuição.
 
 ![A guia Contas mostra seis membros e um menu em cada linha](../../product/vscode-groups-members-0928.png)
 
@@ -24,11 +24,11 @@ Contas que podem começar agora têm prioridade. Dessas, o serviço prefere o me
 
 | Estratégia | Resultado |
 | --- | --- |
-| **Maior quota semanal restante** | O maior percentual semanal restante ganha. Leituras iguais seguem a ordem da lista |
-| **Em ordem de lista** | Segue a ordem dos membros do grupo |
-| **Desativado** | Desativa a comutação automática. O grupo também deixa de oferecer candidatos a outros grupos |
+| **Most weekly quota left** | O maior percentual semanal restante ganha. Leituras iguais seguem a ordem da lista |
+| **In order** | Segue a ordem dos membros do grupo |
+| **Off** | Desativa a comutação automática. O grupo também deixa de oferecer candidatos a outros grupos |
 
-Em um novo chat, **Auto** pode escolher entre provedores elegíveis. Uma seleção de modelo pode restringir o provedor. O ícone ao lado de **Não agrupado** também controla **Auto**. Selecione um grupo explicitamente para começar com seus membros.
+Em um novo chat, **Auto** pode escolher entre provedores elegíveis. Uma seleção de modelo pode restringir o provedor. O ícone ao lado de **Ungrouped** também controla **Auto**. Selecione um grupo explicitamente para começar com seus membros.
 
 ## Leitura das contagens do grupo
 
@@ -51,11 +51,11 @@ A tabela é aberta à direita da lista de grupos ou à esquerda em um layout da 
 
 ![Exemplo de previsão de quota em 0.9.32 com a tabela de contas à direita da lista de grupos](../../product/vscode-group-side-0932.png)
 
-- **Redefinir** lista a redefinição mais antiga conhecida em primeiro lugar. Uma conta que atingiu dois limites pode ter que esperar por ambos. O dia da semana aparece antes da hora local. Passe o mouse sobre a hora para ver a data completa.
-- Clique em **Conta**, **Plano**, **5h**, **Semana** ou **Redefinir**. Clique novamente para inverter a classificação. Valores ausentes aparecem como traços e ficam no final.
-- A classificação afeta apenas a exibição. Altere a ordem de rotação em **Configurações → Grupos → Contas**.
+- **Reset** lista a redefinição mais antiga conhecida em primeiro lugar. Uma conta que atingiu dois limites pode ter que esperar por ambos. O dia da semana aparece antes da hora local. Passe o mouse sobre a hora para ver a data completa.
+- Clique em **Account**, **Plan**, **5h**, **Week** ou **Reset**. Clique novamente para inverter a classificação. Valores ausentes aparecem como traços e ficam no final.
+- A classificação afeta apenas a exibição. Altere a ordem de rotação em **Settings → Groups → Accounts**.
 
-Clique no **pasta à esquerda do ícone do provedor** para ver o endereço completo e contagens de disponibilidade para outros grupos. Selecione um destino, **Não agrupado** ou **Criar grupo...**. A alteração é salva imediatamente e a conta se junta ao final da lista de destino. Uma tarefa em execução continua e o chat mantém o grupo selecionado.
+Clique no **pasta à esquerda do ícone do provedor** para ver o endereço completo e contagens de disponibilidade para outros grupos. Selecione um destino, **Ungrouped** ou **Criar grupo...**. A alteração é salva imediatamente e a conta se junta ao final da lista de destino. Uma tarefa em execução continua e o chat mantém o grupo selecionado.
 
 A mesa permanece aberta para mais movimentos. Enquanto o seletor estiver aberto, **Desfazer** restaura a última conta movida para sua posição original. Pressione **Esc** para fechar a lista de destino, depois a tabela e depois o seletor.
 
@@ -71,25 +71,25 @@ Com a troca ativada, a ação escolhida se aplica quando todos os membros elegí
 
 | Ação | Onde o serviço olha |
 | --- | --- |
-| **Aguarde para reiniciar** | O grupo original após uma redefinição |
-| **Usar uma conta não agrupada** | Uma conta selecionada ou a escolha da estratégia Ungrouped |
-| **Usar outro grupo** | Um grupo específico ou todos os grupos que permitem o compartilhamento |
-| **Use qualquer conta disponível** | Compartilhamento de grupos e contas não agrupadas |
+| **Wait for reset** | O grupo original após uma redefinição |
+| **Use an ungrouped account** | Uma conta selecionada ou a escolha da estratégia Ungrouped |
+| **Use another group** | Um grupo específico ou todos os grupos que permitem o compartilhamento |
+| **Use any available account** | Compartilhamento de grupos e contas não agrupadas |
 
 Cada fonte oferece um candidato usando sua própria estratégia. Se vários candidatos se qualificarem, o grupo original os compara por carga e sua própria estratégia. Se você nomeou uma única fonte, a pesquisa permanece dentro dessa escolha, mesmo quando ela não estiver disponível. Revise [o que pode ir para outro provedor](rotation.md) antes de ativar o compartilhamento.
 
 ## Configurações avançadas
 
-Novos grupos começam com **Configurações avançadas** desligado. Compartilhamento, várias tarefas e execução paralela são permitidas. O trabalho próprio do grupo não tem prioridade. Os grupos salvos antes da existência dessa opção mantêm suas restrições com as configurações avançadas ativadas. Ao desligá-lo, aplicam-se as regras comuns. Ativá-lo novamente restaura suas escolhas salvas.
+Novos grupos começam com **Advanced settings** desligado. Compartilhamento, várias tarefas e execução paralela são permitidas. O trabalho próprio do grupo não tem prioridade. Os grupos salvos antes da existência dessa opção mantêm suas restrições com as configurações avançadas ativadas. Ao desligá-lo, aplicam-se as regras comuns. Ativá-lo novamente restaura suas escolhas salvas.
 
 ![O grupo de tradução permite compartilhamento e tarefas paralelas e prioriza seus próprios pedidos](../../product/vscode-groups-advanced-0928.png)
 
-Verifique o grupo **que possui a conta**. Desmarque **Permitir que outros grupos usem as contas desse grupo** para parar de oferecer membros a outros grupos. Com o compartilhamento habilitado, **Priorizar as tarefas deste grupo** dá prioridade ao trabalho pendente do proprietário. As tarefas em execução continuam.
+Verifique o grupo **que possui a conta**. Desmarque **Allow other groups to use this group’s accounts** para parar de oferecer membros a outros grupos. Com o compartilhamento habilitado, **Prioritize this group’s tasks** dá prioridade ao trabalho pendente do proprietário. As tarefas em execução continuam.
 
-| Permitir várias tarefas em uma conta | Permitir que tarefas sejam executadas em paralelo | Quando todos os membros elegíveis estiverem ocupados |
+| Allow multiple tasks on one account | Allow tasks to run in parallel | Quando todos os membros elegíveis estiverem ocupados |
 | --- | --- | --- |
-| Desligado | Escondido | Espere por uma conta gratuita sem atribuir uma |
-| On | Desligado | Colocar em fila uma conta específica até que ela fique livre |
+| Off | Hidden | Espere por uma conta livre sem atribuir uma |
+| On | Off | Colocar em fila uma conta específica até que ela fique livre |
 | On | On | Iniciar outra tarefa se a quota e a capacidade de serviço permitirem |
 
 Chats paralelos podem editar os mesmos arquivos. Use pastas de trabalho separadas ou execute alterações relacionadas em sequência. O [fila de mensagens](queue.md) controla solicitações dentro de um chat.

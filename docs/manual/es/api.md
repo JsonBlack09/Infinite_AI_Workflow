@@ -13,9 +13,9 @@ Habilitar la rotación o los permisos de agente revela **Ventana de contexto en 
 
 | Formato | Base | Trayectoria resultante |
 | --- | --- | --- |
-| OpenAI Compleciones de chat | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Respuestas | `https://example.com/v1` | `/v1/responses` |
-| Mensajes antrópicos | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Conceda solo el acceso que necesita
 

@@ -2,7 +2,7 @@
 
 ## Choisissez le bon fichier
 
-| Objectif | Action | Excluded |
+| Objectif | Action | Éléments exclus |
 | --- | --- | --- |
 | Déplacer des comptes et des préférences | Exportation et importation `.octoai` ou JSON | Chats, tokens, mots de passe et clés API |
 | Gardez une conversation lisible | Exporter le chat vers Markdown ou JSON | Contenu des pièces jointes et journaux d'outils |

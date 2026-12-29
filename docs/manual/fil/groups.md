@@ -5,10 +5,10 @@ Ang isang grupo ng account ay tumutukoy na maaaring patakbuhin ang isang gawain.
 ## Lumikha at pumili ng isang grupo
 
 1. Buksan ang **Mga setting → Mga koneksyon**. I-enable ang mga account, tapusin ang pag-sign in at payagan ang [Awtomatikong pagpapalit](api.md) sa mga kalahok API profile.
-2. Pumili ng **Mga setting → Mga grupo → Bagong grupo**. Pumili ng isang natatanging pangalan hanggang sa 60 character. Ang mga pangalan ay kaso insensitive.
+2. Pumili ng **Settings → Groups → New group**. Pumili ng isang natatanging pangalan hanggang sa 60 character. Ang mga pangalan ay kaso insensitive.
 3. Magdagdag ng mga miyembro sa **Mga account** tab. Ang bawat account ay kabilang sa hindi bababa sa isang grupo. Gamitin ang **…** sa isang miyembro upang muling ayusin ito o ilipat ito sa pagitan ng mga grupo.
-4. Sa ilalim ng **Paglipat**, itakda ang diskarte at ang pagkilos na gawin sa limitasyon. Pumili ng **I-save ang grupo**.
-5. I-click ang **pangalan ng grupo** sa tagapili ng account upang piliin ito para sa susunod mong kahilingan. Ang icon sa kaliwa nito ay nagbabago ang stratehiya ng grupo. Tingnan ang pangalan bago magpadala. Maaari mo ring italaga ang isang grupo kapag lumilikha o nagbabago ng pangalan ng isang folder ng chat. **Walang grupo paghihigpit** ay inaalis na pagtatalaga.
+4. Sa ilalim ng **Rotation**, itakda ang diskarte at ang pagkilos na gawin sa limitasyon. Pumili ng **Save group**.
+5. I-click ang **pangalan ng grupo** sa tagapili ng account upang piliin ito para sa susunod mong kahilingan. Ang icon sa kaliwa nito ay nagbabago ang stratehiya ng grupo. Tingnan ang pangalan bago magpadala. Maaari mo ring italaga ang isang grupo kapag lumilikha o nagbabago ng pangalan ng isang folder ng chat. **No group restriction** ay inaalis na pagtatalaga.
 
 ![Ang Accounts tab ay nagpapakita ng anim na mga miyembro at isang menu sa bawat hilera](../../product/vscode-groups-members-0928.png)
 
@@ -24,11 +24,11 @@ Account na maaaring simulan ngayon kumuha ng paunang-una. Sa mga ito, ang serbis
 
 | Estratehiya | Resulta |
 | --- | --- |
-| **Karamihan sa lingguhang quota kaliwa** | Ang pinakamataas na natitirang lingguhang porsyento ay nanalo. Parehong mga pagbabasa sundin ang listahan order |
-| **Sa pagkakasunud-sunod ng listahan** | Sumunod sa grupo ng miyembro order |
-| **Naka-off** | Hindi pinapayagan ang awtomatikong paglipat. Ang grupo din tumitigil nag-aalok ng mga kandidato sa iba pang mga grupo |
+| **Most weekly quota left** | Ang pinakamataas na natitirang lingguhang porsyento ay nanalo. Parehong mga pagbabasa sundin ang listahan order |
+| **In order** | Sumunod sa grupo ng miyembro order |
+| **Off** | Hindi pinapayagan ang awtomatikong paglipat. Ang grupo din tumitigil nag-aalok ng mga kandidato sa iba pang mga grupo |
 
-Sa isang bagong chat, maaaring pumili ang **Awtomatiko** sa pagitan ng mga kwalipikadong provider. Ang isang modelo ng pagpili ay maaaring paghigpitan ang provider. Ang icon sa tabi ng **Hindi na-grupo** din ang kontrol **Awtomatiko**. Piliin ang isang grupo ng malinaw na magsimula sa mga miyembro nito.
+Sa isang bagong chat, maaaring pumili ang **Awtomatiko** sa pagitan ng mga kwalipikadong provider. Ang isang modelo ng pagpili ay maaaring paghigpitan ang provider. Ang icon sa tabi ng **Ungrouped** din ang kontrol **Awtomatiko**. Piliin ang isang grupo ng malinaw na magsimula sa mga miyembro nito.
 
 ## Pagbasa ng grupo counts
 
@@ -51,11 +51,11 @@ Ang table ay bubukas sa kanan ng listahan ng grupo, o sa kaliwa sa isang kanan-s
 
 ![Sample quota hula sa 0.9.32 sa mga talahanayan ng account sa kanan ng listahan ng grupo](../../product/vscode-group-side-0932.png)
 
-- **Ibalik** listahan ng mga pinakalumang kilala darating reset unang. Ang isang account na umabot ng dalawang limitasyon ay maaaring maghintay para sa parehong. Ang araw ng linggo ay lumalabas bago ang lokal na oras. I-hover ang oras para sa buong petsa.
-- Mag-click sa **Ang user account**, **Plano**, **5h**, **Linggo** o **Ibalik**. Mag-click muli upang ibalik ang uri. Walang halaga ay lilitaw bilang dashes at manatili sa dulo.
-- Pag-uuri ay nakakaapekto lamang sa view. Baguhin ang order ng pag-ikot sa ilalim ng **Mga setting → Mga grupo → Mga account**.
+- **Reset** listahan ng mga pinakalumang kilala darating reset unang. Ang isang account na umabot ng dalawang limitasyon ay maaaring maghintay para sa parehong. Ang araw ng linggo ay lumalabas bago ang lokal na oras. I-hover ang oras para sa buong petsa.
+- Mag-click sa **Account**, **Plan**, **5h**, **Week** o **Reset**. Mag-click muli upang ibalik ang uri. Walang halaga ay lilitaw bilang dashes at manatili sa dulo.
+- Pag-uuri ay nakakaapekto lamang sa view. Baguhin ang order ng pag-ikot sa ilalim ng **Settings → Groups → Accounts**.
 
-I-click ang **folder sa kaliwa ng icon provider** upang makita ang buong address at availability counts para sa iba pang mga grupo. Pumili ng isang destinasyon, **Hindi na-grupo** o **Lumikha ng grupo...**. Ang pagbabago ay agad na nai-save at ang account ay sumali sa dulo ng listahan ng destinasyon. Ang isang tumakbo gawain ay patuloy at ang chat ay nananatiling ang kanyang napili grupo.
+I-click ang **folder sa kaliwa ng icon provider** upang makita ang buong address at availability counts para sa iba pang mga grupo. Pumili ng isang destinasyon, **Ungrouped** o **Lumikha ng grupo...**. Ang pagbabago ay agad na nai-save at ang account ay sumali sa dulo ng listahan ng destinasyon. Ang isang tumakbo gawain ay patuloy at ang chat ay nananatiling ang kanyang napili grupo.
 
 Ang talahanayan ay nananatiling bukas para sa karagdagang mga paglipat. Habang ang picker ay bukas, **Ibalik** restores ang huling inilipat account sa orihinal na posisyon nito. I-press ang **Esc** upang isara ang listahan ng destinasyon, pagkatapos ay ang talahanayan, pagkatapos ay ang picker.
 
@@ -71,26 +71,26 @@ Sa switching pinagana, ang piniling aksyon ay nalalapat sa sandaling ang lahat n
 
 | Pagkilos | Saan ang serbisyo ay tumitingin |
 | --- | --- |
-| **Maghintay para sa reset** | Ang orihinal na grupo pagkatapos ng isang reset |
-| **Gamitin ang isang hindi nagrupong account** | Ang isang napili account o ang pagpili ng Ungrouped diskarte |
-| **Gamitin ang ibang grupo** | Isang tiyak na grupo o lahat ng grupo na nagpapahintulot sa pagbabahagi |
-| **Gamitin ang anumang magagamit na account** | Pagbabahagi ng mga grupo at hindi nagrupong account |
+| **Wait for reset** | Ang orihinal na grupo pagkatapos ng isang reset |
+| **Use an ungrouped account** | Ang isang napili account o ang pagpili ng Ungrouped diskarte |
+| **Use another group** | Isang tiyak na grupo o lahat ng grupo na nagpapahintulot sa pagbabahagi |
+| **Use any available account** | Pagbabahagi ng mga grupo at hindi nagrupong account |
 
 Ang bawat pinagmulan ay nag-aalok ng isang kandidato gamit ang kanyang sariling diskarte. Kung ang ilang mga kandidato kwalipikado, ang orihinal na grupo ay ihahambing ang mga ito sa pamamagitan ng load at ang sarili nitong diskarte. Kung pinangalanan mo ang isang solong pinagmulan, ang paghahanap ay nananatiling sa loob na pagpipilian kahit na kapag ito ay hindi magagamit. Tingnan ang [ano ang maaaring pumunta sa iba pang provider](rotation.md) bago paganahin ang pagbabahagi.
 
 ## Advanced na mga setting
 
-Bagong grupo simulan sa **Advanced na mga setting** off. Ang pagbabahagi, maramihang mga gawain at parallel pagpapatupad ay pinapayagan. Ang sariling trabaho ng grupo ay walang priyoridad. Ang mga grupo na nai-save bago ang switch na ito ay umiiral ay mananatili ang kanilang mga paghihigpit sa mga advanced na setting sa. Ang pag-off nito ay nagpapatupad ng mga karaniwang patakaran. Ang pag-on muli nito ay ipagbabalik ang iyong mga naka-save na pagpipilian.
+Bagong grupo simulan sa **Advanced settings** off. Ang pagbabahagi, maramihang mga gawain at parallel pagpapatupad ay pinapayagan. Ang sariling trabaho ng grupo ay walang priyoridad. Ang mga grupo na nai-save bago ang switch na ito ay umiiral ay mananatili ang kanilang mga paghihigpit sa mga advanced na setting sa. Ang pag-off nito ay nagpapatupad ng mga karaniwang patakaran. Ang pag-on muli nito ay ipagbabalik ang iyong mga naka-save na pagpipilian.
 
 ![Ang grupo ng pagsasalin ay nagbibigay-daan sa pagbabahagi at parallel na gawain at prioritizes sariling mga kahilingan nito](../../product/vscode-groups-advanced-0928.png)
 
-Tingnan ang grupo **na nagmamay-ari ng account**. I-clear ang **Payagan ang iba pang mga grupo upang gamitin ang mga account ng grupong ito** upang itigil ang pagbibigay ng mga miyembro sa iba pang mga grupo. Sa pagbabahagi na pinapagana, **Prioritize ang mga gawain ng grupong ito** ay nagbibigay ng pending trabaho mula sa may-ari ng paunang salita. Ang ahente ay patuloy na patakbuhin ang mga gawain na nagsimula.
+Tingnan ang grupo **na nagmamay-ari ng account**. I-clear ang **Allow other groups to use this group’s accounts** upang itigil ang pagbibigay ng mga miyembro sa iba pang mga grupo. Sa pagbabahagi na pinapagana, **Prioritize this group’s tasks** ay nagbibigay ng pending trabaho mula sa may-ari ng paunang salita. Ang ahente ay patuloy na patakbuhin ang mga gawain na nagsimula.
 
-| Payagan ang maraming mga gawain sa isang account | Payagan ang mga gawain upang tumakbo sa parallel | Kapag ang lahat ng mga kwalipikadong miyembro ay abala |
+| Allow multiple tasks on one account | Allow tasks to run in parallel | Kapag ang lahat ng mga kwalipikadong miyembro ay abala |
 | --- | --- | --- |
-| Hindi | Nakatagong | Maghintay para sa isang libreng account nang walang pagtatalaga ng isa |
-| Sa | Hindi | I-queue sa isang tiyak na account hanggang ito ay libre |
-| Sa | Sa | Magsimula ng isa pang gawain kung quota at serbisyo kapasidad payagan |
+| Off | Hidden | Maghintay para sa isang libreng account nang walang pagtatalaga ng isa |
+| On | Off | I-queue sa isang tiyak na account hanggang ito ay libre |
+| On | On | Magsimula ng isa pang gawain kung quota at serbisyo kapasidad payagan |
 
 Ang mga parallel chat ay maaaring i-edit ang parehong mga file. Gamitin ang hiwalay na nagtatrabaho folder o patakbuhin ang mga kaugnay na mga pagbabago sa pagkakasunod-sunod. Ang [message queue](queue.md) controls mga kahilingan sa loob ng isang chat.
 

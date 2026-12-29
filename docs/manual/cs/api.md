@@ -13,8 +13,8 @@ Povolení rotace nebo oprávnění agenta odhalí **Kontextové okno v tokenech 
 
 | Formát | Základna | Výsledná cesta |
 | --- | --- | --- |
-| OpenAI Dokončování chatu | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Odpovědi na otázky | `https://example.com/v1` | `/v1/responses` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
 | Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Udělte pouze přístup, který potřebujete

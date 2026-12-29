@@ -47,6 +47,15 @@ try {
       assert.equal(info.search, names.length, chapter);
       assert.equal(info.wide, false, chapter);
       assert.deepEqual(info.images, [], chapter);
+      if (name === "start.html") {
+        assert.ok(info.text.includes("View → Tool Windows → Infinite AI Workflow → New chat"), chapter);
+        assert.ok(info.text.includes("octoaiInfinite.license"), chapter);
+        assert.doesNotMatch(info.text, /Infinite AI Workflow:\s*[^\n]*\?{2,}/, chapter);
+      }
+      if (name === "sharing.html") {
+        const members = lang === "ru" ? ["А1…А6", "Б1…Б10"] : ["A1…A6", "B1…B10"];
+        for (const range of members) assert.ok(info.text.includes(range), chapter + " missing " + range);
+      }
       for (const code of languages) {
         const target = new URL(info.editions[code]);
         assert.equal(target.pathname.replace(/\/$/, "/index.html"), new URL(path(code, name), base).pathname, chapter + " -> " + code);

@@ -15,7 +15,7 @@ Gebruik het taalmenu bovenaan om hetzelfde hoofdstuk in een andere taal te opene
 
 | Doel | Hoofdstuk |
 | --- | --- |
-| Stel de volgorde en deel rekeningen | [Accountgroepen en accounts](groups.md) |
+| Volgorde instellen en accounts delen | [Accountgroepen en accounts](groups.md) |
 | Controleer wat de volgende agent ontvangt | [Gespreksgeheugen](rotation.md) |
 | Een verzoek beantwoorden, minimaliseren of stoppen | [Vragen en goedkeuringen](questions.md) |
 | Een prompt oproepen met ↑ en ↓ | [Chatgeschiedenis](history.md) |

@@ -13,8 +13,8 @@ Włączenie rotacji lub uprawnień agenta ujawnia **Okno kontekstowe w tokenach 
 
 | Format | Baza | Ścieżka wynikowa |
 | --- | --- | --- |
-| OpenAI Ukończenia czatu | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Odpowiedzi na pytania | `https://example.com/v1` | `/v1/responses` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
 | Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Przyznawaj tylko potrzebny dostęp
@@ -23,7 +23,7 @@ Nowe połączenia rozpoczynają się jako czat tekstowy. Sprawdź **… → Upra
 
 ![Profil demo umożliwia obracanie i projektowanie plików z wyłączonymi poleceniami](../../product/connections/vscode-permissions.png)
 
-| Permission | Co się zmienia |
+| Uprawnienie | Co się zmienia |
 | --- | --- |
 | **Automatyczna rotacja** | Ten profil może kontynuować zadanie innego konta. Włącz [Przełączanie](rotation.md) w czacie lub grupie również |
 | **Pliki projektu** | Model, który obsługuje narzędzia może pracować z plikami w ramach poziomu dostępu czatu |

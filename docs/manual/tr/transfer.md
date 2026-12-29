@@ -14,7 +14,7 @@
 2. Hesapları, sağlayıcı ve model varsayımları, otomatik devam ve istediğiniz herhangi bir Otopilot profilini seçin. Özel bilgiler için etiketleri ve talimatları inceleyin.
 3. Şifre ile korunan bir `.octoai` dosyasını seçiniz. Şifreyi ayrı tut. Okunabilir JSON sadece içeriğe erişimi kontrol ettiğinizde uygundur.
 4. Hedef üzerinde **İthalat** seçin ve eklemeleri ve değişiklikleri gözden geçirin. Mevcut hesaplar düzen ve ayarlarını korurlar. Yeni Otopilot profilleri bu çalışma alanında engellenmiş olarak görünmektedir.
-5. Her yeni hesap için **Bağlantılar → Oturum aç**'i açın. Model API ayarlarında protokol, son nokta, model ve anahtarı tekrar gir. İzinleri gözden geçirin ve orijinal kurulum hala mevcutken bir [short test](start.md) çalıştırın.
+5. Her yeni hesap için **Bağlantılar → Oturum aç**'i açın. Model API ayarlarında protokol, son nokta, model ve anahtarı tekrar gir. İzinleri gözden geçirin ve orijinal kurulum hala mevcutken bir [kısa test](start.md) çalıştırın.
 
 ## Hesap gruplarını taşı
 
