@@ -4,6 +4,15 @@
 
 ## 29 декабря 2026 года
 
+- Все шесть VSIX 0.9.35 прошли проверки [на целевых системах](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/52412386115)
+  и отправлены в Visual Studio Marketplace. JetBrains принял шесть ZIP
+  на проверку. Для Open VSX подготовили шесть VSIX и сверили контрольные суммы.
+  Издатель и токен пока недоступны.
+- [Справка](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/)
+  опубликована. Ссылку в описании и начальной инструкции JetBrains проверили
+  без авторизации. В [протоколе](development/verification.md#проверка-выпуска-0935)
+  приведены версия сайта и проверка VSIX из Actions.
+
 - В рабочем VS Code запущена служба 0.9.34. Подготовили [0.9.35](development/verification.md)
   с прямой ссылкой на руководство в карточках VS Code и JetBrains.
 - По [Р70](product/decisions.md) заменили Furo на официальную тему Read the Docs,

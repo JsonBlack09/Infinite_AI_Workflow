@@ -9,7 +9,7 @@
 | События Codex в истории | Сверить `subAgentActivity` с живым событием CLI. Сжатие контекста и ревью проверены по событиям установленного CLI |
 | [Tribute](../listing/tribute.md) | При наличии выплаты сверить статус в кабинете и зачисление рублей на российскую карту без записи реквизитов. Страница уже обновлена |
 | Интерфейс на остальных платформах | Открыть панели и чат в самих редакторах на Linux, macOS и Windows ARM64. Служба из VSIX и хост из ZIP 0.9.24 уже [проверены на всех шести платформах](https://github.com/JsonBlack09/Infinite_AI_Workflow/actions/runs/52011113164) |
-| Open VSX | 27 декабря [пространство имён](https://open-vsx.org/api/Darklight) и [расширение](https://open-vsx.org/api/Darklight/octoai-infinite) вернули HTTP 404. Перед публикацией проверить доступ издателя |
+| Open VSX | 29 декабря [пространство имён](https://open-vsx.org/api/Darklight) и [расширение](https://open-vsx.org/api/Darklight/octoai-infinite) вернули HTTP 404. Шесть VSIX 0.9.35 и контрольные суммы готовы. Для публикации нужны регистрация издателя и токен |
 | Прежняя версия VS Code | 27 декабря в истории [Microsoft](https://marketplace.visualstudio.com/items?itemName=Darklight.octoai-infinite) осталась 0.9.13 для macOS ARM64. Версия 0.9.24 доступна для всех шести платформ. Учитывать архитектуру при сверке старых пакетов |
 
 Это список незавершённых работ. Порядок выполнения определяется текущей задачей.

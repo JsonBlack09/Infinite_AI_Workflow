@@ -28,11 +28,10 @@ GitHub Actions publishes the same six files to GitHub Releases and the Marketpla
 
 ## Cutting a release
 
-The [0.9.24 release](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.24)
-comes from tag `v0.9.24` at `21f7eac`. The [later local VS Code build](verification.md#локальная-сборка-с-расширенными-настройками-групп)
-still reports 0.9.24. Give the next release its own version and execution
-record. Check remote tags first and verify the actual packages in both IDEs.
-The previous execution record covers the published tag only.
+The [0.9.35 release](https://github.com/JsonBlack09/Infinite_AI_Workflow/releases/tag/v0.9.35)
+uses tag v0.9.35 at c7bd068. Check remote tags first. Give each new release
+its own version and [execution record](verification.md). Verify the actual
+packages in both IDEs before tagging.
 
 ```sh
 # 1. Bump the version locally.
@@ -170,10 +169,10 @@ archive, allowing for the editor's `__metadata` in `package.json`. Compare
 `.vsixmanifest` separately with the archive entry `extension.vsixmanifest`. Before
 any update to the working profile, follow the [backup procedure](../rules/safety.md#резервная-копия-перед-обновлением).
 
-New local and release packages use [the same listing](../listing/marketplace.md).
-The published 0.9.24 listing predates the new links. In the installed
-extension’s **Details** tab, check that **Project website** is the first link
-below the slogan. Verify the support banner, the three buttons and the four
+Local and release packages use [the same listing](../listing/marketplace.md).
+In the installed extension’s **Details** tab, check that **Project website**
+and **Read the Docs** appear directly below the slogan. Follow the guide
+link and switch languages on a chapter. Verify the support banner, the three buttons and the four
 screenshots with network access. The text link to Tribute also works when
 images are blocked.
 

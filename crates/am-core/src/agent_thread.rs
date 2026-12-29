@@ -3128,8 +3128,14 @@ impl AppCore {
         // Publish only once the old process has stopped. A fast answer
         // must never steer the interrupted process or land in its queue.
         let mut held_state = None;
-        if !cancelled && !budget_exhausted && !message_forms.is_empty()
-            && self.get_agent_thread(&thread_id).await.ok().flatten()
+        if !cancelled
+            && !budget_exhausted
+            && !message_forms.is_empty()
+            && self
+                .get_agent_thread(&thread_id)
+                .await
+                .ok()
+                .flatten()
                 .is_some_and(|t| t.status == TaskStatus::Review)
         {
             self.post_message_questions(message_forms);
@@ -3199,7 +3205,8 @@ impl AppCore {
                 .await;
         } else if let Ok(Some(current)) = self.get_agent_thread(&thread_id).await {
             if current.status == TaskStatus::Review
-                && (handoff_status == SessionStatus::Completed || held_state == Some(conversation_state::State::AwaitingChoice))
+                && (handoff_status == SessionStatus::Completed
+                    || held_state == Some(conversation_state::State::AwaitingChoice))
                 && !saw_approval_needed
             {
                 match self.pilot_complete(&current, &turn_id, marker).await {

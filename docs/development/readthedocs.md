@@ -4,6 +4,10 @@
 [Английское издание](https://infinite-ai-workflow-docs.readthedocs-hosted.com/latest/en/) ·
 [Сборки](https://app.readthedocs.com/projects/infinite-ai-workflow-docs/builds/)
 
+[Сборка 5018427](https://app.readthedocs.com/projects/infinite-ai-workflow-docs/builds/5018427/)
+из коммита 36e20b6 успешно завершена. 29 декабря проверены страницы
+без входа, поиск, переключение языка и 306 подключений.
+
 В версии 0.9.35 используется [официальная тема](https://docs.readthedocs.com/platform/stable/tutorial/index.html)
 sphinx-rtd-theme 3.1.1. Главы остаются доступны по старым адресам. На каждой
 странице справа вверху одна кнопка с текущим языком. В списке работают поиск

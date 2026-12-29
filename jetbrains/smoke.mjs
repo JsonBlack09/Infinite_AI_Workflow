@@ -46,7 +46,12 @@ const server = createServer(async (req, res) => {
         return res.writeHead(429, { "Retry-After": "120" }).end();
       case 3:
         assert.match(body.messages[0].content, /rotation\.txt/);
-        assert.match(body.messages[0].content, /Local rotation test/);
+        // The handoff sends work state, the original user message and the
+        // continuation instruction as separate entries in chronological order.
+        assert.deepEqual(body.messages.slice(1, -1), [
+          { role: "user", content: "Local rotation test" },
+        ]);
+        assert.match(body.messages.at(-1).content, /Verify uncertain outcomes/i);
         return tool("read", "read_file", { path });
       case 4:
         assert.equal(output(), "first edit");
