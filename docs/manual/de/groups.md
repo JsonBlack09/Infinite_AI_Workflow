@@ -5,10 +5,10 @@ Eine Kontogruppe bestimmt, wer eine Aufgabe ausführen kann. Ein Chat-Ordner org
 ## Erstellen und Auswählen einer Gruppe
 
 1. Öffnen Sie **Einstellungen → Verbindungen**. Aktivieren Sie die Konten, beenden Sie die Anmeldung und erlauben Sie [Automatischer Wechsel](api.md) auf teilnehmenden API Profilen.
-2. Wählen Sie **Einstellungen → Gruppen → Neue Gruppe erstellen** aus. Wählen Sie einen eindeutigen Namen bis zu 60 Zeichen. Namen sind groß- und kleinschreibungsunabhängig.
+2. Wählen Sie **Settings → Groups → New group** aus. Wählen Sie einen eindeutigen Namen bis zu 60 Zeichen. Namen sind groß- und kleinschreibungsunabhängig.
 3. Fügen Sie Mitglieder auf der Registerkarte **Konten** hinzu. Jedes Konto gehört zu höchstens einer Gruppe. Verwenden Sie **…** auf einem Element, um es neu anzuordnen oder zwischen Gruppen zu verschieben.
-4. Unter **Rotation** legen Sie die Strategie und die Aktion fest, die am Limit durchgeführt werden soll. Wählen Sie **Gruppe speichern** aus.
-5. Klicken Sie auf das **Gruppenname** in der Kontoauswahl, um es für Ihre nächste Anfrage auszuwählen. Das Symbol links davon ändert die Strategie der Gruppe. Überprüfen Sie den Namen vor dem Senden. Sie können auch eine Gruppe zuweisen, wenn Sie einen Chat-Ordner erstellen oder umbenennen. **Keine Gruppenbeschränkung** entfernt diese Zuordnung.
+4. Unter **Rotation** legen Sie die Strategie und die Aktion fest, die am Limit durchgeführt werden soll. Wählen Sie **Save group** aus.
+5. Klicken Sie auf das **Gruppenname** in der Kontoauswahl, um es für Ihre nächste Anfrage auszuwählen. Das Symbol links davon ändert die Strategie der Gruppe. Überprüfen Sie den Namen vor dem Senden. Sie können auch eine Gruppe zuweisen, wenn Sie einen Chat-Ordner erstellen oder umbenennen. **No group restriction** entfernt diese Zuordnung.
 
 ![Die Registerkarte Konten zeigt sechs Mitglieder und ein Menü in jeder Zeile an](../../product/vscode-groups-members-0928.png)
 
@@ -20,15 +20,15 @@ Der Screenshot zeigt ein bestimmtes Ziel. Um alle Freigabegruppen zuzulassen, w�
 
 ## Wie ein Mitglied ausgewählt wird
 
-Konten, die jetzt starten können, haben Vorrang. Von diesen bevorzugt der Dienst die am wenigsten besuchten. Die Strategie bricht Bindungen.
+Konten, die jetzt starten können, haben Vorrang. Von diesen bevorzugt der Dienst die am wenigsten ausgelasteten Konten. Bei gleicher Auslastung entscheidet die gewählte Strategie.
 
 | Strategie | Ergebnis |
 | --- | --- |
-| **Am meisten wöchentliche Quote verbleibend** | Der höchste verbleibende wöchentliche Prozentsatz gewinnt. Gleiche Messwerte folgen der Listenanordnung |
-| **Der Reihe nach** | Folgt der Mitgliederordnung der Gruppe |
-| **Deaktiviert** | Deaktiviert das automatische Umschalten. Die Gruppe stellt auch das Angebot von Kandidaten für andere Gruppen ein. |
+| **Most weekly quota left** | Der höchste verbleibende wöchentliche Prozentsatz gewinnt. Gleiche Messwerte folgen der Listenanordnung |
+| **In order** | Folgt der Mitgliederordnung der Gruppe |
+| **Off** | Deaktiviert das automatische Umschalten. Die Gruppe stellt auch das Angebot von Kandidaten für andere Gruppen ein. |
 
-In einem neuen Chat kann **Auto** zwischen qualifizierten Anbietern wählen. Eine Modellauswahl kann den Anbieter einschränken. Das Symbol neben **Keine Gruppe gefunden** steuert auch **Auto**. Wählen Sie eine Gruppe explizit aus, um mit ihren Mitgliedern zu beginnen.
+In einem neuen Chat kann **Auto** zwischen qualifizierten Anbietern wählen. Eine Modellauswahl kann den Anbieter einschränken. Das Symbol neben **Ungrouped** steuert auch **Auto**. Wählen Sie eine Gruppe explizit aus, um mit ihren Mitgliedern zu beginnen.
 
 ## Lesen der Gruppenzählungen
 
@@ -52,10 +52,10 @@ Die Tabelle wird rechts neben der Gruppenliste oder links neben der Gruppe in ei
 ![Beispiel-Kontingentprognose in 0.9.32 mit der Kontentabelle rechts neben der Gruppenliste](../../product/vscode-group-side-0932.png)
 
 - **Reset** listet zuerst den frühesten bekannten anstehenden Reset auf. Ein Konto, das zwei Limits erreicht hat, muss möglicherweise auf beide warten. Der Wochentag wird vor der Ortszeit angezeigt. Bewegen Sie den Mauszeiger über die Uhrzeit, um das vollständige Datum anzuzeigen.
-- Klicken Sie auf **Konto**, **Plan**, **5h**, **Woche** oder **Reset**. Klicken Sie erneut, um die Sortierung umzukehren. Fehlende Werte werden als Bindestriche angezeigt und bleiben am Ende.
-- Die Sortierung wirkt sich nur auf die Ansicht aus. Ändern Sie die Drehreihenfolge unter **Einstellungen → Gruppen → Konten**.
+- Klicken Sie auf **Account**, **Plan**, **5h**, **Week** oder **Reset**. Klicken Sie erneut, um die Sortierung umzukehren. Fehlende Werte werden als Bindestriche angezeigt und bleiben am Ende.
+- Die Sortierung wirkt sich nur auf die Ansicht aus. Ändern Sie die Drehreihenfolge unter **Settings → Groups → Accounts**.
 
-Klicken Sie auf das **Ordner links neben dem Provider-Symbol**, um die vollständige Adresse und Verfügbarkeitszählungen für andere Gruppen anzuzeigen. Wählen Sie ein Ziel, **Keine Gruppe gefunden** oder **Gruppe erstellen...**. Die Änderung wird sofort gespeichert und das Konto wird am Ende der Zielliste hinzugefügt. Eine laufende Aufgabe wird fortgesetzt und der Chat behält seine ausgewählte Gruppe bei.
+Klicken Sie auf das **Ordner links neben dem Provider-Symbol**, um die vollständige Adresse und Verfügbarkeitszählungen für andere Gruppen anzuzeigen. Wählen Sie ein Ziel, **Ungrouped** oder **Gruppe erstellen...**. Die Änderung wird sofort gespeichert und das Konto wird am Ende der Zielliste hinzugefügt. Eine laufende Aufgabe wird fortgesetzt und der Chat behält seine ausgewählte Gruppe bei.
 
 Der Tisch bleibt für weitere Züge offen. Während die Auswahl geöffnet ist, stellt **Rückgängig** das zuletzt verschobene Konto an seiner ursprünglichen Position wieder her. Drücken Sie **Esc**, um die Zielliste zu schließen, dann die Tabelle, dann den Picker.
 
@@ -69,26 +69,26 @@ In dieser Beispielprognose melden die Demoverbindungen nur Zurücksetzungszeiten
 
 Wenn die Umschaltung aktiviert ist, wird die gewählte Aktion angewendet, sobald alle berechtigten Mitglieder ein Limit erreicht haben. Eine leere Gruppe, ein Anmeldefehler oder die Tatsache, dass alle Mitglieder alleine beschäftigt sind, löst keinen Wechsel aus.
 
-| Action | Wo der Service aussieht |
+| Aktion | Wo der Service aussieht |
 | --- | --- |
-| **Warten Sie auf Reset** | Die ursprüngliche Gruppe nach einem Reset |
-| **Ein nicht gruppiertes Konto verwenden** | Ein ausgewähltes Konto oder die Wahl der Strategie Ungrouped |
-| **Eine andere Gruppe verwenden** | Eine bestimmte Gruppe oder alle Gruppen, die Freigabe erlauben |
-| **Verwenden Sie jedes verfügbare Konto** | Freigeben von Gruppen und nicht gruppierten Konten |
+| **Wait for reset** | Die ursprüngliche Gruppe nach einem Reset |
+| **Use an ungrouped account** | Ein ausgewähltes Konto oder die Wahl der Strategie Ungrouped |
+| **Use another group** | Eine bestimmte Gruppe oder alle Gruppen, die Freigabe erlauben |
+| **Use any available account** | Freigeben von Gruppen und nicht gruppierten Konten |
 
 Jede Quelle bietet einen Kandidaten mit ihrer eigenen Strategie an. Qualifizieren sich mehrere Kandidaten, vergleicht die ursprüngliche Gruppe diese nach Last und eigener Strategie. Wenn Sie eine einzelne Quelle benannt haben, bleibt die Suche innerhalb dieser Auswahl, auch wenn sie nicht verfügbar ist. Überprüfen Sie [Was kann an einen anderen Anbieter gehen](rotation.md), bevor Sie die Freigabe aktivieren.
 
 ## Erweiterte Einstellungen
 
-Neue Gruppen beginnen mit **Erweiterte Einstellungen** aus. Sharing, mehrere Tasks und parallele Ausführung sind erlaubt. Die eigene Arbeit der Gruppe hat keinen Vorrang. Gruppen, die vor der Einführung dieses Schalters gespeichert wurden, behalten ihre Einschränkungen bei aktivierten erweiterten Einstellungen bei. Wenn Sie es ausschalten, gelten die üblichen Regeln. Wenn Sie sie wieder aktivieren, werden Ihre gespeicherten Auswahlmöglichkeiten wiederhergestellt.
+Neue Gruppen beginnen mit **Advanced settings** aus. Sharing, mehrere Tasks und parallele Ausführung sind erlaubt. Die eigene Arbeit der Gruppe hat keinen Vorrang. Gruppen, die vor der Einführung dieses Schalters gespeichert wurden, behalten ihre Einschränkungen bei aktivierten erweiterten Einstellungen bei. Wenn Sie es ausschalten, gelten die üblichen Regeln. Wenn Sie sie wieder aktivieren, werden Ihre gespeicherten Auswahlmöglichkeiten wiederhergestellt.
 
 ![Die Übersetzungsgruppe ermöglicht gemeinsame und parallele Aufgaben und priorisiert ihre eigenen Anfragen](../../product/vscode-groups-advanced-0928.png)
 
-Überprüfen Sie die Gruppe **Der Besitzer des Kontos**. Deaktivieren Sie **Anderen Gruppen die Verwendung der Konten dieser Gruppe erlauben**, um Mitglieder nicht mehr anderen Gruppen anzubieten. Wenn die Freigabe aktiviert ist, gibt **Priorisieren Sie die Aufgaben dieser Gruppe** ausstehenden Arbeiten des Eigentümers Vorrang. Laufende Tasks werden fortgesetzt.
+Überprüfen Sie die Gruppe **Der Besitzer des Kontos**. Deaktivieren Sie **Allow other groups to use this group’s accounts**, um Mitglieder nicht mehr anderen Gruppen anzubieten. Wenn die Freigabe aktiviert ist, gibt **Prioritize this group’s tasks** ausstehenden Arbeiten des Eigentümers Vorrang. Laufende Tasks werden fortgesetzt.
 
-| Mehrere Aufgaben auf einem Konto zulassen | Erlauben Sie die parallele Ausführung von Tasks | Wenn alle berechtigten Mitglieder beschäftigt sind |
+| Allow multiple tasks on one account | Allow tasks to run in parallel | Wenn alle berechtigten Mitglieder beschäftigt sind |
 | --- | --- | --- |
-| Off | Hidden | Warten Sie auf ein kostenloses Konto, ohne eines zuzuweisen |
+| Off | Hidden | Warten Sie auf ein freies Konto, ohne eines zuzuweisen |
 | On | Off | Warteschlange auf einem bestimmten Konto, bis es frei ist |
 | On | On | Starten einer neuen Aufgabe, wenn Kontingent und Dienstkapazität es zulassen |
 

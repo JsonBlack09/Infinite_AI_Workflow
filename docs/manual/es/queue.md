@@ -1,6 +1,6 @@
 # Cola de mensajes
 
-**Cola** debajo del compositor controla la entrega en un chat. Empieza a salir. Su elección sobrevive a los reinicios y cambios de cuenta.
+**Cola** debajo del campo de mensaje controla la entrega en un chat. Empieza a salir. Su elección sobrevive a los reinicios y cambios de cuenta.
 
 | Estado | Enter o Enviar | Alt+Enter |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 ## Programar tareas en orden
 
-Mientras el agente escribe una exportación, active la cola. Enviar “Prueba CSV campos que contienen comas”, luego “Actualizar el ejemplo en la guía”. Ambos aparecen encima del compositor. Utilice **Alt+Enter** para una aclaración inmediata como “Mantener los nombres de columna actuales”.
+Mientras el agente escribe una exportación, active la cola. Enviar “Prueba CSV campos que contienen comas”, luego “Actualizar el ejemplo en la guía”. Ambos aparecen encima del campo de mensaje. Utilice **Alt+Enter** para una aclaración inmediata como “Mantener los nombres de columna actuales”.
 
 - Reordenar, editar, enviar o eliminar elementos de la lista. **Deshacer** está disponible durante diez segundos después de la última eliminación.
 - Editar una fila mantiene la entrega automática. **Guardar** o Enter conserva los archivos adjuntos con el texto revisado. **Cancelar** o Esc mantiene el original. Si cerraste la pestaña mientras editaba, marca **Reabrir la edición** y **Cancelar edición**.
@@ -24,11 +24,11 @@ Mientras el agente escribe una exportación, active la cola. Enviar “Prueba CS
 
 La siguiente tarea espera a que finalice la actual. Comprueba las preguntas abiertas, permisos, continuación automática, presupuesto y pausas. Después de un cambio de cuenta, la tarea actual se reanuda primero. Revise **Mensajes recuperados** después de una actualización antes de elegir **Comience el siguiente**.
 
-Si cambia los grupos o selecciona una cuenta diferente durante una ejecución, un intento de agregar un mensaje a la cola antigua lo deja en el compositor. Espere a que la tarea termine y envíe con la nueva opción, o cambie de nuevo y coloque el mensaje en cola.
+Si cambia los grupos o selecciona una cuenta diferente durante una ejecución, un intento de agregar un mensaje a la cola antigua lo deja en el campo de mensaje. Espere a que la tarea termine y envíe con la nueva opción, o cambie de nuevo y coloque el mensaje en cola.
 
 | Lo que ves | Lo que te espera |
 | --- | --- |
-| Mensaje encima del compositor | La siguiente solicitud en este chat |
+| Mensaje encima del campo de mensaje | La siguiente solicitud en este chat |
 | **Esperando una cuenta inactiva** | No hay cuenta asignada todavía. Compruebe si se permiten múltiples tareas |
 | **En cola en cuenta** y un nombre | Asignado a una cuenta cuyo grupo tiene ejecución paralela desactivada |
 | **Esperando por cuota** | Necesita una cuenta disponible o un restablecimiento de cuota |

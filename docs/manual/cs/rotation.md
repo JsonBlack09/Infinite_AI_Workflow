@@ -5,8 +5,8 @@ Když účet dosáhne svého limitu, rozšíření automaticky vybere další do
 ## Povolit automatické přepínání
 
 1. Otevřete **Nastavení → Připojení**. Přihlaste se alespoň ke dvěma způsobilým účtům. Pro profily API povolte **Automatické střídání** a udělte nástroje potřebné pro úkol.
-2. Otevřete **Nastavení → Skupiny** a [přidání účtů do skupiny](groups.md). V části **Rotace** zvolte strategii a rozhodněte, co se stane na limitu. Uložte skupinu.
-3. Ve výběru účtu klikněte na název skupiny, abyste nejdřív použili její členy. Použijte ikonu vedle názvu pro změnu strategie. **Vypnuto** deaktivuje přepínání.
+2. Otevřete **Settings → Groups** a [přidání účtů do skupiny](groups.md). V části **Rotation** zvolte strategii a rozhodněte, co se stane na limitu. Uložte skupinu.
+3. Ve výběru účtu klikněte na název skupiny, abyste nejdřív použili její členy. Použijte ikonu vedle názvu pro změnu strategie. **Off** deaktivuje přepínání.
 4. Zkontrolujte [rozpočet](usage.md). Token target umožňuje přepínání. Týdenní procentuální rozpočet připne úkol k jednomu účtu.
 
 ## Porovnejte strategie
@@ -15,8 +15,8 @@ První účet je na svém limitu. Druhý má 40% týdenní kvótu zbývající a
 
 | Strategie | Další účet |
 | --- | --- |
-| **V pořadí seznamu** | Druhý účet. Zalomení výběru na konci seznamu |
-| **Nejvíce týdenní kvóta zbývající** | Třetí účet. Toto je výchozí nastavení pro nové chaty. Kravaty následují pořadí seznamu |
+| **In order** | Druhý účet. Zalomení výběru na konci seznamu |
+| **Most weekly quota left** | Třetí účet. Toto je výchozí nastavení pro nové chaty. Kravaty následují pořadí seznamu |
 
 Účty bez týdenních odečtů se řadí za měřené. Pokud nejsou žádné čtení, platí pořadí seznamu. Následné kroky a změny strategie udržují běžný účet. Vyberte znovu **Auto** pro nový výběr. Pokud je přepínání zakázáno, **Auto** začne s prvním dostupným účtem a zůstane tam.
 

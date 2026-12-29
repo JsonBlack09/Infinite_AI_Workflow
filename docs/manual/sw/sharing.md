@@ -1,17 +1,17 @@
 # Makundi mawili na 6 na 10 akaunti
 
-Makundi mawili yanaweza kusaidiana bila hatua ya ruhusa ya ziada. Na **Mipangilio ya juu** mbali, kushiriki tayari inaruhusiwa.
+Makundi mawili yanaweza kusaidiana bila hatua ya ruhusa ya ziada. Na **Advanced settings** mbali, kushiriki tayari inaruhusiwa.
 
 ## Kuanzisha upatikanaji wa pamoja
 
-Kufungua kila kundi chini ya **Mipangilio → Vikundi**. Angalia mipangilio hii juu ya tab **Kuzunguka** na kuokoa kila kundi.
+Kufungua kila kundi chini ya **Settings → Groups**. Angalia mipangilio hii juu ya tab **Rotation** na kuokoa kila kundi.
 
 | Kuanzisha | A | B |
 | --- | --- | --- |
 | Wajumbe | A1…A6 | B1…B10 |
-| Automatic-kubadilisha | Wengi kila wiki quota kushoto | Wengi kila wiki quota kushoto |
-| Wakati kundi kufikia mipaka yake | Matumizi yoyote akaunti inapatikana | Matumizi yoyote akaunti inapatikana |
-| Mipangilio ya juu | Imezuiwa | Imezuiwa |
+| Auto-switching | Most weekly quota left | Most weekly quota left |
+| When the group reaches its limits | Use any available account | Use any available account |
+| Advanced settings | Off | Off |
 
 Chagua **A** katika mazungumzo. Kudhania wanachama wote ni alijiandikisha katika, kusaidia zana mahitaji kazi na ni akaunti tu inapatikana. Kuacha asilimia ya kila wiki bajeti mbali.
 
@@ -29,16 +29,16 @@ Hatua katika mipaka ya kudhibiti ambapo kazi ya kundi hili inaweza kwenda. Kushi
 | Mabadiliko kutoka Setup awali | A → B? | B → A? |
 | --- | --- | --- |
 | Kuhifadhi mipangilio ya awali | Ndiyo | Ndiyo |
-| Kuanzisha B kwa **kusubiri kwa reset** | Ndiyo | Hapana |
+| Kuanzisha B kwa **Wait for reset** | Ndiyo | Hapana |
 | Kuwezesha mipangilio ya juu katika B na kuharibu kushiriki huko | Hapana | Ndiyo |
-| Kuweka wote kwa **kusubiri kwa reset** | Hapana | Hapana |
+| Kuweka wote kwa **Wait for reset** | Hapana | Hapana |
 
-Hii meza inadhania mkakati mtendaji katika makundi yote mawili. Kuchagua **Imezimwa** chini ya **Automatic-kubadilisha** katika B kuacha B kutoka kutoa mgombea na kutoka switching moja kwa moja kwa A.
+Hii meza inadhania mkakati mtendaji katika makundi yote mawili. Kuchagua **Off** chini ya **Auto-switching** katika B kuacha B kutoka kutoa mgombea na kutoka switching moja kwa moja kwa A.
 
 ## Kikomo ukubwa
 
-- **Tu A na B.** chaguo pana inaweza kujumuisha baadaye kundi la tatu au akaunti ungrouped. Kuanzisha **Kutumia kundi jingine** katika kila na kuchagua nyingine kwa jina.
-- **Kazi ya kundi hili tu.** Chagua **kusubiri kwa reset** na kuzima kushiriki katika mipangilio ya juu. Kupangia kundi hili maalum kwa kuzungumza. **Otomatiki** ina wigo mpana.
+- **Tu A na B.** chaguo pana inaweza kujumuisha baadaye kundi la tatu au akaunti ungrouped. Kuanzisha **Use another group** katika kila na kuchagua nyingine kwa jina.
+- **Kazi ya kundi hili tu.** Chagua **Wait for reset** na kuzima kushiriki katika mipangilio ya juu. Kupangia kundi hili maalum kwa kuzungumza. **Otomatiki** ina wigo mpana.
 - **Kushiriki, kazi moja kwa wakati.** Katika kundi la kumiliki, kuruhusu kazi nyingi na wazi nested sambamba chaguo. Clear wote kama wewe pia wanataka kuepuka kuwapa kusubiri kazi kwa akaunti fulani.
 
 ## Kama mazungumzo ni kusubiri

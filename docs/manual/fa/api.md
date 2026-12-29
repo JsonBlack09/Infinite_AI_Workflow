@@ -13,9 +13,9 @@
 
 | قالب | پایه | مسیر حاصل |
 | --- | --- | --- |
-| OpenAI تکمیل گپ | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI پاسخها | `https://example.com/v1` | `/v1/responses` |
-| پیام‌های انسان‌گرایانه | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## فقط اجازه دسترسی به چیزی که نیاز دارید را بده
 

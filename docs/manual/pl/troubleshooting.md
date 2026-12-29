@@ -1,4 +1,4 @@
-# Troubleshooting
+# Rozwiązywanie problemów
 
 Otwórz bieżącą część czatu. Sprawdź jego stan, konto i ostatnią wykonaną akcję. W VS Code otwórz **View → Wyjście → Infinite AI Workflow**. Przed ponownym uruchomieniem polecenia, sprawdź jego skutki w plikach lub dzienniku.
 

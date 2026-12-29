@@ -5,8 +5,8 @@ Quando uma conta atinge seu limite, a extensão escolhe automaticamente a próxi
 ## Ativar a troca automática
 
 1. Abra o **Configurações → Conexões**. Faça login em pelo menos duas contas qualificadas. Para perfis API ative **Rotação automática** e conceda as ferramentas necessárias para a tarefa.
-2. Abra **Configurações → Grupos** e [adicionar as contas a um grupo](groups.md). Em **Rotação**, escolha uma estratégia e decida o que acontece no limite. Salve o grupo.
-3. No seletor de contas, clique no nome do grupo para usar seus membros primeiro. Use o ícone ao lado do nome para alterar a estratégia. **Desativado** desativa a comutação.
+2. Abra **Settings → Groups** e [adicionar as contas a um grupo](groups.md). Em **Rotation**, escolha uma estratégia e decida o que acontece no limite. Salve o grupo.
+3. No seletor de contas, clique no nome do grupo para usar seus membros primeiro. Use o ícone ao lado do nome para alterar a estratégia. **Off** desativa a comutação.
 4. Verifique o [orçamento](usage.md). Um token target permite a troca. Um orçamento percentual semanal fixa a tarefa a uma conta.
 
 ## Compare as estratégias
@@ -15,8 +15,8 @@ A primeira conta está no seu limite. O segundo tem 40% quota semanal restante e
 
 | Estratégia | Próxima conta |
 | --- | --- |
-| **Em ordem de lista** | A segunda conta. A seleção é quebrada no final da lista |
-| **Maior quota semanal restante** | A terceira conta. Esse é o padrão para novos chats. Os laços seguem a ordem da lista |
+| **In order** | A segunda conta. A seleção é quebrada no final da lista |
+| **Most weekly quota left** | A terceira conta. Esse é o padrão para novos chats. Os laços seguem a ordem da lista |
 
 Contas sem leituras semanais ficam atrás das contas medidas. Sem leituras, a ordem da lista se aplica. Acompanhamentos e mudanças de estratégia mantêm a conta corrente. Selecione **Auto** novamente para escolher novamente. Com a troca desativada, **Auto** começa com a primeira conta disponível e permanece lá.
 

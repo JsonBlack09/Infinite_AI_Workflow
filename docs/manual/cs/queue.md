@@ -1,6 +1,6 @@
 # Message Queuing
 
-**Fronta** pod komponováním ovládá doručení v jednom chatu. Začíná to. Vaše volba přežije restarty a změny účtu.
+**Fronta** pod polem pro zprávu ovládá doručení v jednom chatu. Začíná to. Vaše volba přežije restarty a změny účtu.
 
 | Stát | Enter nebo Odeslat | Alt+Enter |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 ## Naplánování úkolů v pořadí
 
-Zatímco agent zapisuje export, zapněte možnost Fronta. Odeslat „Test CSV polí obsahujících čárky“, poté „Aktualizovat příklad v průvodci“. Obě se zobrazí nad skladatelem. Použijte **Alt+Enter** pro okamžité vysvětlení, jako například „Ponechat aktuální názvy sloupců“.
+Zatímco agent zapisuje export, zapněte možnost Fronta. Odeslat „Test CSV polí obsahujících čárky“, poté „Aktualizovat příklad v průvodci“. Obě se zobrazí nad polem pro zprávu. Použijte **Alt+Enter** pro okamžité vysvětlení, jako například „Ponechat aktuální názvy sloupců“.
 
 - Změna pořadí, úprava, odeslání nebo odstranění položek v seznamu. **Zpět** je k dispozici po dobu deseti sekund po posledním smazání.
 - Úprava řádku má automatické doručení. **Uložit** nebo Enter zachová přílohy s upraveným textem. **Zrušit** nebo Esc zachová originál. Pokud jste při editaci zavřeli záložku, zaškrtněte **Znovu otevřít edit** a **Zrušit editaci**.
@@ -28,7 +28,7 @@ Pokud během spuštění změníte skupiny nebo vyberete jiný účet, pokus o p
 
 | Co vidíš | Co čeká |
 | --- | --- |
-| Zpráva nad skladatelem | Další požadavek v tomto chatu |
+| Zpráva nad polem pro zprávu | Další požadavek v tomto chatu |
 | **Čekání na nečinný účet** | Zatím není přiřazen žádný účet. Zkontrolujte, zda je povoleno více úloh |
 | **Fronta na účtu** a jméno | Přiřazeno k účtu, jehož skupina má paralelní provádění vypnuté |
 | **Čekání na kvótu** | Vyžaduje dostupný účet nebo obnovení kvóty |

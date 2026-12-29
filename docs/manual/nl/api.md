@@ -13,9 +13,9 @@ Het inschakelen van rotatie of agentmachtigingen onthult **Contextvenster in tok
 
 | Formaat | Basis | Resulterend pad |
 | --- | --- | --- |
-| OpenAI Chat voltooiingen | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Reacties op berichten | `https://example.com/v1` | `/v1/responses` |
-| Antropomorfe berichten | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Geef alleen de toegang die u nodig hebt
 

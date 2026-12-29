@@ -12,7 +12,7 @@ La rotation peut croiser les fournisseurs. La prévision utilise les mesures du 
 
 ## Définir un budget de tâche
 
-Ouvrez la jauge de budget près du compositeur. La cible couvre la tâche et les suivis. Les vérifications se produisent aux limites de réponse, donc une réponse peut se terminer sur la cible. Utilisez les contrôles du fournisseur pour limiter les frais réels.
+Ouvrez la jauge de budget près du champ de saisie. La cible couvre la tâche et les suivis. Les vérifications se produisent aux limites de réponse, donc une réponse peut se terminer sur la cible. Utilisez les contrôles du fournisseur pour limiter les frais réels.
 
 | Mode | Quand l'utiliser |
 | --- | --- |

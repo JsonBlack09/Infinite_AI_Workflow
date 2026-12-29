@@ -1,6 +1,6 @@
 # Coda dei messaggi
 
-**Coda** sotto il compositore controlla la consegna in una chat. Si comincia. La tua scelta sopravvive ai riavvii e ai cambiamenti dell'account.
+**Coda** sotto il campo del messaggio controlla la consegna in una chat. Si comincia. La tua scelta sopravvive ai riavvii e ai cambiamenti dell'account.
 
 | Stato | Enter o Invia | Alt+Enter |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 ## Pianificare le attività in ordine
 
-Mentre l'agente scrive un'esportazione, attivare Coda. Invia “Test CSV campi contenenti virgole”, quindi “Aggiorna l’esempio nella guida”. Entrambi appaiono sopra il compositore. Usa **Alt+Enter** per un chiarimento immediato come “Mantieni i nomi delle colonne correnti”.
+Mentre l'agente scrive un'esportazione, attivare Coda. Invia “Test CSV campi contenenti virgole”, quindi “Aggiorna l’esempio nella guida”. Entrambi appaiono sopra il campo del messaggio. Usa **Alt+Enter** per un chiarimento immediato come “Mantieni i nomi delle colonne correnti”.
 
 - Riordinare, modificare, inviare o eliminare elementi nell'elenco. **Annulla** è disponibile per dieci secondi dopo l'ultima cancellazione.
 - Modificare una riga mantiene la consegna automatica. **Salva** o Enter conserva gli allegati con il testo modificato. **Annulla** o Esc mantiene l'originale. Se hai chiuso la scheda durante la modifica, seleziona **Riapri la modifica** e **Annulla modifica**.
@@ -28,7 +28,7 @@ Se si cambiano i gruppi o si seleziona un account diverso durante un'esecuzione,
 
 | Quello che vedi | Cosa ti aspetta |
 | --- | --- |
-| Messaggio sopra il compositore | La prossima richiesta in questa chat |
+| Messaggio sopra il campo del messaggio | La prossima richiesta in questa chat |
 | **Aspettando un account inattivo** | Nessun account assegnato. Controllare se sono consentite più attività |
 | **In coda sul conto** e un nome | Assegnato a un account il cui gruppo ha l'esecuzione parallela disattivata |
 | **Aspettando la quota** | Richiede un account disponibile o un ripristino della quota |

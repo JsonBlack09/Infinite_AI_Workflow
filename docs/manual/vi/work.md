@@ -25,4 +25,4 @@ Các thông tin cá nhân API có [quyền truy cập](api.md). Với ACP chươ
 3. Xem lại kế hoạch và chuyển sang **Không gian làm việc**. Hỏi về một thử nghiệm hồi quy với `Coffee, whole bean`, một sự tái tạo và một sự sửa chữa. Xem lại lệnh thử nghiệm được đề xuất riêng biệt.
 4. Dùng `/diff` hoặc xem Git của trình biên tập. Kiểm tra xem việc phân tích CSV tạo ra một trường chứa dấu chấm phẩy và các thử nghiệm hiện có đã vượt qua. So sánh các tập tin thay đổi với bước 1.
 
-Dùng [chat queue](queue.md) cho các bản chỉnh sửa phụ thuộc trong một checkout. Chọn thư mục làm việc riêng cho công việc độc lập. Lưu bất kỳ thay đổi nào của cây công việc trước khi xóa một công việc cũ.
+Dùng [hàng đợi tin nhắn](queue.md) cho các bản chỉnh sửa phụ thuộc trong một checkout. Chọn thư mục làm việc riêng cho công việc độc lập. Lưu bất kỳ thay đổi nào của cây công việc trước khi xóa một công việc cũ.

@@ -12,7 +12,7 @@ Bạn có thể thay đổi tài khoản giữa các nhà cung cấp khác nhau.
 
 ## Đặt ngân sách nhiệm vụ
 
-Mở cái thước kế hoạch gần nhà soạn nhạc. Mục tiêu bao gồm nhiệm vụ và tiếp theo. Kiểm tra xảy ra tại ranh giới phản ứng, vì vậy một phản ứng có thể kết thúc trên mục tiêu. Dùng các điều khiển của nhà cung cấp để hạn chế phí thực tế.
+Mở cái thước kế hoạch gần ô nhập tin nhắn. Mục tiêu bao gồm nhiệm vụ và tiếp theo. Kiểm tra xảy ra tại ranh giới phản ứng, vì vậy một phản ứng có thể kết thúc trên mục tiêu. Dùng các điều khiển của nhà cung cấp để hạn chế phí thực tế.
 
 | Chế độ | Khi nào dùng nó |
 | --- | --- |

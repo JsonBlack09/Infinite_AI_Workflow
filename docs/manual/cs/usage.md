@@ -12,7 +12,7 @@ Rotace může probíhat mezi poskytovateli. Prognóza používá měření od ak
 
 ## Nastavení rozpočtu úkolu
 
-Otevřete měřič rozpočtu u skladatele. Cíl zahrnuje úkol a následné kroky. Kontroly se vyskytují na hranicích odpovědi, takže odpověď může skončit nad cílem. Použijte ovládací prvky poskytovatele k omezení skutečných poplatků.
+Otevřete měřič rozpočtu u pole pro zprávu. Cíl zahrnuje úkol a následné kroky. Kontroly se vyskytují na hranicích odpovědi, takže odpověď může skončit nad cílem. Použijte ovládací prvky poskytovatele k omezení skutečných poplatků.
 
 | Mode | Kdy ji použít |
 | --- | --- |

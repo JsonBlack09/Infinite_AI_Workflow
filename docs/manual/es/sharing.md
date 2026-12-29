@@ -1,17 +1,17 @@
 # Dos grupos con cuentas 6 y 10
 
-Dos grupos pueden ayudarse mutuamente sin un paso adicional de permiso. Con **Configuración avanzada de la cámara** apagado, el uso compartido ya está permitido.
+Dos grupos pueden ayudarse mutuamente sin un paso adicional de permiso. Con **Advanced settings** apagado, el uso compartido ya está permitido.
 
 ## Configurar acceso mutuo
 
-Abra cada grupo bajo **Configuración → Grupos**. Compruebe estos ajustes en la pestaña **Rotación** y guarde cada grupo.
+Abra cada grupo bajo **Settings → Groups**. Compruebe estos ajustes en la pestaña **Rotation** y guarde cada grupo.
 
 | Configuración | Grupo A | Grupo B |
 | --- | --- | --- |
 | Miembros | A1…A6 | B1…B10 |
-| Auto-switching | Más cuota semanal restante | Más cuota semanal restante |
-| Cuando el grupo alcanza sus límites | Usa cualquier cuenta disponible | Usa cualquier cuenta disponible |
-| Configuración avanzada de la cámara | Apagado | Apagado |
+| Auto-switching | Most weekly quota left | Most weekly quota left |
+| When the group reaches its limits | Use any available account | Use any available account |
+| Advanced settings | Off | Off |
 
 Selecciona **A** en el chat. Asuma que todos los miembros han iniciado sesión, admiten las herramientas que necesita la tarea y son las únicas cuentas disponibles. Deja el presupuesto semanal porcentual desactivado.
 
@@ -20,7 +20,7 @@ Selecciona **A** en el chat. Asuma que todos los miembros han iniciado sesión, 
 3. Incluso si los diez miembros están ocupados, un miembro adecuado de B con cuota puede iniciar otra tarea en paralelo, sujeto a la capacidad de servicio.
 4. Si la cuota de A se restablece a mitad de tarea, la tarea en ejecución permanece con B. La siguiente solicitud puede volver a A. Esto funciona en ambas direcciones.
 
-**Ejemplo de trabajo.** Con carga igual y sin lecturas semanales, un servidor de prueba devolvió HTTP 429 para cada miembro del grupo original. A1 → … → A6 → B1 · B1 → … → B10 → A1. El pedido real varía según la disponibilidad, carga y lecturas de cuota.
+**Ejemplo de trabajo.** Con carga igual y sin lecturas semanales, un servidor de prueba devolvió HTTP 429 para cada miembro del grupo original. A1 → … → A6 → B1 · B1 → … → B10 → A1. El orden real varía según la disponibilidad, carga y lecturas de cuota.
 
 ## Cambiar una dirección
 
@@ -29,16 +29,16 @@ La acción en el límite controla a dónde puede ir el trabajo de este grupo. Co
 | Cambio de la configuración inicial | ¿Puede A usar B? | ¿Puede B usar A? |
 | --- | --- | --- |
 | Mantener los ajustes iniciales | Sí | Sí |
-| Establezca B a **Esperar por restablecimiento** | Sí | No |
+| Establezca B a **Wait for reset** | Sí | No |
 | Habilitar la configuración avanzada en B y deshabilitar el uso compartido allí | No | Sí |
-| Establezca ambos en **Esperar por restablecimiento** | No | No |
+| Establezca ambos en **Wait for reset** | No | No |
 
-Esta tabla asume una estrategia activa en ambos grupos. Elegir **Desactivado** bajo **Auto-switching** en B detiene a B de ofrecer un candidato y de cambiar automáticamente a A.
+Esta tabla asume una estrategia activa en ambos grupos. Elegir **Off** bajo **Auto-switching** en B detiene a B de ofrecer un candidato y de cambiar automáticamente a A.
 
 ## Limitar el alcance
 
-- **Solo A y B.** La opción amplia puede incluir un futuro tercer grupo o cuentas no agrupadas. Establezca **Usar otro grupo** en cada uno y elija el otro por nombre.
-- **Solo el trabajo de este grupo.** Seleccione **Esperar por restablecimiento** y desactive el uso compartido en la configuración avanzada. Asigna este grupo específico al chat. **Auto** tiene un alcance más amplio.
+- **Solo A y B.** La opción amplia puede incluir un futuro tercer grupo o cuentas no agrupadas. Establezca **Use another group** en cada uno y elija el otro por nombre.
+- **Solo el trabajo de este grupo.** Seleccione **Wait for reset** y desactive el uso compartido en la configuración avanzada. Asigna este grupo específico al chat. **Auto** tiene un alcance más amplio.
 - **Comparte, una tarea a la vez.** En el grupo propietario, permita múltiples tareas y desactive la opción paralela anidada. Desactive ambas opciones si también desea evitar asignar una tarea pendiente a una cuenta en particular.
 
 ## Si el chat está esperando

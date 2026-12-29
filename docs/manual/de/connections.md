@@ -2,7 +2,7 @@
 
 Öffnen Sie **☰ → Einstellungen öffnen → Verbindungen → Verbindung hinzufügen**. Entscheiden Sie, was das Modell sehen soll.
 
-| Goal | Connection | Check |
+| Ziel | Verbindung | Prüfen |
 | --- | --- | --- |
 | Eingesetzten Code erklären | Textchat | Sendet die Konversation ohne Projektwerkzeuge |
 | Fehler finden und beheben | Installierter Agent oder [API Profil](api.md) mit Tools | Arbeitsordner, Modell und Berechtigungen |

@@ -5,8 +5,8 @@ Când un cont atinge limita, extensia alege automat următorul cont disponibil d
 ## Activarea comutației automate
 
 1. Deschideţi **Setări → Conexiuni**. Conectați-vă la cel puțin două conturi eligibile. Pentru profilurile API activați **Rotire automată** și acordați instrumentele necesare pentru sarcină.
-2. Deschideţi **Setări → Grupuri** şi [Adăugarea conturilor la un grup](groups.md). Sub **Rotație**, alege o strategie și decide ce se întâmplă la limită. Salvați grupul.
-3. În selectorul de conturi, faceți clic pe numele grupului pentru a utiliza mai întâi membrii acestuia. Folosește pictograma de lângă nume pentru a schimba strategia. **Dezactivat** dezactivează comutarea.
+2. Deschideţi **Settings → Groups** şi [Adăugarea conturilor la un grup](groups.md). Sub **Rotation**, alege o strategie și decide ce se întâmplă la limită. Salvați grupul.
+3. În selectorul de conturi, faceți clic pe numele grupului pentru a utiliza mai întâi membrii acestuia. Folosește pictograma de lângă nume pentru a schimba strategia. **Off** dezactivează comutarea.
 4. Verificaţi [buget](usage.md). O țintă token permite comutarea. Un buget procentual săptămânal fixează activitatea la un cont.
 
 ## Compară strategiile
@@ -15,8 +15,8 @@ Primul cont este la limita sa. Al doilea are 40% cotă săptămânală rămasă 
 
 | Strategie | Următorul cont |
 | --- | --- |
-| **În ordinea listei** | Al doilea cont. Încadrarea selecției la sfârșitul listei |
-| **Cea mai mare cotă săptămânală rămasă** | Al treilea cont. Acesta este setarea implicită pentru chaturile noi. Cravate urmează ordinea listei |
+| **In order** | Al doilea cont. Încadrarea selecției la sfârșitul listei |
+| **Most weekly quota left** | Al treilea cont. Acesta este setarea implicită pentru chaturile noi. Cravate urmează ordinea listei |
 
 Conturile fără citiri săptămânale se clasează în spatele celor măsurate. Fără citiri, se aplică ordinea listei. Urmărirea și schimbările de strategie păstrează contul curent. Selectaţi din nou **Automat** pentru a alege din nou. Cu comutarea dezactivată, **Automat** începe cu primul cont disponibil și rămâne acolo.
 

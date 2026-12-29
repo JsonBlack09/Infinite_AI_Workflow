@@ -4,7 +4,7 @@ Eine Frage klärt Ihre Anweisungen. Eine Genehmigung gewährt Zugriff auf eine b
 
 ## Eine Frage beantworten
 
-In lokalen Codex und Claude Code Chats erscheint das Formular über dem Verfasser. Eine offene Frage fügt **?** neben den Chat hinzu und behält ihn in **Aktiv**. Beantworten Sie gewöhnliche Textfragen im Chat.
+In lokalen Codex und Claude Code Chats erscheint das Formular über dem Eingabefeld. Eine offene Frage fügt **?** neben den Chat hinzu und behält ihn in **Aktiv**. Beantworten Sie gewöhnliche Textfragen im Chat.
 
 ## Wechseln zwischen Fragen
 

@@ -1,6 +1,6 @@
 # Pag-urong ng mensahe
 
-**Pila** sa ibaba ng kompositor controls paghahatid sa isang chat. Ito ay nagsisimula off. Ang iyong pagpili ay mananatili kahit na mag-restart at mag-change ng account.
+**Pila** sa ibaba ng kahon ng mensahe controls paghahatid sa isang chat. Ito ay nagsisimula off. Ang iyong pagpili ay mananatili kahit na mag-restart at mag-change ng account.
 
 | Estado | Enter o Ipadala | Alt+Enter |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 ## Iskedyul ng mga gawain sa pagkakasunud-sunod
 
-Habang ang ahente ay sumulat ng isang export, i-on ang Queue. Ipadala “Test CSV patlang na naglalaman ng mga titik na koma”, pagkatapos ay “I-update ang halimbawa sa gabay”. Ang dalawang ito ay nakikita sa itaas ng kompositor. Gamitin ang **Alt+Enter** para sa isang agarang pagpapalinaw tulad ng “I-save ang kasalukuyang mga pangalan ng haligi”.
+Habang ang ahente ay sumulat ng isang export, i-on ang Queue. Ipadala “Test CSV patlang na naglalaman ng mga titik na koma”, pagkatapos ay “I-update ang halimbawa sa gabay”. Ang dalawang ito ay nakikita sa itaas ng kahon ng mensahe. Gamitin ang **Alt+Enter** para sa isang agarang pagpapalinaw tulad ng “I-save ang kasalukuyang mga pangalan ng haligi”.
 
 - I-reorder, i-edit, ipadala o tanggalin ang mga item sa listahan. **Ibalik** ay magagamit para sa sampung segundo pagkatapos ng huling pagtanggal.
 - Pag-edit ng isang hilera hold awtomatikong paghahatid. **I-save** o Enter ay nag-iimbak ng mga attachment na may binagong teksto. **Kanselahin** o Esc ay nananatiling ang orihinal. Kung nakasara mo ang tab habang nag-e-edit, suriin ang **I-reopen ang edit** at **I-cancel ang pag-edit**.
@@ -24,11 +24,11 @@ Habang ang ahente ay sumulat ng isang export, i-on ang Queue. Ipadala “Test CS
 
 Ang susunod na gawain ay naghihintay para sa kasalukuyang isa upang tapusin. Tingnan ang mga bukas na katanungan, mga pahintulot, awtomatikong pagpapatuloy, badyet at pauses. Pagkatapos ng isang account switch ang kasalukuyang gawain resumes unang. Basahin ang **Nabawi na mga mensahe** pagkatapos ng isang pag-upgrade bago pumili ng **Magsisimula ang susunod**.
 
-Kung ikaw ay baguhin ang mga grupo o pumili ng isang iba't ibang account sa panahon ng isang run, isang pagtatangka upang magdagdag ng isang mensahe sa lumang queue ay umaalis ito sa kompositor. Maghintay para matapos ang gawain at magpadala ng bagong pagpipilian, o bumalik at i-queue ang mensahe.
+Kung ikaw ay baguhin ang mga grupo o pumili ng isang iba't ibang account sa panahon ng isang run, isang pagtatangka upang magdagdag ng isang mensahe sa lumang queue ay umaalis ito sa kahon ng mensahe. Maghintay para matapos ang gawain at magpadala ng bagong pagpipilian, o bumalik at i-queue ang mensahe.
 
 | Ano ang iyong nakikita | Ano ang naghihintay |
 | --- | --- |
-| Mensahe sa itaas ng kompositor | Ang susunod na kahilingan sa chat na ito |
+| Mensahe sa itaas ng kahon ng mensahe | Ang susunod na kahilingan sa chat na ito |
 | **Paghintay para sa isang walang-kilos na account** | Walang account na naitalaga pa. Tingnan kung maraming mga gawain ay pinapayagan |
 | **Naka-queue sa account** at isang pangalan | Itinalaga sa isang account na ang grupo ay may magkatulad na pagpapatupad off |
 | **Paghintay para sa quota** | Kailangan ng isang magagamit na account o quota reset |

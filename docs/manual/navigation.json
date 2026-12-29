@@ -13,7 +13,7 @@
     "Accounts and limits": "الحسابات والحدود",
     "Working in chat": "العمل في الدردشة",
     "Reference": "المرجع",
-    "API catalog": "فهرس البرنامج",
+    "API catalog": "دليل واجهات API",
     "Next": "التالي",
     "Previous": "السابق"
   },
@@ -361,21 +361,21 @@
   },
   "mr": {
     "Guide": "मार्गदर्शक",
-    "Search the guide": "मार्गदर्शक शोधा",
-    "Language": "भाषाName",
+    "Search the guide": "मार्गदर्शकात शोधा",
+    "Language": "भाषा",
     "Find a language": "भाषा शोधा",
     "On this page": "या पानावर",
     "Table of contents": "अनुक्रमणिका",
     "Switch theme": "सुत्रयोजना बदलवा",
     "Machine translation": "मशीन अनुवाद",
     "No results": "परिणाम नाही",
-    "Getting started": "सुरूवात करीत आहे",
-    "Accounts and limits": "खाते व मर्यादा",
-    "Working in chat": "गप्पा मारताना कार्यरत आहे",
+    "Getting started": "सुरुवात",
+    "Accounts and limits": "खाती आणि मर्यादा",
+    "Working in chat": "चॅटमधील काम",
     "Reference": "संदर्भ",
-    "API catalog": "API कॅटलॉग",
+    "API catalog": "API सूची",
     "Next": "पुढे",
-    "Previous": "पूर्वीचे"
+    "Previous": "मागे"
   },
   "fa": {
     "Guide": "راهنمای",

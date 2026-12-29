@@ -13,9 +13,9 @@
 
 | ফরম্যাট | ভিত্তি | ফলাফল পাথ |
 | --- | --- | --- |
-| OpenAI আড্ডা সমাপ্তি | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI প্রতিক্রিয়া | `https://example.com/v1` | `/v1/responses` |
-| অ্যানথ্রোপিক বার্তা | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## শুধুমাত্র আপনার প্রয়োজনীয় ব্যবহারের অনুমতি দিন
 

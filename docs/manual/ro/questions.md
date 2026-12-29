@@ -4,7 +4,7 @@ O întrebare clarifică instrucțiunile dvs. O aprobare acordă acces la o anumi
 
 ## Răspunde la o întrebare
 
-În chat-urile locale Codex și Claude Code formularul apare deasupra compozitorului. O întrebare deschisă adaugă **?** lângă chat și îl păstrează în **Chat-uri active**. Răspunde la întrebări text obișnuite în chat.
+În chat-urile locale Codex și Claude Code formularul apare deasupra câmpului de mesaje. O întrebare deschisă adaugă **?** lângă chat și îl păstrează în **Chat-uri active**. Răspunde la întrebări text obișnuite în chat.
 
 ## Deplasarea între întrebări
 

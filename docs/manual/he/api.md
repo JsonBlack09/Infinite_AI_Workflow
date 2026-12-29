@@ -13,9 +13,9 @@
 
 | צור | בסיס | תבנית: |
 | --- | --- | --- |
-| OpenAI השלמת שיחות | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI תגובות | `https://example.com/v1` | `/v1/responses` |
-| הודעות אנטרופיות | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## תן רק את הגישה שאתה צריך
 

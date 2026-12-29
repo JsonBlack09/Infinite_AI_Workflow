@@ -13,9 +13,9 @@ Rotasyonu veya ajan izinlerini etkinleştirmek **Token cinsinden bağlam pencere
 
 | Düzenle | Temel | Sonuç yolu |
 | --- | --- | --- |
-| OpenAI Sohbet tamamlandı | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Cevaplar | `https://example.com/v1` | `/v1/responses` |
-| Antropolojik Mesajlar | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Sadece ihtiyacınız olan erişimi ver
 

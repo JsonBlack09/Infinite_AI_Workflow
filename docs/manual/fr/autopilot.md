@@ -11,7 +11,7 @@ Le pilote automatique envoie des instructions au modèle sélectionné selon vos
 
 ## Trois décisions indépendantes
 
-| Cadre | Effet |
+| Paramètre | Effet |
 | --- | --- |
 | Les réponses automatiques | Envoie votre instruction pour les formulaires ouverts et nouveaux. Les questions de texte ordinaire restent dans le chat |
 | Demandes d'autorisation | Attendre votre intervention, autoriser certaines opérations vérifiables ou refuser des demandes |

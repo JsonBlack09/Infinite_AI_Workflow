@@ -13,9 +13,9 @@
 
 | الشكل | الأساس | المسار الناتج |
 | --- | --- | --- |
-| OpenAI استكمال الدردشة | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI الردود | `https://example.com/v1` | `/v1/responses` |
-| رسائل بشرية | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## لا تمنح سوى الدخول الذي تحتاجه
 

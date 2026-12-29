@@ -14,7 +14,7 @@ Escolha um modelo disponível e nível de raciocínio, se suportado. As escolhas
 | **Área de trabalho** | Edições de projeto com solicitações de permissão para revisão |
 | **Acesso total** | Tarefas confiáveis que exigem comandos ou arquivos fora do projeto. Os prompts comuns podem ser ignorados |
 
-Em um bate-papo local Codex ou Claude Code, use o controle de acesso ao lado do compositor ou digite `/permissions read-only`, `/permissions write` ou `/permissions full-access`. Alterar o acesso durante uma execução interrompe a etapa atual e retoma a tarefa com as novas permissões. As ações anteriores permanecem em vigor. Retomar pode usar quota.
+Em um bate-papo local Codex ou Claude Code, use o controle de acesso ao lado do campo de mensagem ou digite `/permissions read-only`, `/permissions write` ou `/permissions full-access`. Alterar o acesso durante uma execução interrompe a etapa atual e retoma a tarefa com as novas permissões. As ações anteriores permanecem em vigor. Retomar pode usar quota.
 
 Os perfis API têm [Permissões adicionais](api.md). Com ACP o programa instalado controla o acesso. O Piloto Automático lida apenas com solicitações que realmente chegam ao chat.
 

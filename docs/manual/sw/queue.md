@@ -1,6 +1,6 @@
 # Ujumbe wa kupangwa
 
-**Foleni** chini ya composer udhibiti utoaji katika moja kuzungumza. Inaanza kwa kupiga. Uchaguzi wako huishi restarts na mabadiliko ya akaunti.
+**Foleni** chini ya kisanduku cha ujumbe udhibiti utoaji katika moja kuzungumza. Inaanza kwa kupiga. Uchaguzi wako huishi restarts na mabadiliko ya akaunti.
 
 | Hali | Enter au Kutuma | Alt+Enter |
 | --- | --- | --- |
@@ -24,11 +24,11 @@ Wakati wakala anaandika kuuza nje, kugeuka juu ya Queue. Kutuma “Mtihani CSV m
 
 Kazi ijayo anasubiri kwa sasa moja ya kumaliza. Angalia maswali wazi, ruhusa, kuendelea moja kwa moja, bajeti na mapumziko. Baada ya akaunti kubadilisha kazi ya sasa resumes kwanza. Tathmini **Ujumbe wa kuokolewa** baada ya kuboresha kabla ya kuchagua **Kuanza**.
 
-Kama wewe mabadiliko makundi au kuchagua akaunti tofauti wakati wa mbio, jaribio la kuongeza ujumbe kwa foleni ya zamani huacha katika composer. Tafadhali kusubiri kwa ajili ya kazi ya kumaliza na kutuma na uchaguzi mpya, au kubadili nyuma na foleni ujumbe.
+Kama wewe mabadiliko makundi au kuchagua akaunti tofauti wakati wa mbio, jaribio la kuongeza ujumbe kwa foleni ya zamani huacha katika kisanduku cha ujumbe. Tafadhali kusubiri kwa ajili ya kazi ya kumaliza na kutuma na uchaguzi mpya, au kubadili nyuma na foleni ujumbe.
 
 | Unachoona | Nini ni kusubiri |
 | --- | --- |
-| Ujumbe juu ya composer | Ombi ijayo katika mazungumzo haya |
+| Ujumbe juu ya kisanduku cha ujumbe | Ombi ijayo katika mazungumzo haya |
 | **Kusubiri kwa akaunti ya kupumzika** | Hakuna akaunti iliyowekwa bado. Angalia kama kazi nyingi ni ruhusa |
 | **Kuingia kwenye akaunti** na jina | Kupewa kwa akaunti ambaye kundi ina parallel utekelezaji mbali |
 | **Kusubiri kwa ajili ya quota** | Mahitaji ya akaunti inapatikana au kiasi reset |

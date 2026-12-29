@@ -12,9 +12,9 @@ Rotacja może przekraczać dostawców. Prognoza wykorzystuje pomiary z bieżące
 
 ## Ustawianie budżetu zadania
 
-Otwórz wskaźnik budżetu w pobliżu kompozytora. Cel obejmuje zadanie i działania następcze. Kontrole występują na granicach odpowiedzi, więc odpowiedź może zakończyć się ponad celem. Użyj kontroli dostawcy, aby ograniczyć rzeczywiste opłaty.
+Otwórz wskaźnik budżetu w pobliżu pola wiadomości. Cel obejmuje zadanie i działania następcze. Kontrole występują na granicach odpowiedzi, więc odpowiedź może zakończyć się ponad celem. Użyj kontroli dostawcy, aby ograniczyć rzeczywiste opłaty.
 
-| Mode | Kiedy go używać |
+| Tryb | Kiedy go używać |
 | --- | --- |
 | **Bez limitu** | Zatrzymaj ręcznie. Limity dostawcy pozostają |
 | Token | Śledź wiele obrotów i przełączników kont. Model API wymaga zgłoszenia liczby tokenów wejściowych i wyjściowych |

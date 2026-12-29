@@ -11,7 +11,7 @@ Der Autopilot sendet Anweisungen an das von Ihnen ausgewählte Modell gemäß Ih
 
 ## Drei unabhängige Entscheidungen
 
-| Setting | Effekt |
+| Einstellung | Effekt |
 | --- | --- |
 | Automatische Antworten | Sendet Ihre Anweisung für geöffnete und neue Formulare. Normale Textfragen bleiben im Chat |
 | Berechtigungsanfragen | Auf Sie warten, ausgewählte verifizierbare Vorgänge zulassen oder Anfragen ablehnen |

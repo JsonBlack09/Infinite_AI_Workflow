@@ -12,7 +12,7 @@ Rotasyon sağlayıcıları geçebilir. Tahmin, mevcut sağlayıcıdan ölçümle
 
 ## Bir görev bütçesi ayarla
 
-Kompozitörün yanındaki bütçe göstergesini aç. Hedef görevi ve takipleri kapsar. Kontroller cevap sınırlarında meydana gelir, böylece bir cevap hedef üzerinde sona erebilir. Gerçek ücretleri sınırlamak için sağlayıcı kontrollerini kullanın.
+Mesaj kutusunun yanındaki bütçe göstergesini aç. Hedef görevi ve takipleri kapsar. Kontroller cevap sınırlarında meydana gelir, böylece bir cevap hedef üzerinde sona erebilir. Gerçek ücretleri sınırlamak için sağlayıcı kontrollerini kullanın.
 
 | Mod | Ne zaman kullanılır? |
 | --- | --- |

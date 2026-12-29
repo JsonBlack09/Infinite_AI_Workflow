@@ -5,10 +5,10 @@ Bir hesap grubu, bir görevi kimlerin yürütebileceğini belirler. Bir sohbet d
 ## Bir grup oluştur ve seç
 
 1. Aç **Ayarlar → Bağlantılar**. Hesapları etkinleştir, girişi tamamla ve katılımcı API profillerinde [Otomatik geçiş](api.md)'e izin ver.
-2. **Ayarlar → Gruplar → Yeni grup** seçin. 60 karaktere kadar eşsiz bir isim seçin. İsimler büyük-küçük ayrımı yapmaz.
+2. **Settings → Groups → New group** seçin. 60 karaktere kadar eşsiz bir isim seçin. İsimler büyük-küçük ayrımı yapmaz.
 3. Üyeleri **Hesaplar** sekmesine ekle. Her hesap en fazla bir gruba aittir. Bir üyeyi yeniden düzenlemek veya gruplar arasında taşımak için **…** kullanın.
-4. **Dönme** altında, limitte alınacak strateji ve eylemleri belirleyin. **Grupları kaydet** seçin.
-5. Bir sonraki talebiniz için hesabınızı seçmek için hesap seçicisinde **Grup adı**'e tıklayın. Soldaki simge grubun stratejisini değiştirir. Göndermeden önce ismi kontrol et. Bir sohbet dizini oluştururken veya ismini değiştirirken bir grubu da tanımlayabilirsiniz. **Grup kısıtlaması yok** bu görevi kaldırır.
+4. **Rotation** altında, limitte alınacak strateji ve eylemleri belirleyin. **Save group** seçin.
+5. Bir sonraki talebiniz için hesabınızı seçmek için hesap seçicisinde **Grup adı**'e tıklayın. Soldaki simge grubun stratejisini değiştirir. Göndermeden önce ismi kontrol et. Bir sohbet dizini oluştururken veya ismini değiştirirken bir grubu da tanımlayabilirsiniz. **No group restriction** bu görevi kaldırır.
 
 ![Hesaplar sekmesi altı üye ve her satırda bir menü gösterir](../../product/vscode-groups-members-0928.png)
 
@@ -24,11 +24,11 @@ Ekran görüntüsü belli bir hedefi gösteriyor. Tüm paylaşım gruplarına iz
 
 | Strateji | Sonuç |
 | --- | --- |
-| **Haftalık kotanın geri kalanının çoğu** | Geri kalan haftada en yüksek yüzde kazanır. Eşit okuma liste sırasına göredir |
-| **Liste düzeniyle** | Grup üyelerinin sırasını takip eder |
-| **Kapalı** | Otomatik geçiş etkinleştirildi. Grup ayrıca diğer gruplara da aday vermeyi bıraktı. |
+| **Most weekly quota left** | Geri kalan haftada en yüksek yüzde kazanır. Eşit okuma liste sırasına göredir |
+| **In order** | Grup üyelerinin sırasını takip eder |
+| **Off** | Otomatik geçiş etkinleştirildi. Grup ayrıca diğer gruplara da aday vermeyi bıraktı. |
 
-Yeni bir sohbette, **Otomatik** uygun sağlayıcılar arasından seçebilir. Bir model seçimi sağlayıcıyı kısıtlayabilir. **Gruplanmamış** yanındaki simge aynı zamanda **Otomatik**'yi de kontrol eder. Üyeleriyle başlamak için açıkça bir grup seç.
+Yeni bir sohbette, **Otomatik** uygun sağlayıcılar arasından seçebilir. Bir model seçimi sağlayıcıyı kısıtlayabilir. **Ungrouped** yanındaki simge aynı zamanda **Otomatik**'yi de kontrol eder. Üyeleriyle başlamak için açıkça bir grup seç.
 
 ## Grup sayısını oku
 
@@ -51,11 +51,11 @@ Tablo grup listesinin sağında veya sağdan sola bir düzenlemede solda açıl�
 
 ![Grup listesinin sağında hesap tablosu ile 0.9.32'de örnek kota tahmini](../../product/vscode-group-side-0932.png)
 
-- **Geri Yükle** bilinen en erken gelecek geri yüklemeyi ilk sıralar. İki limite ulaşan bir hesap, her ikisini de beklemek zorunda kalabilir. Hafta günü yerel saatten önce görünür. Tam tarih için zamanın üzerine geçin.
-- **Hesap**, **Plan**, **5h**, **Hafta** veya **Geri Yükle**'e tıklayın. Sıralamayı tersine çevirmek için tekrar tıklayın. Eksik değerler çizgiler olarak görüntülenir ve sonunda kalır.
-- Sıralama sadece görüntüyü etkiler. **Ayarlar → Gruplar → Hesaplar** altında dönme sırasını değiştir.
+- **Reset** bilinen en erken gelecek geri yüklemeyi ilk sıralar. İki limite ulaşan bir hesap, her ikisini de beklemek zorunda kalabilir. Hafta günü yerel saatten önce görünür. Tam tarih için zamanın üzerine geçin.
+- **Account**, **Plan**, **5h**, **Week** veya **Reset**'e tıklayın. Sıralamayı tersine çevirmek için tekrar tıklayın. Eksik değerler çizgiler olarak görüntülenir ve sonunda kalır.
+- Sıralama sadece görüntüyü etkiler. **Settings → Groups → Accounts** altında dönme sırasını değiştir.
 
-Diğer gruplar için tam adres ve mevcut sayıları görmek için **sağlayıcı simgesinin sol tarafındaki dizin**'e tıklayın. Bir hedef seç, **Gruplanmamış** veya **Grup Yarat**. Değişiklik derhal kaydediliyor ve hesap hedef listesinin sonuna katılıyor. Çalışan bir görev devam eder ve sohbet seçilen grubu tutar.
+Diğer gruplar için tam adres ve mevcut sayıları görmek için **sağlayıcı simgesinin sol tarafındaki dizin**'e tıklayın. Bir hedef seç, **Ungrouped** veya **Grup Yarat**. Değişiklik derhal kaydediliyor ve hesap hedef listesinin sonuna katılıyor. Çalışan bir görev devam eder ve sohbet seçilen grubu tutar.
 
 Masa daha sonraki hamleler için açık kalır. Seçeneğin açık olduğu sürece, **Geri Al** son hareketli hesabı orijinal konuma geri getirir. Hedef listesini, sonra tabloyu, sonra seçiciyi kapatmak için **Esc**'e basın.
 
@@ -71,26 +71,26 @@ Değişim etkinleştirildiğinde, seçilen eylem tüm uygun üyeler bir limite u
 
 | Aksiyon | Hizmetin nereye baktığına bak. |
 | --- | --- |
-| **Geri yüklemeyi bekle** | Geri yüklemeden sonraki orijinal grup |
-| **Gruplanmamış bir hesap kullan** | Seçilen bir hesap ya da Gruplanmamış strateji seçimi |
-| **Başka bir grup kullan** | Bir grup veya paylaşmaya izin veren tüm gruplar |
-| **Herhangi bir mevcut hesap kullan** | Gruplar ve gruplanmamış hesaplar paylaşılır |
+| **Wait for reset** | Geri yüklemeden sonraki orijinal grup |
+| **Use an ungrouped account** | Seçilen bir hesap ya da Gruplanmamış strateji seçimi |
+| **Use another group** | Bir grup veya paylaşmaya izin veren tüm gruplar |
+| **Use any available account** | Gruplar ve gruplanmamış hesaplar paylaşılır |
 
 Her kaynak kendi stratejisini kullanarak bir aday sunuyor. Birden fazla aday kayıt yaptırdığında, orijinal grup onları yük ve kendi stratejisi ile karşılaştırır. Tek bir kaynak adı vermişseniz, arama bu seçenek içinde kalır, mevcut olmasa bile. Paylaşmayı etkinleştirmeden önce [başka bir sağlayıcıya gidebilir.](rotation.md)'i inceleyin.
 
 ## Gelişmiş ayarlamalar
 
-Yeni gruplar **Gelişmiş ayarlamalar** kapalı olarak başlar. Paylaşma, çoklu görevler ve paralel yürütme izin verilmektedir. Grup kendi çalışmalarının öncelikli olmadığını söylüyor. Bu geçiş varlığından önce kaydedilen gruplar, ileri düzenlemeler ile kısıtlamalarını korurlar. Kapatmak normal kurallar uygulanır. Bunu tekrar etkinleştirmek kaydedilmiş seçimlerinizi geri getirir.
+Yeni gruplar **Advanced settings** kapalı olarak başlar. Paylaşma, çoklu görevler ve paralel yürütme izin verilmektedir. Grup kendi çalışmalarının öncelikli olmadığını söylüyor. Bu geçiş varlığından önce kaydedilen gruplar, ileri düzenlemeler ile kısıtlamalarını korurlar. Kapatmak normal kurallar uygulanır. Bunu tekrar etkinleştirmek kaydedilmiş seçimlerinizi geri getirir.
 
 ![Çeviri grubu paylaşım ve paralel görevlere izin verir ve kendi isteğine öncelik verir](../../product/vscode-groups-advanced-0928.png)
 
-Grup **Hesap sahibidir.**'i kontrol edin. Üyeleri diğer gruplara sunmayı durdurmak için **Diğer grupların bu grubun hesaplarını kullanmalarına izin ver**'i temizleyin. Paylaşma etkinleştirildiğinde, **Bu grubun görevlerini önceliklendir** sahibinden bekleyen çalışmalara öncelik verir. Çalışan görevler devam ediyor.
+Grup **Hesap sahibidir.**'i kontrol edin. Üyeleri diğer gruplara sunmayı durdurmak için **Allow other groups to use this group’s accounts**'i temizleyin. Paylaşma etkinleştirildiğinde, **Prioritize this group’s tasks** sahibinden bekleyen çalışmalara öncelik verir. Çalışan görevler devam ediyor.
 
-| Tek hesapta birden fazla göreve izin ver | Görevlerin paralel olarak çalışmasına izin ver | Tüm uygun üyeler meşgul olduğunda |
+| Allow multiple tasks on one account | Allow tasks to run in parallel | Tüm uygun üyeler meşgul olduğunda |
 | --- | --- | --- |
-| Kapalı | Gizli | Bir hesap tanımlamadan boş bir hesap için bekle |
-| Etkinleştirildi | Kapalı | Belirli bir hesap boş olana kadar kuyruğa gir |
-| Etkinleştirildi | Etkinleştirildi | Kota ve hizmet kapasitesi izin verirse başka bir görev başlat |
+| Off | Hidden | Bir hesap tanımlamadan boş bir hesap için bekle |
+| On | Off | Belirli bir hesap boş olana kadar kuyruğa gir |
+| On | On | Kota ve hizmet kapasitesi izin verirse başka bir görev başlat |
 
 Paralel sohbetler aynı dosyaları düzenleyebilir. Farklı çalışma dizinleri kullanın veya ilgili değişiklikleri sırayla yürütün. [mesaj kuyruğu](queue.md) bir sohbet içindeki istekleri kontrol eder.
 

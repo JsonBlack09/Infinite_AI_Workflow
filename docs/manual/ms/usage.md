@@ -12,7 +12,7 @@ Putaran boleh melintasi pembekal. Ramalan menggunakan pengukuran dari pembekal s
 
 ## Tetapkan anggaran tugas
 
-Buka meter anggaran di sebelah penggubah. Sasaran merangkumi tugas dan pelaksanaan. Pemeriksaan berlaku pada sempadan tindak balas, jadi tindak balas mungkin berakhir di atas sasaran. Gunakan kawalan penyedia untuk membatasi caj sebenar.
+Buka meter anggaran di sebelah ruang mesej. Sasaran merangkumi tugas dan pelaksanaan. Pemeriksaan berlaku pada sempadan tindak balas, jadi tindak balas mungkin berakhir di atas sasaran. Gunakan kawalan penyedia untuk membatasi caj sebenar.
 
 | Mod | Bila untuk menggunakannya |
 | --- | --- |

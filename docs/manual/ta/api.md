@@ -13,9 +13,9 @@
 
 | வடிவமைப்பு | அடிப்படை | முடிவு பாதை |
 | --- | --- | --- |
-| OpenAI உரையாடல் முடிவுகள் | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI பதில்கள் | `https://example.com/v1` | `/v1/responses` |
-| மனிதன் அனுப்பிய செய்திகள் | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## உங்களுக்கு தேவையான அணுகலை மட்டுமே வழங்கு
 

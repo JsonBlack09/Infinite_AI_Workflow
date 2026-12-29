@@ -4,7 +4,7 @@ Pytanie wyjaśnia twoje instrukcje. Zatwierdzenie umożliwia dostęp do określo
 
 ## Odpowiedz na pytanie
 
-W lokalnych czatach Codex i Claude Code formularz pojawia się nad kompozytorem. Pytanie otwarte dodaje **?** obok czatu i zachowuje go w **Aktywne czaty**. Odpowiadaj na zwykłe pytania tekstowe w czacie.
+W lokalnych czatach Codex i Claude Code formularz pojawia się nad polem wiadomości. Pytanie otwarte dodaje **?** obok czatu i zachowuje go w **Aktywne czaty**. Odpowiadaj na zwykłe pytania tekstowe w czacie.
 
 ## Przechodzenie między pytaniami
 

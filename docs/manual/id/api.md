@@ -13,9 +13,9 @@ Memungkinkan rotasi atau izin agen mengungkapkan **Jendela konteks dalam token (
 
 | Format | Dasar | Laluan yang dihasilkan |
 | --- | --- | --- |
-| OpenAI Selesainya Percakapan | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
 | OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
-| Pesan Antropik | `https://example.com/v1` | `/v1/messages` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Berikan hanya akses yang Anda butuhkan
 

@@ -12,7 +12,7 @@ Rotația poate traversa furnizorii. Prognoza utilizează măsurători de la furn
 
 ## Setarea unui buget de activitate
 
-Deschideți indicatorul de buget lângă compozitor. Ţinta acoperă sarcina şi urmările acesteia. Verificarea are loc la limitele răspunsului, astfel încât un răspuns poate termina peste țintă. Utilizați controalele furnizorului pentru a limita taxele efective.
+Deschideți indicatorul de buget lângă câmpul de mesaje. Ţinta acoperă sarcina şi urmările acesteia. Verificarea are loc la limitele răspunsului, astfel încât un răspuns poate termina peste țintă. Utilizați controalele furnizorului pentru a limita taxele efective.
 
 | Mod | Când să-l folosești |
 | --- | --- |

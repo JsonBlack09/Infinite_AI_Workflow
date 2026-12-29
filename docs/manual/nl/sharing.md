@@ -1,17 +1,17 @@
 # Twee groepen met 6 en 10 accounts
 
-Twee groepen kunnen elkaar helpen zonder een extra stap voor toestemming. Als **Geavanceerde instellingen** uit staat, is delen al toegestaan.
+Twee groepen kunnen elkaar helpen zonder een extra stap voor toestemming. Als **Advanced settings** uit staat, is delen al toegestaan.
 
 ## Wederzijdse toegang instellen
 
-Open elke groep onder **Instellingen → Groepen**. Controleer deze instellingen op het tabblad **Draaien** en sla elke groep op.
+Open elke groep onder **Settings → Groups**. Controleer deze instellingen op het tabblad **Rotation** en sla elke groep op.
 
 | Instelling | Groep A | Groep B |
 | --- | --- | --- |
 | Leden | A1…A6 | B1…B10 |
-| Automatisch schakelen | Meest wekelijkse quota over | Meest wekelijkse quota over |
-| Wanneer de groep zijn grenzen bereikt | Gebruik elk beschikbaar account | Gebruik elk beschikbaar account |
-| Geavanceerde instellingen | Uit | Uit |
+| Auto-switching | Most weekly quota left | Most weekly quota left |
+| When the group reaches its limits | Use any available account | Use any available account |
+| Advanced settings | Off | Off |
 
 Selecteer **A** in de chat. Veronderstel dat alle leden zijn aangemeld, de tools ondersteunen die de taak nodig heeft en de enige beschikbare accounts zijn. Schakel het wekelijkse percentagebudget uit.
 
@@ -20,7 +20,7 @@ Selecteer **A** in de chat. Veronderstel dat alle leden zijn aangemeld, de tools
 3. Zelfs als alle tien leden bezig zijn, kan een geschikt lid van B met quota parallel een andere taak starten, afhankelijk van de servicecapaciteit.
 4. Als de quota van A halverwege de taak opnieuw wordt ingesteld, blijft de actieve taak bij B. De volgende aanvraag kan terugkeren naar A. Dit werkt in beide richtingen.
 
-**Gewerkt voorbeeld.** Bij gelijke belasting en geen wekelijkse metingen, retourneerde een testserver HTTP 429 voor elk lid van de oorspronkelijke groep. A1 → … → A6 → B1 · B1 → … → B10 → A1. De werkelijke bestelling varieert met beschikbaarheid, lading en quotametingen.
+**Gewerkt voorbeeld.** Bij gelijke belasting en geen wekelijkse metingen, retourneerde een testserver HTTP 429 voor elk lid van de oorspronkelijke groep. A1 → … → A6 → B1 · B1 → … → B10 → A1. De werkelijke volgorde varieert met beschikbaarheid, lading en quotametingen.
 
 ## Eén richting wijzigen
 
@@ -29,16 +29,16 @@ De actie op de limiet bepaalt waar het werk van deze groep kan gaan. Delen bepaa
 | Wijzigen van de oorspronkelijke instelling | Kan A B gebruiken? | Kan B A gebruiken? |
 | --- | --- | --- |
 | De oorspronkelijke instellingen behouden | Ja | Ja |
-| Stel B in op **Wacht op reset** | Ja | Nee |
+| Stel B in op **Wait for reset** | Ja | Nee |
 | Schakel geavanceerde instellingen in B in en schakel delen daar uit | Nee | Ja |
-| Zet beide op **Wacht op reset** | Nee | Nee |
+| Zet beide op **Wait for reset** | Nee | Nee |
 
-Deze tabel gaat uit van een actieve strategie in beide groepen. Als je **Uit** onder **Automatisch schakelen** in B kiest, stopt B met het aanbieden van een kandidaat en schakelt automatisch over naar A.
+Deze tabel gaat uit van een actieve strategie in beide groepen. Als je **Off** onder **Auto-switching** in B kiest, stopt B met het aanbieden van een kandidaat en schakelt automatisch over naar A.
 
 ## Beperk de reikwijdte
 
-- **Alleen A en B.** De brede optie kan een toekomstige derde groep of ongegroepeerde rekeningen omvatten. Zet **Een andere groep gebruiken** in elk en kies de andere bij naam.
-- **Alleen het werk van deze groep.** Selecteer **Wacht op reset** en schakel delen uit in de geavanceerde instellingen. Wijs deze specifieke groep toe aan de chat. **Auto** heeft een bredere reikwijdte.
+- **Alleen A en B.** De brede optie kan een toekomstige derde groep of ongegroepeerde rekeningen omvatten. Zet **Use another group** in elk en kies de andere bij naam.
+- **Alleen het werk van deze groep.** Selecteer **Wait for reset** en schakel delen uit in de geavanceerde instellingen. Wijs deze specifieke groep toe aan de chat. **Auto** heeft een bredere reikwijdte.
 - **Deel, één taak tegelijk.** In de eigenaar groep, laat meerdere taken toe en schakel de geneste parallelle optie uit. Schakel beide uit als u ook wilt voorkomen dat een wachtende taak wordt toegewezen aan een specifiek account.
 
 ## Als de chat wacht

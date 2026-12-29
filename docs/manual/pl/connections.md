@@ -2,7 +2,7 @@
 
 Otwórz **☰ → Otwórz ustawienia → Połączenia → Dodaj połączenie**. Zdecyduj, co model powinien zobaczyć.
 
-| Cel | Połączenie | Check |
+| Cel | Połączenie | Co sprawdzić |
 | --- | --- | --- |
 | Wyjaśnij wklejony kod | Czat tekstowy | Wysyła konwersację bez narzędzi projektowych |
 | Znajdź i napraw błąd | Zainstalowany agent lub [Profil API](api.md) z narzędziami | Folder roboczy, model i uprawnienia |

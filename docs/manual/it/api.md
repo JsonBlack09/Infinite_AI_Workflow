@@ -13,9 +13,9 @@ Abilitare la rotazione o le autorizzazioni degli agenti rivela **Finestra di con
 
 | Formato | Base | Percorso risultante |
 | --- | --- | --- |
-| OpenAI Completamento della chat | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Risposte a domande | `https://example.com/v1` | `/v1/responses` |
-| Messaggi antropici | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Concedi solo l'accesso di cui hai bisogno
 

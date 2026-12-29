@@ -5,10 +5,10 @@ Grupa kont określa, kto może uruchomić zadanie. Folder czatu organizuje rozmo
 ## Tworzenie i wybieranie grupy
 
 1. Otwórz **Ustawienia → Połączenia**. Włącz konta, zakończ logowanie i zezwól na [Automatyczna rotacja](api.md) na uczestniczących profilach API.
-2. Wybierz opcję **Ustawienia → Grupy → Nowa grupa**. Wybierz unikalną nazwę do 60 znaków. Nazwy są nierozróżnialne wielkości liter.
+2. Wybierz opcję **Settings → Groups → New group**. Wybierz unikalną nazwę do 60 znaków. Nazwy są nierozróżnialne wielkości liter.
 3. Dodaj członków na karcie **Konta**. Każde konto należy do maksymalnie jednej grupy. Użyj **…** na członku, aby zmienić jego kolejność lub przenieść go między grupami.
-4. W polu **Rotacja** ustaw strategię i działanie, które należy podjąć w momencie osiągnięcia limitu. Wybierz opcję **Zapisz grupę**.
-5. Kliknij **Nazwa grupy** w selektorze kont, aby wybrać je do następnego żądania. Ikona po lewej stronie zmienia strategię grupy. Sprawdź nazwę przed wysłaniem. Możesz również przypisać grupę podczas tworzenia lub zmiany nazwy folderu czatu. **Brak ograniczeń grupowych** usuwa to przypisanie.
+4. W polu **Rotation** ustaw strategię i działanie, które należy podjąć w momencie osiągnięcia limitu. Wybierz opcję **Save group**.
+5. Kliknij **Nazwa grupy** w selektorze kont, aby wybrać je do następnego żądania. Ikona po lewej stronie zmienia strategię grupy. Sprawdź nazwę przed wysłaniem. Możesz również przypisać grupę podczas tworzenia lub zmiany nazwy folderu czatu. **No group restriction** usuwa to przypisanie.
 
 ![Zakładka Konta pokazuje sześciu członków i menu w każdym wierszu](../../product/vscode-groups-members-0928.png)
 
@@ -24,11 +24,11 @@ Konta, które mogą rozpocząć teraz mają pierwszeństwo. Z tych usług prefer
 
 | Strategia | Wynik |
 | --- | --- |
-| **Najwięcej tygodniowych kwot pozostało** | Wygrywa gracz z najwyższym procentem pozostałych tygodniowych punktów. Równe odczyty postępują zgodnie z kolejnością listy |
-| **W kolejności listy** | Podąża za kolejnością członków grupy |
-| **Wyłączone** | Wyłącza automatyczne przełączanie. Grupa przestaje również oferować kandydatów innym grupom |
+| **Most weekly quota left** | Wygrywa gracz z najwyższym procentem pozostałych tygodniowych punktów. Równe odczyty postępują zgodnie z kolejnością listy |
+| **In order** | Podąża za kolejnością członków grupy |
+| **Off** | Wyłącza automatyczne przełączanie. Grupa przestaje również oferować kandydatów innym grupom |
 
-W nowym czacie **Auto** może wybierać spośród uprawnionych dostawców. Wybór modelu może ograniczyć dostawcę. Ikona obok **Niepogrupowane** steruje również **Auto**. Wybierz grupę jawnie, aby rozpocząć od jej członków.
+W nowym czacie **Auto** może wybierać spośród uprawnionych dostawców. Wybór modelu może ograniczyć dostawcę. Ikona obok **Ungrouped** steruje również **Auto**. Wybierz grupę jawnie, aby rozpocząć od jej członków.
 
 ## Odczytywanie liczby grup
 
@@ -52,10 +52,10 @@ Tabela otwiera się po prawej stronie listy grup lub po lewej stronie w układzi
 ![Przykład prognozy kwotowej w 0.9.32 z tabelą kont po prawej stronie listy grup](../../product/vscode-group-side-0932.png)
 
 - **Reset** wyświetla najwcześniej znany nadchodzący reset jako pierwszy. Konto, które osiągnęło dwa limity, może musieć czekać na oba. Dzień tygodnia jest wyświetlany przed czasem lokalnym. Najedź kursorem na godzinę, aby wyświetlić pełną datę.
-- Kliknij przycisk **Konto**, **Plan**, **5h**, **Tydzień** lub **Reset**. Kliknij ponownie, aby odwrócić sortowanie. Brakujące wartości pojawiają się jako myślniki i pozostają na końcu.
-- Sortowanie wpływa tylko na widok. Zmień kolejność obrotu pod **Ustawienia → Grupy → Konta**.
+- Kliknij przycisk **Account**, **Plan**, **5h**, **Week** lub **Reset**. Kliknij ponownie, aby odwrócić sortowanie. Brakujące wartości pojawiają się jako myślniki i pozostają na końcu.
+- Sortowanie wpływa tylko na widok. Zmień kolejność obrotu pod **Settings → Groups → Accounts**.
 
-Kliknij **folder po lewej stronie ikony dostawcy;**, aby zobaczyć pełny adres i liczbę dostępnych grup. Wybierz miejsce docelowe, **Niepogrupowane** lub **Utwórz grupę...**. Zmiana jest zapisywana natychmiast, a konto dołącza do końca listy docelowej. Uruchomione zadanie jest kontynuowane, a czat zachowuje wybraną grupę.
+Kliknij **folder po lewej stronie ikony dostawcy;**, aby zobaczyć pełny adres i liczbę dostępnych grup. Wybierz miejsce docelowe, **Ungrouped** lub **Utwórz grupę...**. Zmiana jest zapisywana natychmiast, a konto dołącza do końca listy docelowej. Uruchomione zadanie jest kontynuowane, a czat zachowuje wybraną grupę.
 
 Stół pozostaje otwarty dla dalszych ruchów. Gdy selektor jest otwarty, **Cofnij** przywraca ostatnio przeniesione konto do pierwotnej pozycji. Naciśnij **Esc**, aby zamknąć listę docelową, następnie tabelę, a następnie selektor.
 
@@ -71,22 +71,22 @@ Jeśli przełączanie jest włączone, wybrana akcja jest wykonywana po osiągni
 
 | Akcja | Gdzie wygląda usługa |
 | --- | --- |
-| **Czekaj na reset** | Oryginalna grupa po resetowaniu |
-| **Używanie konta niezgrupowanego** | Wybrane konto lub wybór strategii Ungrouped |
-| **Użyj innej grupy** | Jedna określona grupa lub wszystkie grupy, które zezwalają na udostępnianie |
-| **Użyj dowolnego dostępnego konta** | Udostępnianie grup i kont niezgrupowanych |
+| **Wait for reset** | Oryginalna grupa po resetowaniu |
+| **Use an ungrouped account** | Wybrane konto lub wybór strategii Ungrouped |
+| **Use another group** | Jedna określona grupa lub wszystkie grupy, które zezwalają na udostępnianie |
+| **Use any available account** | Udostępnianie grup i kont niezgrupowanych |
 
 Każde źródło oferuje kandydata, stosując własną strategię. Jeśli zakwalifikuje się kilku kandydatów, pierwotna grupa porównuje ich według obciążenia i własnej strategii. Jeśli nazwano pojedyncze źródło, wyszukiwanie pozostaje w obrębie tego wyboru, nawet jeśli jest niedostępne. Przed włączeniem udostępniania sprawdź [Co może iść do innego dostawcy](rotation.md).
 
 ## Ustawienia zaawansowane
 
-Nowe grupy zaczynają się od **Ustawienia zaawansowane** off. Udostępnianie, wiele zadań i równoległe wykonanie są dozwolone. Praca własna grupy nie ma priorytetu. Grupy zapisane przed pojawieniem się tego przełącznika zachowują swoje ograniczenia przy włączonych ustawieniach zaawansowanych. Wyłączenie go stosuje zwykłe zasady. Włączenie go z powrotem przywraca zapisane wybory.
+Nowe grupy zaczynają się od **Advanced settings** off. Udostępnianie, wiele zadań i równoległe wykonanie są dozwolone. Praca własna grupy nie ma priorytetu. Grupy zapisane przed pojawieniem się tego przełącznika zachowują swoje ograniczenia przy włączonych ustawieniach zaawansowanych. Wyłączenie go stosuje zwykłe zasady. Włączenie go z powrotem przywraca zapisane wybory.
 
 ![Grupa tłumaczeniowa umożliwia dzielenie się i równoległe zadania oraz priorytetyzuje własne zlecenia](../../product/vscode-groups-advanced-0928.png)
 
-Zaznacz grupę **Kto jest właścicielem konta**. Usuń **Zezwalaj innym grupom na używanie kont tej grupy**, aby zatrzymać oferowanie członków do innych grup. Po włączeniu udostępniania, **Priorytetyzacja zadań tej grupy** daje pierwszeństwo oczekującej pracy od właściciela. Uruchomione zadania są kontynuowane.
+Zaznacz grupę **Kto jest właścicielem konta**. Usuń **Allow other groups to use this group’s accounts**, aby zatrzymać oferowanie członków do innych grup. Po włączeniu udostępniania, **Prioritize this group’s tasks** daje pierwszeństwo oczekującej pracy od właściciela. Uruchomione zadania są kontynuowane.
 
-| Zezwalaj na wiele zadań na jednym koncie | Zezwalaj na uruchamianie zadań równolegle | Kiedy wszyscy uprawnieni członkowie są zajęci |
+| Allow multiple tasks on one account | Allow tasks to run in parallel | Kiedy wszyscy uprawnieni członkowie są zajęci |
 | --- | --- | --- |
 | Off | Hidden | Czekaj na darmowe konto bez przypisywania go |
 | On | Off | Kolejka na określonym koncie, dopóki nie będzie wolna |

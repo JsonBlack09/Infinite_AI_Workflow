@@ -1,17 +1,17 @@
 # 6 ve 10 hesapları olan iki grup
 
-İki grup birbirlerine ekstra izin adımları olmadan yardım edebilir. **Gelişmiş ayarlamalar** kapalı ise paylaşım zaten izin verilmiştir.
+İki grup birbirlerine ekstra izin adımları olmadan yardım edebilir. **Advanced settings** kapalı ise paylaşım zaten izin verilmiştir.
 
 ## Karşılıklı erişimi ayarlayınız
 
-Her grubu **Ayarlar → Gruplar** altında açın. Bu ayarları **Dönme** sekmesi üzerinde kontrol edin ve her grubu kaydedin.
+Her grubu **Settings → Groups** altında açın. Bu ayarları **Rotation** sekmesi üzerinde kontrol edin ve her grubu kaydedin.
 
 | Ayarlama | Grup A | Grup B |
 | --- | --- | --- |
 | Üyeler | A1…A6 | B1…B10 |
-| Otomatik geçiş | Haftalık kotanın geri kalanının çoğu | Haftalık kotanın geri kalanının çoğu |
-| Grup sınırlarına ulaştığında | Herhangi bir mevcut hesap kullan | Herhangi bir mevcut hesap kullan |
-| Gelişmiş ayarlamalar | Kapalı | Kapalı |
+| Auto-switching | Most weekly quota left | Most weekly quota left |
+| When the group reaches its limits | Use any available account | Use any available account |
+| Advanced settings | Off | Off |
 
 Sohbette **A**'i seçin. Varsayalım ki tüm üyeler giriş yapmış, görevin ihtiyacı olan araçları desteklemiş ve mevcut tek hesaplar olmuştur. Haftalık yüzde bütçesini kapatın.
 
@@ -29,16 +29,16 @@ Limitte yapılan eylem bu grubun çalışmasının nereye gideceğini kontrol ed
 | Başlangıç ayarından değiştir | A B'yi kullanabilir mi? | B, A'yı kullanabilir mi? |
 | --- | --- | --- |
 | Başlangıç ayarlarını koru | Evet | Evet |
-| B'yi **Geri yüklemeyi bekle**'e ayarla | Evet | Hayır. |
+| B'yi **Wait for reset**'e ayarla | Evet | Hayır. |
 | B'de gelişmiş ayarları etkinleştir ve orada paylaşımı engelle | Hayır. | Evet |
-| Her ikisini de **Geri yüklemeyi bekle**'e ayarla | Hayır. | Hayır. |
+| Her ikisini de **Wait for reset**'e ayarla | Hayır. | Hayır. |
 
-Bu tablo her iki grupta da aktif bir strateji varsayar. B'de **Otomatik geçiş** altında **Kapalı** seçmek B'yi bir aday sunmasından ve otomatik olarak A'ya geçmesinden durdurur.
+Bu tablo her iki grupta da aktif bir strateji varsayar. B'de **Off** altında **Auto-switching** seçmek B'yi bir aday sunmasından ve otomatik olarak A'ya geçmesinden durdurur.
 
 ## Kapsamı sınırla
 
-- **Sadece A ve B.** Geniş seçenek gelecekteki üçüncü bir grup veya gruplanmamış hesapları içerebilir. Her birine **Başka bir grup kullan** koyun ve diğerini isimle seçin.
-- **Sadece bu grubun işi.** **Geri yüklemeyi bekle** seçin ve gelişmiş ayarlarda paylaşımı engelleyin. Bu belirli grubu sohbete takdim et. **Otomatik** daha geniş bir kapsama sahiptir.
+- **Sadece A ve B.** Geniş seçenek gelecekteki üçüncü bir grup veya gruplanmamış hesapları içerebilir. Her birine **Use another group** koyun ve diğerini isimle seçin.
+- **Sadece bu grubun işi.** **Wait for reset** seçin ve gelişmiş ayarlarda paylaşımı engelleyin. Bu belirli grubu sohbete takdim et. **Otomatik** daha geniş bir kapsama sahiptir.
 - **Bir görevi bir anda paylaş.** Sahip grupta, çoklu görevlere izin ver ve paralel yerleşik seçeneğini temizle. Eğer bekleyen bir görevin belirli bir hesaba atanmasını da önlemek istiyorsanız, her ikisini de temizleyin.
 
 ## Konuşma beklediyse

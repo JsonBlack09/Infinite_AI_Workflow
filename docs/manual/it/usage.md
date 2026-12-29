@@ -12,7 +12,7 @@ La rotazione può attraversare i fornitori. La previsione utilizza le misurazion
 
 ## Impostare un budget per le attività
 
-Apri il budget gauge vicino al compositore. L'obiettivo copre il compito e i follow-up. I controlli si verificano ai confini della risposta, quindi una risposta può terminare sopra il target. Utilizzare i controlli del provider per limitare gli addebiti effettivi.
+Apri il budget gauge vicino al campo del messaggio. L'obiettivo copre il compito e i follow-up. I controlli si verificano ai confini della risposta, quindi una risposta può terminare sopra il target. Utilizzare i controlli del provider per limitare gli addebiti effettivi.
 
 | Modalità | Quando usarlo |
 | --- | --- |

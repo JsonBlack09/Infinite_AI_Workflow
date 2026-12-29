@@ -5,8 +5,8 @@ Wenn ein Konto sein Limit erreicht, wählt die Erweiterung automatisch das näch
 ## Automatische Umschaltung aktivieren
 
 1. Öffnen Sie **Einstellungen → Verbindungen**. Melden Sie sich bei mindestens zwei berechtigten Konten an. Aktivieren Sie für API Profile **Automatischer Wechsel** und gewähren Sie die für die Aufgabe benötigten Werkzeuge.
-2. Öffnen Sie **Einstellungen → Gruppen** und [Konten zu einer Gruppe hinzufügen](groups.md). Wählen Sie unter **Rotation** eine Strategie und entscheiden Sie, was am Limit passiert. Speichern Sie die Gruppe.
-3. Klicken Sie in der Kontoauswahl auf den Gruppennamen, um zuerst die Mitglieder zu verwenden. Verwenden Sie das Symbol neben dem Namen, um die Strategie zu ändern. **Deaktiviert** deaktiviert das Schalten.
+2. Öffnen Sie **Settings → Groups** und [Konten zu einer Gruppe hinzufügen](groups.md). Wählen Sie unter **Rotation** eine Strategie und entscheiden Sie, was am Limit passiert. Speichern Sie die Gruppe.
+3. Klicken Sie in der Kontoauswahl auf den Gruppennamen, um zuerst die Mitglieder zu verwenden. Verwenden Sie das Symbol neben dem Namen, um die Strategie zu ändern. **Off** deaktiviert das Schalten.
 4. Überprüfen Sie die [Haushalt](usage.md). Ein Token-Ziel ermöglicht das Umschalten. Ein prozentuales Wochenbudget bindet die Aufgabe an ein Konto an.
 
 ## Vergleichen Sie Strategien
@@ -15,8 +15,8 @@ Das erste Konto ist an seiner Grenze. Der zweite hat 40% Wochenquoten übrig und
 
 | Strategie | Nächstes Konto |
 | --- | --- |
-| **Der Reihe nach** | Das zweite Konto. Auswahl umfließt am Ende der Liste |
-| **Am meisten wöchentliche Quote verbleibend** | Der dritte Bericht. Dies ist die Standardeinstellung für neue Chats. Krawatten folgen der Listenanordnung |
+| **In order** | Das zweite Konto. Auswahl umfließt am Ende der Liste |
+| **Most weekly quota left** | Der dritte Bericht. Dies ist die Standardeinstellung für neue Chats. Krawatten folgen der Listenanordnung |
 
 Konten ohne wöchentliche Messungen liegen hinter gemessenen Konten zurück. Bei fehlenden Lesungen gilt die Listenreihenfolge. Follow-ups und Strategieänderungen halten den aktuellen Kontostand. Wählen Sie erneut **Auto**, um erneut zu wählen. Bei deaktiviertem Wechsel beginnt **Auto** mit dem ersten verfügbaren Konto und bleibt dort.
 

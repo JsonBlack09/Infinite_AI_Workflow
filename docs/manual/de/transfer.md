@@ -2,7 +2,7 @@
 
 ## Wählen Sie die richtige Datei
 
-| Goal | Action | Excluded |
+| Ziel | Aktion | Ausgeschlossen |
 | --- | --- | --- |
 | Konten und Einstellungen verschieben | Export und Import `.octoai` oder JSON | Chats, Token, Passwörter und API Schlüssel |
 | Halten Sie eine lesbare Konversation | Exportieren Sie Chats nach Markdown oder JSON | Anhangsinhalte und Werkzeugprotokolle |

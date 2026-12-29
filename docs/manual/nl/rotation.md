@@ -5,8 +5,8 @@ Wanneer een account zijn limiet bereikt, kiest de extensie automatisch het volge
 ## Automatisch schakelen inschakelen
 
 1. Open de **Instellingen → Verbindingen**. Meld u aan bij ten minste twee in aanmerking komende accounts. Voor API profielen schakel **Automatisch wisselen** in en geef de tools die nodig zijn voor de taak.
-2. Open **Instellingen → Groepen** en [De accounts toevoegen aan een groep](groups.md). Kies onder **Draaien** een strategie en bepaal wat er gebeurt bij de limiet. Sla de groep op.
-3. Klik in de accountkiezer op de groepsnaam om eerst de leden te gebruiken. Gebruik het icoon naast de naam om de strategie te veranderen. **Uit** schakelt schakelen uit.
+2. Open **Settings → Groups** en [De accounts toevoegen aan een groep](groups.md). Kies onder **Rotation** een strategie en bepaal wat er gebeurt bij de limiet. Sla de groep op.
+3. Klik in de accountkiezer op de groepsnaam om eerst de leden te gebruiken. Gebruik het icoon naast de naam om de strategie te veranderen. **Off** schakelt schakelen uit.
 4. Controleer de [begroting](usage.md). Een token target maakt schakelen mogelijk. Een wekelijks percentagebudget pint de taak aan één account.
 
 ## Vergelijk strategieën met elkaar
@@ -15,8 +15,8 @@ De eerste rekening is aan zijn limiet. De tweede heeft 40% wekelijkse quota over
 
 | Strategie | Volgende account |
 | --- | --- |
-| **In lijstvolgorde** | Het tweede account. Selectie loopt om aan het einde van de lijst |
-| **Meest wekelijkse quota over** | Het derde verhaal. Dit is de standaardinstelling voor nieuwe chats. Banden volgen lijstvolgorde |
+| **In order** | Het tweede account. Selectie loopt om aan het einde van de lijst |
+| **Most weekly quota left** | Het derde verhaal. Dit is de standaardinstelling voor nieuwe chats. Banden volgen lijstvolgorde |
 
 Rekeningen zonder wekelijkse metingen staan achter gemeten rekeningen. Bij geen lezingen geldt de volgorde van de lijst. Opvolging en strategiewijzigingen houden de lopende rekening. Selecteer **Auto** nogmaals om opnieuw te kiezen. Als switching is uitgeschakeld, begint **Auto** met het eerste beschikbare account en blijft daar.
 

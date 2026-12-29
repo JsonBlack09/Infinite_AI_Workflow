@@ -13,9 +13,9 @@
 
 | ಶೈಲಿ | ಆಧಾರ | ಫಲಿತಾಂಶ ಮಾರ್ಗ |
 | --- | --- | --- |
-| OpenAI ಸಂಭಾಷಣೆಯ ಪೂರ್ಣತೆ | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI ಪ್ರತಿಕ್ರಿಯೆಗಳು | `https://example.com/v1` | `/v1/responses` |
-| ಆಂಥ್ರೋಪಿಕ್ ಸಂದೇಶಗಳುName | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## ನಿಮಗೆ ಬೇಕಾದ ನಿಲುಕಣೆಗಳನ್ನು ಮಾತ್ರ ಅನುಮತಿಸು
 

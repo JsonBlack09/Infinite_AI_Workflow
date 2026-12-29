@@ -5,8 +5,8 @@ Kapag naabot ng isang account ang limitasyon nito, awtomatikong pipiliin ng exte
 ## Paganahin ang awtomatikong paglipat
 
 1. Buksan ang **Mga setting → Mga koneksyon**. Mag-sign in sa hindi bababa sa dalawang kwalipikadong account. Para sa API profile paganahin ang **Awtomatikong pagpapalit** at bigyan ang mga tool na kailangan para sa gawain.
-2. Buksan ang **Mga setting → Mga grupo** at [magdagdag ng mga account sa isang grupo](groups.md). Sa ilalim ng **Paglipat**, pumili ng isang diskarte at magpasya kung ano ang mangyayari sa limitasyon. I-save ang grupo.
-3. Sa tagapili ng account, i-click ang pangalan ng grupo upang gamitin muna ang mga miyembro nito. Gamitin ang icon sa tabi ng pangalan upang baguhin ang diskarte. **Naka-off** disables paglipat.
+2. Buksan ang **Settings → Groups** at [magdagdag ng mga account sa isang grupo](groups.md). Sa ilalim ng **Rotation**, pumili ng isang diskarte at magpasya kung ano ang mangyayari sa limitasyon. I-save ang grupo.
+3. Sa tagapili ng account, i-click ang pangalan ng grupo upang gamitin muna ang mga miyembro nito. Gamitin ang icon sa tabi ng pangalan upang baguhin ang diskarte. **Off** disables paglipat.
 4. Tingnan ang [badyet](usage.md). Ang isang token target ay nagpapahintulot sa switching. Ang isang lingguhang porsyento ng badyet pins ang gawain sa isang account.
 
 ## Ihambing ang mga diskarte
@@ -15,8 +15,8 @@ Ang unang account ay sa kanyang limitasyon. Ang ikalawang ay may 40% lingguhang 
 
 | Estratehiya | Susunod na account |
 | --- | --- |
-| **Sa pagkakasunud-sunod ng listahan** | Ang ikalawang account. Ang pagpili ay naglilipat sa dulo ng listahan |
-| **Karamihan sa lingguhang quota kaliwa** | Ang ikatlong account. Ito ang default para sa mga bagong chat. Mga Ties sundin ang listahan order |
+| **In order** | Ang ikalawang account. Ang pagpili ay naglilipat sa dulo ng listahan |
+| **Most weekly quota left** | Ang ikatlong account. Ito ang default para sa mga bagong chat. Mga Ties sundin ang listahan order |
 
 Ang mga account na walang lingguhang mga pagbasa ranggo sa likod ng sinusukat na mga ito. Sa mga hindi nababasa, ang listahan order ay nalalapat. Follow-ups at mga pagbabago sa diskarte panatilihin ang kasalukuyang account. Piliin ang **Awtomatiko** muli upang pumili ng afresh. Sa switching disabled, **Awtomatiko** nagsisimula sa unang magagamit na account at nananatili doon.
 

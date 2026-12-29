@@ -8,13 +8,13 @@ Wybierz dostępny model i poziom rozumowania, jeśli jest obsługiwany. Wybór d
 
 ## Wybierz dostęp
 
-| Mode | Nadaje się do |
+| Tryb | Nadaje się do |
 | --- | --- |
 | **Tylko do odczytu** | Eksplorowanie kodu i planowanie zmian |
 | **Obszar roboczy** | Edycje projektu z prośbami o uprawnienia do przeglądu |
 | **Pełny dostęp** | Zaufane zadania, które wymagają poleceń lub plików spoza projektu. Zwykłe monity mogą być pomijane |
 
-W lokalnym czacie Codex lub Claude Code użyj kontroli dostępu obok kompozytora lub wprowadź `/permissions read-only`, `/permissions write` lub `/permissions full-access`. Zmiana dostępu podczas uruchamiania powoduje przerwanie bieżącego kroku i wznowienie zadania z nowymi uprawnieniami. Wcześniejsze działania pozostają w mocy. Wznowienie może używać kwoty.
+W lokalnym czacie Codex lub Claude Code użyj kontroli dostępu obok pola wiadomości lub wprowadź `/permissions read-only`, `/permissions write` lub `/permissions full-access`. Zmiana dostępu podczas uruchamiania powoduje przerwanie bieżącego kroku i wznowienie zadania z nowymi uprawnieniami. Wcześniejsze działania pozostają w mocy. Wznowienie może używać kwoty.
 
 Profile API mają [Dodatkowe uprawnienia](api.md). Za pomocą ACP zainstalowany program kontroluje dostęp. Autopilot obsługuje tylko żądania, które faktycznie docierają do czatu.
 

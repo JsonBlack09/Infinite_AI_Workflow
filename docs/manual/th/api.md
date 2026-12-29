@@ -13,9 +13,9 @@
 
 | รูปแบบ | ฐาน | เส้นทางที่ได้ผล |
 | --- | --- | --- |
-| OpenAI การเสร็จสิ้นการสนทนา | `https://example.com/v1` | `/v1/chat/completions` |
-| คําตอบ OpenAI | `https://example.com/v1` | `/v1/responses` |
-| ข้อความที่ไม่ถูกต้อง | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## ให้สิทธิ์เข้าถึงเฉพาะสิ่งที่คุณต้องการ
 

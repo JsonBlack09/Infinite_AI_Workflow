@@ -13,9 +13,9 @@ L'activation de la rotation ou des autorisations d'agent révèle **Fenêtre de 
 
 | Format | Base | Chemin résultant |
 | --- | --- | --- |
-| OpenAI Compléter le chat | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Réponses | `https://example.com/v1` | `/v1/responses` |
-| Messages anthropiques | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Accorder uniquement l'accès dont vous avez besoin
 

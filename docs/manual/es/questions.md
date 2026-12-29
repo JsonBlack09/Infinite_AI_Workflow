@@ -4,7 +4,7 @@ Una pregunta aclara tus instrucciones. Una aprobación otorga acceso a una acci�
 
 ## Responder una pregunta
 
-En los chats locales Codex y Claude Code el formulario aparece encima del compositor. Una pregunta abierta añade **?** al chat y lo mantiene en **Activos**. Responde preguntas de texto ordinario en el chat.
+En los chats locales Codex y Claude Code el formulario aparece encima del campo de mensaje. Una pregunta abierta añade **?** al chat y lo mantiene en **Activos**. Responde preguntas de texto ordinario en el chat.
 
 ## Desplazarse entre preguntas
 

@@ -5,10 +5,10 @@ Een accountgroep bepaalt wie een taak kan uitvoeren. Een chatmap organiseert ges
 ## Een groep maken en selecteren
 
 1. Open de **Instellingen → Verbindingen**. Schakel de accounts in, voltooi het aanmelden en laat [Automatisch wisselen](api.md) toe op deelnemende API profielen.
-2. Selecteer **Instellingen → Groepen → Nieuwe groep maken**. Kies een unieke naam tot 60 tekens. Namen zijn hoofdlettergevoelig.
+2. Selecteer **Settings → Groups → New group**. Kies een unieke naam tot 60 tekens. Namen zijn hoofdlettergevoelig.
 3. Voeg leden toe op het tabblad **Accounts**. Elke account behoort tot maximaal één groep. Gebruik **…** op een lid om het te herschikken of te verplaatsen tussen groepen.
-4. Stel onder **Draaien** de strategie en de actie in die bij de limiet moet worden uitgevoerd. Kies **Groep opslaan**.
-5. Klik op de **Groepsnaam** in de accountkiezer om deze te selecteren voor uw volgende aanvraag. Het icoon links verandert de strategie van de groep. Controleer de naam voordat u verzendt. U kunt ook een groep toewijzen wanneer u een chatmap maakt of de naam ervan wijzigt. **Geen groepsbeperking** verwijdert die toewijzing.
+4. Stel onder **Rotation** de strategie en de actie in die bij de limiet moet worden uitgevoerd. Kies **Save group**.
+5. Klik op de **Groepsnaam** in de accountkiezer om deze te selecteren voor uw volgende aanvraag. Het icoon links verandert de strategie van de groep. Controleer de naam voordat u verzendt. U kunt ook een groep toewijzen wanneer u een chatmap maakt of de naam ervan wijzigt. **No group restriction** verwijdert die toewijzing.
 
 ![Het tabblad Accounts toont zes leden en een menu op elke rij](../../product/vscode-groups-members-0928.png)
 
@@ -24,11 +24,11 @@ Accounts die nu kunnen starten hebben voorrang. Van die, de service geeft de voo
 
 | Strategie | Resultaat |
 | --- | --- |
-| **Meest wekelijkse quota over** | Het hoogste resterende wekelijkse percentage wint. Gelijke metingen volgen lijstvolgorde |
-| **In lijstvolgorde** | Volgt de volgorde van de groepsleden |
-| **Uit** | Schakelt automatisch schakelen uit. De groep stopt ook met het aanbieden van kandidaten aan andere groepen |
+| **Most weekly quota left** | Het hoogste resterende wekelijkse percentage wint. Gelijke metingen volgen lijstvolgorde |
+| **In order** | Volgt de volgorde van de groepsleden |
+| **Off** | Schakelt automatisch schakelen uit. De groep stopt ook met het aanbieden van kandidaten aan andere groepen |
 
-In een nieuwe chat kan **Auto** kiezen uit meerdere in aanmerking komende providers. Een model selectie kan de provider beperken. Het pictogram naast **Niet gegroepeerd** regelt ook **Auto**. Selecteer expliciet een groep om te beginnen met de leden.
+In een nieuwe chat kan **Auto** kiezen uit meerdere in aanmerking komende providers. Een model selectie kan de provider beperken. Het pictogram naast **Ungrouped** regelt ook **Auto**. Selecteer expliciet een groep om te beginnen met de leden.
 
 ## Het lezen van de groepstellingen
 
@@ -51,11 +51,11 @@ De tabel wordt geopend aan de rechterkant van de groepslijst of aan de linkerkan
 
 ![Voorbeeld quotaprognose in 0.9.32 met de rekeningen tabel rechts van de groepslijst](../../product/vscode-group-side-0932.png)
 
-- **Opnieuw instellen** geeft de vroegste bekende aankomende reset als eerste weer. Een account dat twee limieten heeft bereikt, moet mogelijk op beide wachten. De weekdag wordt weergegeven vóór de lokale tijd. Beweeg de muisaanwijzer over de tijd voor de volledige datum.
-- Klik op **Account**, **Plan**, **5h**, **Week** of **Opnieuw instellen**. Klik nogmaals om de sortering om te draaien. Ontbrekende waarden worden weergegeven als streepjes en blijven aan het einde staan.
-- Sorteren heeft alleen invloed op de weergave. Wijzig de rotatievolgorde onder **Instellingen → Groepen → Accounts**.
+- **Reset** geeft de vroegste bekende aankomende reset als eerste weer. Een account dat twee limieten heeft bereikt, moet mogelijk op beide wachten. De weekdag wordt weergegeven vóór de lokale tijd. Beweeg de muisaanwijzer over de tijd voor de volledige datum.
+- Klik op **Account**, **Plan**, **5h**, **Week** of **Reset**. Klik nogmaals om de sortering om te draaien. Ontbrekende waarden worden weergegeven als streepjes en blijven aan het einde staan.
+- Sorteren heeft alleen invloed op de weergave. Wijzig de rotatievolgorde onder **Settings → Groups → Accounts**.
 
-Klik op de **De map links van het providerpictogram** om het volledige adres en beschikbaarheidsaantallen voor andere groepen te zien. Selecteer een bestemming, **Niet gegroepeerd** of **Groep aanmaken...**. De wijziging wordt onmiddellijk opgeslagen en het account wordt aan het einde van de doellijst toegevoegd. Een actieve taak gaat verder en de chat behoudt de geselecteerde groep.
+Klik op de **De map links van het providerpictogram** om het volledige adres en beschikbaarheidsaantallen voor andere groepen te zien. Selecteer een bestemming, **Ungrouped** of **Groep aanmaken...**. De wijziging wordt onmiddellijk opgeslagen en het account wordt aan het einde van de doellijst toegevoegd. Een actieve taak gaat verder en de chat behoudt de geselecteerde groep.
 
 De tafel blijft open voor verdere zetten. Terwijl de kiezer geopend is, herstelt **Ongedaan maken** het laatst verplaatste account naar de oorspronkelijke positie. Druk op **Esc** om de bestemmingslijst te sluiten, vervolgens de tabel en vervolgens de kiezer.
 
@@ -71,26 +71,26 @@ Als schakelen is ingeschakeld, wordt de gekozen actie toegepast zodra alle in aa
 
 | Actie | Waar de service naar uitziet |
 | --- | --- |
-| **Wacht op reset** | De oorspronkelijke groep na een reset |
-| **Een niet-gegroepeerde account gebruiken** | Een geselecteerde rekening of de keuze van de ongegroepeerde strategie |
-| **Een andere groep gebruiken** | Een specifieke groep of alle groepen die delen toestaan |
-| **Gebruik elk beschikbaar account** | Groepen en niet-gegroepeerde accounts delen |
+| **Wait for reset** | De oorspronkelijke groep na een reset |
+| **Use an ungrouped account** | Een geselecteerde rekening of de keuze van de ongegroepeerde strategie |
+| **Use another group** | Een specifieke groep of alle groepen die delen toestaan |
+| **Use any available account** | Groepen en niet-gegroepeerde accounts delen |
 
 Elke bron biedt een kandidaat aan met een eigen strategie. Als meerdere kandidaten zich kwalificeren, vergelijkt de oorspronkelijke groep ze op basis van belasting en eigen strategie. Als u een enkele bron hebt genoemd, blijft de zoekopdracht binnen die keuze, zelfs als deze niet beschikbaar is. Controleer [Wat kan naar een andere provider gaan](rotation.md) voordat u het delen inschakelt.
 
 ## Geavanceerde instellingen
 
-Nieuwe groepen beginnen met **Geavanceerde instellingen** uit. Delen, meerdere taken en parallelle uitvoering zijn toegestaan. Het eigen werk van de groep heeft geen prioriteit. Groepen die zijn opgeslagen voordat deze schakelaar bestond, behouden hun beperkingen met geavanceerde instellingen aan. Als u deze uitschakelt, gelden de gewone regels. Als u deze optie weer inschakelt, worden uw opgeslagen keuzes hersteld.
+Nieuwe groepen beginnen met **Advanced settings** uit. Delen, meerdere taken en parallelle uitvoering zijn toegestaan. Het eigen werk van de groep heeft geen prioriteit. Groepen die zijn opgeslagen voordat deze schakelaar bestond, behouden hun beperkingen met geavanceerde instellingen aan. Als u deze uitschakelt, gelden de gewone regels. Als u deze optie weer inschakelt, worden uw opgeslagen keuzes hersteld.
 
 ![De vertaalgroep maakt het mogelijk om taken te delen en parallel te werken en prioriteert haar eigen verzoeken](../../product/vscode-groups-advanced-0928.png)
 
-Vink de groep **De eigenaar van het account** aan. Schakel **Andere groepen toestaan om de accounts van deze groep te gebruiken** uit om te stoppen met het aanbieden van leden aan andere groepen. Als delen is ingeschakeld, geeft **Prioriteer de taken van deze groep** prioriteit aan lopende werkzaamheden van de eigenaar. Uitgevoerde taken worden voortgezet.
+Vink de groep **De eigenaar van het account** aan. Schakel **Allow other groups to use this group’s accounts** uit om te stoppen met het aanbieden van leden aan andere groepen. Als delen is ingeschakeld, geeft **Prioritize this group’s tasks** prioriteit aan lopende werkzaamheden van de eigenaar. Uitgevoerde taken worden voortgezet.
 
-| Meerdere taken toestaan op één account | Toestaan dat taken parallel worden uitgevoerd | Wanneer alle in aanmerking komende leden bezet zijn |
+| Allow multiple tasks on one account | Allow tasks to run in parallel | Wanneer alle in aanmerking komende leden bezet zijn |
 | --- | --- | --- |
-| Uit | Verborgen | Wacht op een gratis account zonder er een toe te wijzen |
-| Aan | Uit | Wachtrij op een specifiek account totdat het vrij is |
-| Aan | Aan | Een andere taak starten als quota en servicecapaciteit dit toestaan |
+| Off | Hidden | Wacht op een vrij account zonder er een toe te wijzen |
+| On | Off | Wachtrij op een specifiek account totdat het vrij is |
+| On | On | Een andere taak starten als quota en servicecapaciteit dit toestaan |
 
 Parallelle chats kunnen dezelfde bestanden bewerken. Gebruik afzonderlijke werkmappen of voer gerelateerde wijzigingen in volgorde uit. De [Berichtwachtrij](queue.md) controleert verzoeken binnen één chat.
 

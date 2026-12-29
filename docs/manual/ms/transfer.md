@@ -14,7 +14,7 @@
 2. Pilih akaun, pembekal dan model default, teruskan automatik dan mana-mana profil Autopilot yang anda mahu. Lihat label dan arahan untuk maklumat peribadi.
 3. Pilih fail `.octoai` yang dilindungi kata laluan. Simpan kata laluan terpisah. Boleh baca JSON sesuai hanya bila anda kawal akses ke kandungan.
 4. Pada destinasi pilih **_Import** dan semak penambahan dan perubahan. Akaun sedia ada menyimpan arahan dan tetapan mereka. Profil Autopilot baru muncul dilumpuhkan dalam ruangkerja ini.
-5. Buka **Sambungan → Log masuk** untuk setiap akaun baru. Masukkan semula protokol, titik akhir, model dan kunci dalam tetapan Model API. Uji keizinan dan jalankan [short test](start.md) bila pemasangan asal masih ada.
+5. Buka **Sambungan → Log masuk** untuk setiap akaun baru. Masukkan semula protokol, titik akhir, model dan kunci dalam tetapan Model API. Uji keizinan dan jalankan [ujian ringkas](start.md) bila pemasangan asal masih ada.
 
 ## Alih kumpulan akaun
 

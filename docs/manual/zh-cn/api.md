@@ -13,9 +13,9 @@
 
 | 格式 | 基准 | 结果路径 |
 | --- | --- | --- |
-| OpenAI 聊天完成 | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI 答复 | `https://example.com/v1` | `/v1/responses` |
-| 人类讯息 | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## 仅授予您需要的访问权限
 

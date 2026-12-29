@@ -13,9 +13,9 @@ Paganahin ang pag-ikot o agent pahintulot ay nagpapakita **Laki ng konteksto sa 
 
 | Format | Base | Resulta ng path |
 | --- | --- | --- |
-| OpenAI Pagkumpleto ng Chat | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Mga Tugon | `https://example.com/v1` | `/v1/responses` |
-| Ang mga Mensahe ng Anthropic | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Magkaloob lamang ng access na kailangan mo
 

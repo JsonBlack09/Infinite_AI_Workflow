@@ -13,9 +13,9 @@
 
 | ਫਾਰਮੈਟ | ਮੁੱਢਲਾ | ਨਤੀਜਾ ਮਾਰਗ |
 | --- | --- | --- |
-| OpenAI ਗੱਲਬਾਤ ਪੂਰਨਤਾ | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI ਜਵਾਬ | `https://example.com/v1` | `/v1/responses` |
-| ਐਂਟਰੋਪਿਕ ਸੁਨੇਹੇ | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## ਸਿਰਫ ਉਹੀ ਅਧਿਕਾਰ ਦਿਓ, ਜੋ ਕਿ ਤੁਹਾਨੂੰ ਲੋੜੀਦੇ ਹਨ
 

@@ -1,6 +1,6 @@
 # Mesaj Kuyruğu
 
-Kompozitörün altındaki **Kuyruk** tek bir sohbette teslimat kontrolünü kontrol eder. Başlıyor. Seçiminiz yeniden başlatma ve hesap değişimlerinde hayatta kalır.
+Mesaj kutusunun altındaki **Kuyruk** tek bir sohbette teslimat kontrolünü kontrol eder. Başlıyor. Seçiminiz yeniden başlatma ve hesap değişimlerinde hayatta kalır.
 
 | Devlet | Enter veya Gönder | Alt+Enter |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Eğer bir çalışma sırasında grupları değiştirir veya farklı bir hesap s
 
 | Gördüğün şey | Ne bekliyor? |
 | --- | --- |
-| Yazarın üstündeki mesaj | Bu sohbetin bir sonraki isteği |
+| Mesaj kutusunun üstündeki mesaj | Bu sohbetin bir sonraki isteği |
 | **Boş hesap bekleniyor** | Hesap henüz tanımlanmadı. Çoklu görevlere izin verilip verilmediğini kontrol et |
 | **Hesapta kuyruk** ve bir isim | Paralel yürütme kapalı olan grubun hesabına atandı |
 | **Kota bekleme** | Kullanabilir bir hesap veya kota geri yükleme gerekiyor |

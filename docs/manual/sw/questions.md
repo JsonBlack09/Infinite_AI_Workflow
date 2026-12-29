@@ -4,7 +4,7 @@ Swali inaelezea maelekezo yako. uthibitisho inatoa upatikanaji wa hatua maalum. 
 
 ## Jibu swali
 
-Katika mitaa Codex na Claude Code mazungumzo fomu inaonekana juu ya composer. swali wazi inaongeza **?** karibu na mazungumzo na inahifadhiwa katika **Mazungumzo ya kazi**. Kujibu maswali ya kawaida maandishi katika kuzungumza.
+Katika mitaa Codex na Claude Code mazungumzo fomu inaonekana juu ya kisanduku cha ujumbe. swali wazi inaongeza **?** karibu na mazungumzo na inahifadhiwa katika **Mazungumzo ya kazi**. Kujibu maswali ya kawaida maandishi katika kuzungumza.
 
 ## Kuhamia kati ya maswali
 

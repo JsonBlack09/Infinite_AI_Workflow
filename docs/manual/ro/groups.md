@@ -5,10 +5,10 @@ Un grup de conturi determină cine poate executa o activitate. Un folder de chat
 ## Crearea și selectarea unui grup
 
 1. Deschideţi **Setări → Conexiuni**. Activați conturile, terminați conectarea și permiteți [Rotire automată](api.md) pe profilurile participante API.
-2. Selectaţi **Setări → Grupuri → Grup nou de discuții**. Alege un nume unic de până la 60 caractere. Numele sunt insensibile la majuscule.
+2. Selectaţi **Settings → Groups → New group**. Alege un nume unic de până la 60 caractere. Numele sunt insensibile la majuscule.
 3. Adauga membri pe tab-ul **Conturi**. Fiecare cont aparține unui grup. Foloseste **…** pe un membru pentru a-l reordona sau muta intre grupuri.
-4. Sub **Rotație**, setați strategia și acțiunea de luat la limită. Alegeţi **Salvați grupul**.
-5. Faceți clic pe **Numele grupului** în selectorul de conturi pentru a-l selecta pentru următoarea solicitare. Pictograma din stânga sa schimbă strategia grupului. Verificați numele înainte de a trimite. De asemenea, puteți atribui un grup atunci când creați sau redenumiți un folder de chat. **Fără restricții de grup** elimină atribuirea respectivă.
+4. Sub **Rotation**, setați strategia și acțiunea de luat la limită. Alegeţi **Save group**.
+5. Faceți clic pe **Numele grupului** în selectorul de conturi pentru a-l selecta pentru următoarea solicitare. Pictograma din stânga sa schimbă strategia grupului. Verificați numele înainte de a trimite. De asemenea, puteți atribui un grup atunci când creați sau redenumiți un folder de chat. **No group restriction** elimină atribuirea respectivă.
 
 ![Fila Conturi afișează șase membri și un meniu pe fiecare rând](../../product/vscode-groups-members-0928.png)
 
@@ -24,11 +24,11 @@ Conturile care pot începe acum au prioritate. Dintre acestea, serviciul prefer�
 
 | Strategie | Rezultat |
 | --- | --- |
-| **Cea mai mare cotă săptămânală rămasă** | Cel mai mare procentaj săptămânal rămas câștigă. Citirile egale urmează ordinea listei |
-| **În ordinea listei** | Urmează ordinea membrilor grupului |
-| **Dezactivat** | Dezactivează comutarea automată. Grupul încetează, de asemenea, să ofere candidați altor grupuri |
+| **Most weekly quota left** | Cel mai mare procentaj săptămânal rămas câștigă. Citirile egale urmează ordinea listei |
+| **In order** | Urmează ordinea membrilor grupului |
+| **Off** | Dezactivează comutarea automată. Grupul încetează, de asemenea, să ofere candidați altor grupuri |
 
-Într-un chat nou, **Automat** poate alege între furnizorii eligibili. O selecție de model poate restricționa furnizorul. Pictograma de lângă **Negrupat** controlează şi **Automat**. Selectați un grup în mod explicit pentru a începe cu membrii săi.
+Într-un chat nou, **Automat** poate alege între furnizorii eligibili. O selecție de model poate restricționa furnizorul. Pictograma de lângă **Ungrouped** controlează şi **Automat**. Selectați un grup în mod explicit pentru a începe cu membrii săi.
 
 ## Citirea numărului de grupuri
 
@@ -51,11 +51,11 @@ Tabelul se deschide în partea dreaptă a listei de grupuri sau în partea stân
 
 ![Exemplu de prognoză a cotei în 0.9.32 cu tabelul de conturi din dreapta listei de grupuri](../../product/vscode-group-side-0932.png)
 
-- **Resetează** listează prima dată cea mai timpurie resetare cunoscută. Un cont care a atins două limite poate fi nevoit să aștepte ambele. Ziua săptămânii apare înainte de ora locală. Treceți cu mouse-ul peste oră pentru a vedea data completă.
-- Faceţi clic pe **Cont**, **Plan**, **5h**, **Săptămână** sau **Resetează**. Faceți clic din nou pentru a inversa sortarea. Valorile lipsă apar ca liniuțe și rămân la sfârșit.
-- Sortarea afectează doar vizualizarea. Schimba ordinea de rotație sub **Setări → Grupuri → Conturi**.
+- **Reset** listează prima dată cea mai timpurie resetare cunoscută. Un cont care a atins două limite poate fi nevoit să aștepte ambele. Ziua săptămânii apare înainte de ora locală. Treceți cu mouse-ul peste oră pentru a vedea data completă.
+- Faceţi clic pe **Account**, **Plan**, **5h**, **Week** sau **Reset**. Faceți clic din nou pentru a inversa sortarea. Valorile lipsă apar ca liniuțe și rămân la sfârșit.
+- Sortarea afectează doar vizualizarea. Schimba ordinea de rotație sub **Settings → Groups → Accounts**.
 
-Faceți clic pe **Folderul din stânga pictogramei furnizorului** pentru a vedea adresa completă și disponibilitatea pentru alte grupuri. Selectaţi o destinaţie, **Negrupat** sau **Creează un grup...**. Modificarea se salvează imediat și contul se alătură la sfârșitul listei de destinație. O sarcină în curs de execuție continuă și chat-ul păstrează grupul selectat.
+Faceți clic pe **Folderul din stânga pictogramei furnizorului** pentru a vedea adresa completă și disponibilitatea pentru alte grupuri. Selectaţi o destinaţie, **Ungrouped** sau **Creează un grup...**. Modificarea se salvează imediat și contul se alătură la sfârșitul listei de destinație. O sarcină în curs de execuție continuă și chat-ul păstrează grupul selectat.
 
 Masa rămâne deschisă pentru mutările următoare. În timp ce selectorul este deschis, **Anulează** restabilește ultimul cont mutat în poziția inițială. Apăsați **Esc** pentru a închide lista de destinație, apoi tabelul, apoi selectorul.
 
@@ -71,26 +71,26 @@ Cu comutarea activată, acțiunea aleasă se aplică după ce toți membrii elig
 
 | Acțiune | Unde se află serviciul |
 | --- | --- |
-| **Așteptați pentru resetare** | Grupul original după o resetare |
-| **Utilizarea unui cont negrupat** | Un cont selectat sau alegerea strategiei Ungrouped |
-| **Utilizarea unui alt grup** | Un anumit grup sau toate grupurile care permit partajarea |
-| **Utilizați orice cont disponibil** | Partajarea grupurilor și a conturilor negrupate |
+| **Wait for reset** | Grupul original după o resetare |
+| **Use an ungrouped account** | Un cont selectat sau alegerea strategiei Ungrouped |
+| **Use another group** | Un anumit grup sau toate grupurile care permit partajarea |
+| **Use any available account** | Partajarea grupurilor și a conturilor negrupate |
 
 Fiecare sursă oferă un candidat folosind propria strategie. Dacă mai mulți candidați se califică, grupul inițial îi compară pe aceștia după sarcină și strategia proprie. Dacă ați numit o singură sursă, căutarea rămâne în acea alegere, chiar dacă nu este disponibilă. Revizuiţi [Ce poate merge la un alt furnizor](rotation.md) înainte de a activa partajarea.
 
 ## Setări avansate
 
-Noile grupuri încep cu **Setări avansate** oprit. Partajarea, sarcini multiple și execuția paralelă sunt permise. Munca grupului nu are prioritate. Grupurile salvate înainte de existența acestui comutator își păstrează restricțiile cu setările avansate activate. Dezactivarea acestuia aplică regulile obișnuite. Activarea din nou a acesteia restaurează opțiunile salvate.
+Noile grupuri încep cu **Advanced settings** oprit. Partajarea, sarcini multiple și execuția paralelă sunt permise. Munca grupului nu are prioritate. Grupurile salvate înainte de existența acestui comutator își păstrează restricțiile cu setările avansate activate. Dezactivarea acestuia aplică regulile obișnuite. Activarea din nou a acesteia restaurează opțiunile salvate.
 
 ![Grupul de traducere permite partajarea și sarcinile paralele și prioritizează propriile cereri](../../product/vscode-groups-advanced-0928.png)
 
-Verificaţi grupul **Persoana care deține contul**. Deselectează **Permiteți altor grupuri să utilizeze conturile acestui grup** pentru a opri oferirea de membri altor grupuri. Cu partajarea activată, **Prioritizarea activităților acestui grup** dă prioritate lucrării în așteptare de la proprietar. Sarcinile de rulare continuă.
+Verificaţi grupul **Persoana care deține contul**. Deselectează **Allow other groups to use this group’s accounts** pentru a opri oferirea de membri altor grupuri. Cu partajarea activată, **Prioritize this group’s tasks** dă prioritate lucrării în așteptare de la proprietar. Sarcinile de rulare continuă.
 
-| Permiteți mai multe sarcini pe un singur cont | Permiteți sarcinilor să ruleze în paralel | Când toți membrii eligibili sunt ocupați |
+| Allow multiple tasks on one account | Allow tasks to run in parallel | Când toți membrii eligibili sunt ocupați |
 | --- | --- | --- |
-| Oprit | Ascuns | Așteptați un cont gratuit fără a atribui unul |
-| Activat | Oprit | Coada pe un anumit cont până când este liber |
-| Activat | Activat | Începeți altă activitate dacă cota și capacitatea de serviciu permit |
+| Off | Hidden | Așteptați un cont gratuit fără a atribui unul |
+| On | Off | Coada pe un anumit cont până când este liber |
+| On | On | Începeți altă activitate dacă cota și capacitatea de serviciu permit |
 
 Chat-uri paralele pot edita aceleași fișiere. Utilizați foldere de lucru separate sau executați modificările aferente în secvență. [Coadă de mesaje](queue.md) controlează solicitările într-un chat.
 

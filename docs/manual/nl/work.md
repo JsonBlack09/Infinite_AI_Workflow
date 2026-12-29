@@ -14,7 +14,7 @@ Kies een beschikbaar model en redeneerniveau als dit wordt ondersteund. Provider
 | **Werkruimte** | Projectbewerkingen met toestemmingsverzoeken voor beoordeling |
 | **Volledige toegang** | Vertrouwde taken waarvoor opdrachten of bestanden buiten het project nodig zijn. Gewone prompts kunnen worden overgeslagen |
 
-In een lokale Codex of Claude Code chat, gebruik de toegangscontrole naast de componist of voer `/permissions read-only`, `/permissions write` of `/permissions full-access` in. Als u de toegang tijdens een uitvoering wijzigt, wordt de huidige stap onderbroken en wordt de taak hervat met de nieuwe machtigingen. Eerdere acties blijven van kracht. Hervatten kan quota gebruiken.
+In een lokale Codex of Claude Code chat, gebruik de toegangscontrole naast het invoerveld of voer `/permissions read-only`, `/permissions write` of `/permissions full-access` in. Als u de toegang tijdens een uitvoering wijzigt, wordt de huidige stap onderbroken en wordt de taak hervat met de nieuwe machtigingen. Eerdere acties blijven van kracht. Hervatten kan quota gebruiken.
 
 API profielen hebben [Aanvullende machtigingen](api.md). Met ACP controleert het geïnstalleerde programma de toegang. Autopilot verwerkt alleen verzoeken die daadwerkelijk de chat bereiken.
 

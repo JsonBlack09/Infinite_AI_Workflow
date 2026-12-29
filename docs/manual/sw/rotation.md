@@ -5,8 +5,8 @@ Wakati akaunti inafikia kikomo chake, upanuzi moja kwa moja huchagua akaunti ija
 ## Kuwezesha moja kwa moja kubadilisha
 
 1. Kufungua **Mipangilio → Miunganisho**. Ingia katika angalau akaunti mbili zinazofaa. Kwa API wasifu kuruhusu **Kubadilisha kiotomatiki** na kutoa zana zinazohitajika kwa ajili ya kazi.
-2. Kufungua **Mipangilio → Vikundi** na [kuongeza akaunti kwa kundi](groups.md). Chini ya **Kuzunguka**, kuchagua mkakati na kuamua nini hutokea katika kikomo. Kuokoa kundi.
-3. Katika akaunti picker, bonyeza jina la kundi kwa kutumia wanachama wake kwanza. Matumizi ya icon karibu na jina la kubadilisha mkakati. **Imezimwa** inazuia kubadili.
+2. Kufungua **Settings → Groups** na [kuongeza akaunti kwa kundi](groups.md). Chini ya **Rotation**, kuchagua mkakati na kuamua nini hutokea katika kikomo. Kuokoa kundi.
+3. Katika akaunti picker, bonyeza jina la kundi kwa kutumia wanachama wake kwanza. Matumizi ya icon karibu na jina la kubadilisha mkakati. **Off** inazuia kubadili.
 4. Angalia [bajeti](usage.md). Kikomo cha tokeni kinaruhusu kubadilisha akaunti. asilimia ya kila wiki bajeti pins kazi kwa akaunti moja.
 
 ## Kulinganisha mikakati
@@ -15,8 +15,8 @@ Akaunti ya kwanza haina kiasi kilichobaki. pili ina 40% kila wiki kiasi kushoto 
 
 | Mkakati | Akaunti ijayo |
 | --- | --- |
-| **Katika orodha mpangilio** | Akaunti ya pili. Uchaguzi wraps mwisho wa orodha |
-| **Wengi kila wiki quota kushoto** | Kwanza ni akaunti ya tatu. Hii ni default kwa mazungumzo mpya. Ties kufuata orodha ya utaratibu |
+| **In order** | Akaunti ya pili. Uchaguzi wraps mwisho wa orodha |
+| **Most weekly quota left** | Kwanza ni akaunti ya tatu. Hii ni default kwa mazungumzo mpya. Ties kufuata orodha ya utaratibu |
 
 Mahesabu bila kusoma kila wiki ranging nyuma ya wale kupima. Bila kusoma, orodha amri inatumika. Follow-ups na mabadiliko ya mkakati kuweka akaunti ya sasa. Chagua **Otomatiki** tena kuchagua afresh. Na kubadilishwa haiwezekani, **Otomatiki** huanza na akaunti ya kwanza inapatikana na kukaa huko.
 
@@ -44,7 +44,7 @@ Mabadiliko ya akaunti kudumisha majadiliano kabla ya kutuma kazi yoyote. Kwa mfa
 
 **Nini hutokea katika swichi**
 
-Swali ni swali. Kifupi "kufanya hivyo" inafuata pendekezo kwamba inahusu. Maswali ya umma fomu kuweka chaguzi zao kwa ajili ya. upanuzi anasubiri kwa ajili ya kujibu fomu wazi. Ikiwa mzigo unapofika kwenye kituo cha kupokea, unapokea ujumbe wa kupokea, basi ujumbe huo unaitwa ujumbe wa kutuma. Kazi ya kusimamishwa inaendelea kusimamishwa. Matumizi ya kuacha kifungo kwa kuaminika kuacha kazi. Mfano wa kutafsiri maelekezo ya fomu huru.
+Swali linabaki kuwa swali. Jibu fupi kama “fanya hivyo” linahusu pendekezo lililotangulia. Chaguo katika fomu hubaki katika mpangilio wake. Kiendelezi husubiri ujibu fomu iliyo wazi. Kikomo kikifikiwa baada ya jibu la mwisho kuthibitishwa, huduma husubiri ujumbe unaofuata. Kazi iliyositishwa hubaki imesitishwa. Tumia kitufe cha kusimamisha ili kukomesha kazi.
 
 Kama kikomo kuingilia kazi, wakala ijayo anapata habari kuhusu shughuli za awali. Angalia matokeo usiofaa kabla ya kurudia uendeshaji. Ujumbe wa kihistoria na muhtasari pekee hazikubaliwi kufanya maamuzi.
 

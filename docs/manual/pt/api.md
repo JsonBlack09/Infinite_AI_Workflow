@@ -13,9 +13,9 @@ Ativar rotação ou permissões de agente revela **Janela de contexto em tokens 
 
 | Formato | Base | Caminho resultante |
 | --- | --- | --- |
-| OpenAI Compleções de bate-papo | `https://example.com/v1` | `/v1/chat/completions` |
-| OpenAI Respostas de usuários | `https://example.com/v1` | `/v1/responses` |
-| Anthropic MessagesTradução | `https://example.com/v1` | `/v1/messages` |
+| OpenAI Chat Completions | `https://example.com/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `https://example.com/v1` | `/v1/responses` |
+| Anthropic Messages | `https://example.com/v1` | `/v1/messages` |
 
 ## Conceda apenas o acesso de que precisa
 
